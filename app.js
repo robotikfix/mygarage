@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.4';
+const VERSION = '3.5';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -35,7 +35,7 @@ const inDays = n => n < 0 ? plural(-n, 'day') + ' overdue' : n === 0 ? 'Due toda
 const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
-  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [],
+  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [],
   rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
@@ -248,7 +248,7 @@ function removeRecord(type, id) {
     if (S.vehicles.length <= 1) return toast('Keep at least one vehicle — edit it instead');
     const linked = ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'orders', 'glovebox'].reduce((n, k) => n + S[k].filter(r => r.vehicleId === id).length, 0);
     if (!confirm(`Delete ${vname(id)}${linked ? ` and its ${linked} records` : ''}? This cannot be undone.`)) return;
-    for (const k of ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'orders', 'glovebox']) S[k] = S[k].filter(r => r.vehicleId !== id);
+    for (const k of ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'orders', 'glovebox', 'checks']) S[k] = (S[k] || []).filter(r => r.vehicleId !== id);
     S.drivers.forEach(d => { if (d.vehicleId === id) d.vehicleId = ''; });
     if (S.ui.vehicle === id) S.ui.vehicle = '';
     nav.detail = null;
@@ -337,6 +337,15 @@ function reminders(includeAll) {
     if (!v.odoDate || daysTo(v.odoDate) < -14) push({ key: 'odo:' + v.id, sig: v.odoDate || 'never', icon: '🧮', title: 'Update mileage', vehicleId: v.id, level: 'info', act: 'odo', sub: v.odoDate ? 'Last updated ' + fdate(v.odoDate) : 'Keeps service reminders accurate' });
   }
   for (const d of S.drivers) if (d.licenceExpiry) push({ key: 'drv:' + d.id, sig: d.licenceExpiry, icon: '🪪', title: `${d.name}'s driver's licence`, vehicleId: d.vehicleId, due: d.licenceExpiry, days: daysTo(d.licenceExpiry), act: 'driver', ref: d.id });
+  for (const v of S.vehicles) {
+    const c = lastCheck(v.id), p = checkProblems(c);
+    if (!c) push({ key: 'chk0:' + v.id, sig: 'none', icon: '📋', title: "Do a driver's check", vehicleId: v.id, level: 'info', act: 'check', sub: 'Jack, spanner, extinguisher, spare tyre…' });
+    else {
+      if (p.length) push({ key: 'chk:' + c.id, sig: c.id, icon: '🧰', title: (p.some(x => KIT_KEYS.includes(x.k)) ? 'Safety kit: ' : 'Check issues: ') + p.slice(0, 3).map(x => x.label.split(' (')[0]).join(', ') + (p.length > 3 ? '…' : ''), vehicleId: v.id, level: 'soon', act: 'checks', sub: plural(p.length, 'issue') + ' from ' + fdate(c.date) });
+      else if (-daysTo(c.date) > 7) push({ key: 'chk7:' + v.id, sig: c.id, icon: '📋', title: "Time for a driver's check", vehicleId: v.id, level: 'info', act: 'check', sub: 'Last one ' + fdate(c.date) });
+      if (c.extExpiry) push({ key: 'ext:' + v.id, sig: c.extExpiry, icon: '🧯', title: 'Fire extinguisher refill', vehicleId: v.id, due: c.extExpiry, days: daysTo(c.extExpiry), act: 'checks' });
+    }
+  }
   for (const x of S.ddocs) if (x.expiry && x.type !== "Driver's licence") { const d = D(x.driverId); if (d) push({ key: 'dd:' + x.id, sig: x.expiry, icon: '🔐', title: `${d.name}: ${x.type}`, vehicleId: d.vehicleId, due: x.expiry, days: daysTo(x.expiry), act: 'ddoc', ref: x.id }); }
   for (const f of S.fixdocs) {
     if (f.kind === 'Quotation' && f.status === 'Awaiting decision') push({ key: 'fq:' + f.id, sig: f.id, icon: '🧾', title: 'Quotation awaiting your decision', vehicleId: f.vehicleId, level: 'soon', act: 'fixdoc', ref: f.id, sub: (f.ref || '') + ' · ' + money(f.amount) });
@@ -364,6 +373,8 @@ function remAction(r) {
     case 'odo': odoPrompt(r.vehicleId); break;
     case 'driver': openForm('driver', D(r.ref)); break;
     case 'ddoc': openForm('ddoc', S.ddocs.find(x => x.id === r.ref)); break;
+    case 'check': checkForm({ vehicleId: r.vehicleId }); break;
+    case 'checks': go('svc', 'checks'); break;
     case 'fixdoc': go('fix', 'docs'); break;
     case 'cloud': go('fix', 'docs'); break;
   }
@@ -376,7 +387,7 @@ function appletHTML(r, i) {
     <div class="row between"><span class="ic">${r.icon}</span>${r.level === 'overdue' ? chip('OVERDUE', 'red') : r.level === 'soon' ? chip('DUE SOON', 'amber') : ''}</div>
     <b>${esc(r.title)}</b><div class="when">${esc(remWhen(r))}</div>
     <div class="veh">${v ? esc(v.name + ' · ' + (v.plate || '')) : ''}${r.due ? ' · ' + fdate(r.due) : ''}</div>
-    <div class="acts"><button data-ra="${i}">${{ renew: 'Renew', adddoc: 'Add', service: 'Log service', maint: 'Log it', odo: 'Update', driver: 'Update', ddoc: 'Update', fixdoc: 'Open', cloud: 'Open' }[r.act] || 'Open'}</button>
+    <div class="acts"><button data-ra="${i}">${{ renew: 'Renew', adddoc: 'Add', service: 'Log service', maint: 'Log it', odo: 'Update', driver: 'Update', ddoc: 'Update', check: 'Start', checks: 'Open', fixdoc: 'Open', cloud: 'Open' }[r.act] || 'Open'}</button>
     ${r.level !== 'info' || r.act === 'odo' ? `<button data-rs="${i}">Snooze</button>` : `<button data-rs="${i}">Later</button>`}
     ${r.due ? `<button data-rc="${i}" title="Add to phone calendar">📅</button>` : ''}
     ${r.act === 'renew' || r.act === 'service' || r.act === 'maint' ? `<button data-rf="${i}" title="Ask Robotik Fix">🛠</button>` : ''}</div></div>`;
@@ -951,8 +962,8 @@ $('#fab').onclick = () => {
   if (nav.page === 'more' && nav.sub === 'drivers') return openForm('driver', null, { vehicleId: curV() });
   if (nav.page === 'vehicles' && !nav.detail) return openForm('vehicle');
   const vid = nav.page === 'vehicles' ? nav.detail : curV();
-  sheet(`<h2>Add…</h2><div class="quick" style="grid-template-columns:repeat(3,1fr)">${[['fuel', '⛽', 'Fuel'], ['trip', '🛣️', 'Trip'], ['maint', '🔧', 'Service / repair'], ['doc', '📄', 'Insurance / licence'], ['expense', '💳', 'Expense'], ['driver', '🧑‍✈️', 'Driver'], ['fixdoc', '🧾', 'Robotik Fix doc'], ['odo', '🧮', 'Mileage'], ['vehicle', '🚗', 'Vehicle']].map(([k, i, l]) => `<button data-a="${k}"><b>${i}</b>${l}</button>`).join('')}</div>`, el => {
-    $$('[data-a]', el).forEach(b => b.onclick = () => { const a = b.dataset.a; closeSheet(); if (a === 'odo') return odoPrompt(vid || S.vehicles[0].id); openForm(a, null, vid && a !== 'vehicle' ? { vehicleId: vid } : undefined); });
+  sheet(`<h2>Add…</h2><div class="quick" style="grid-template-columns:repeat(3,1fr)">${[['fuel', '⛽', 'Fuel'], ['trip', '🛣️', 'Trip'], ['maint', '🔧', 'Service / repair'], ['doc', '📄', 'Insurance / licence'], ['expense', '💳', 'Expense'], ['driver', '🧑‍✈️', 'Driver'], ['fixdoc', '🧾', 'Robotik Fix doc'], ['check', '📋', "Driver's check"], ['odo', '🧮', 'Mileage'], ['vehicle', '🚗', 'Vehicle']].map(([k, i, l]) => `<button data-a="${k}"><b>${i}</b>${l}</button>`).join('')}</div>`, el => {
+    $$('[data-a]', el).forEach(b => b.onclick = () => { const a = b.dataset.a; closeSheet(); if (a === 'odo') return odoPrompt(vid || S.vehicles[0].id); if (a === 'check') return checkForm({ vehicleId: vid }); openForm(a, null, vid && a !== 'vehicle' ? { vehicleId: vid } : undefined); });
   });
 };
 $('#vsel').onchange = e => { S.ui.vehicle = e.target.value; save(); if (nav.page === 'vehicles' && e.target.value) nav.detail = e.target.value; render(); };

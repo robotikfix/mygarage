@@ -28,6 +28,7 @@ const G3 = {
   idcard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16a3 3 0 0 1 6 0M14 10h5M14 14h4"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
+  clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11l1.5 1.5L13 9.5M8.5 16.5l1.5 1.5 3-3"/>',
   check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
@@ -53,7 +54,7 @@ function badge3d(glyph, pal, cls) {
 }
 const TILE_GROUPS = [
   ['My vehicles', [
-    ['vehicles', 'car', 'Vehicles', 'blue'], ['drivers', 'driver', 'Drivers', 'violet'], ['fuel', 'fuel', 'Fuel', 'amber'],
+    ['vehicles', 'car', 'Vehicles', 'blue'], ['drivers', 'driver', 'Drivers', 'violet'], ['checks', 'clip', 'Driver Checks', 'green'], ['fuel', 'fuel', 'Fuel', 'amber'],
     ['trips', 'route', 'Trips', 'cyan'], ['maint', 'wrench', 'Maintenance', 'indigo'], ['docs', 'shield', 'Insurance & Licences', 'green'],
     ['expenses', 'card', 'Expenses', 'lime'], ['reminders', 'bell', 'Reminders', 'pink'], ['reports', 'chart', 'Reports', 'purple']]],
   ['Robotik Fix', [
@@ -69,7 +70,7 @@ const TILE_GROUPS = [
     ['finder', 'pin', 'Garage Finder', 'red'], ['info', 'compass', 'Road & Trip Info', 'blue'], ['settings', 'gear', 'Settings & Backup', 'slate']]]
 ];
 const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
-const HOME_TILES = ['fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers', 'reports'];
+const HOME_TILES = ['checks', 'fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers'];
 const shade = (hex, f = .62) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 const tileCount = () => Object.keys(TILE).length;
 
@@ -78,6 +79,7 @@ function tileBadge(k) {
     if (k === 'reminders') return reminders().filter(r => r.level !== 'info').length;
     if (k === 'docs' || k === 'wallet') return S.docs.filter(d => d.expiry && daysTo(d.expiry) < 0).length;
     if (k === 'compliance') return S.vehicles.reduce((n, v) => n + complianceRows(v).filter(r => r.state === 'bad').length, 0);
+    if (k === 'checks') return S.vehicles.reduce((n, v) => n + checkProblems(lastCheck(v.id)).length, 0);
     if (k === 'orders') return S.orders.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)).length;
     if (k === 'fix') return S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
     if (k === 'ddocs') return S.ddocs.filter(d => d.expiry && daysTo(d.expiry) < 0).length + S.drivers.filter(d => d.licenceExpiry && daysTo(d.licenceExpiry) < 0).length;
@@ -122,7 +124,8 @@ const SVC_INTRO = {
   intel: 'Fuel economy, running costs and vehicle health.',
   passport: 'A clean service history to share or print.',
   women: 'Practical car care and safety for every driver.',
-  finder: 'Robotik Fix, nearby help and your trusted garages.'
+  finder: 'Robotik Fix, nearby help and your trusted garages.',
+  checks: 'Jack, spanner, extinguisher, spare tyre and more — checked before every trip.'
 };
 function renderSvc(view) {
   const k = nav.sub, t = TILE[k];
@@ -384,6 +387,9 @@ function complianceRows(v) {
   add('Proof of ownership', latestDoc(v.id, 'Proof of ownership'), true);
   const commercial = S.trips.some(t => t.vehicleId === v.id && /Ride-hailing|Delivery/.test(t.purpose || '')) || !!latestDoc(v.id, 'Hackney');
   add('Hackney permit', latestDoc(v.id, 'Hackney'), commercial);
+  { const c = lastCheck(v.id), miss = checkProblems(c).filter(p => KIT_KEYS.includes(p.k));
+    const extExp = c && c.extExpiry && daysTo(c.extExpiry) < 0;
+    rows.push({ label: 'Safety kit (extinguisher, triangle…)', kit: true, needed: true, state: !c ? 'bad' : miss.length || extExp ? 'bad' : -daysTo(c.date) > 30 ? 'warn' : 'ok', text: !c ? 'No driver\'s check yet' : miss.length ? 'Missing: ' + miss.map(m => m.label).join(', ') : extExp ? 'Extinguisher expired' : 'Checked ' + fdate(c.date) }); }
   for (const d of S.drivers.filter(x => x.vehicleId === v.id)) {
     const state = !d.licenceExpiry ? 'bad' : daysTo(d.licenceExpiry) < 0 ? 'bad' : daysTo(d.licenceExpiry) <= 30 ? 'warn' : 'ok';
     rows.push({ label: `${d.name}'s licence`, driver: d, state, needed: true, text: !d.licenceExpiry ? 'Expiry not set' : daysTo(d.licenceExpiry) < 0 ? 'Expired' : daysTo(d.licenceExpiry) <= 30 ? daysTo(d.licenceExpiry) + ' days left' : 'Valid to ' + fdate(d.licenceExpiry) });
@@ -399,7 +405,7 @@ SVC.compliance = el => {
     <div class="list" style="margin-top:6px">${rows.map((r, i) => `<div class="item"><div class="ic" style="background:${{ ok: 'var(--greenbg)', warn: 'var(--amberbg)', bad: 'var(--redbg)', opt: 'var(--line)' }[r.state]}">${{ ok: '✅', warn: '⏳', bad: '❌', opt: '➖' }[r.state]}</div><div class="grow"><div class="t">${esc(r.label)}</div><div class="small muted">${esc(r.text)}</div></div>${r.state !== 'ok' && r.state !== 'opt' ? `<div class="row" style="gap:4px"><button class="btn sm" data-cf="${v.id}|${i}">Fix</button><button class="btn ghost sm" data-ch="${v.id}|${i}" title="Ask Robotik Fix to help">🛠</button></div>` : ''}</div>`).join('')}</div></div>`;
   }).join('') + `<p class="small muted">Based on what you have recorded. Renewal portals are in Service Hub.</p><button class="btn ghost block" id="tohub">🌐 Open Service Hub</button>`;
   const get = s => { const [vid, i] = s.split('|'); return [V(vid), complianceRows(V(vid))[+i]]; };
-  $$('[data-cf]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.cf); if (r.driver) return openForm('driver', r.driver); const d = r.d; openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(t => t.startsWith(r.label)) || 'Other', issuer: d ? d.issuer : '', issueDate: today(), expiry: '' }); });
+  $$('[data-cf]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.cf); if (r.driver) return openForm('driver', r.driver); if (r.kit) return checkForm({ vehicleId: v.id }); const d = r.d; openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(t => t.startsWith(r.label)) || 'Other', issuer: d ? d.issuer : '', issueDate: today(), expiry: '' }); });
   $$('[data-ch]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.ch); sendToFix('Renewal help: ' + r.label, v.id, [`Status: ${r.text}`, 'Please help me renew this.']); });
   $('#tohub', el).onclick = () => go('svc', 'hub');
 };
@@ -605,3 +611,94 @@ SVC.finder = el => {
   $$('[data-ge]', el).forEach(r => r.onclick = () => openForm('garage', S.garages.find(g => g.id === r.dataset.ge)));
   if (CLOUD.token) api('/rest/v1/mg_partners?select=*&order=name').then(rows => { const b = $('#fpart', el); if (b) b.innerHTML = rows && rows.length ? rows.map(r => `<div class="item"><div class="ic">🔧</div><div class="grow"><div class="t">${esc(r.name)}</div><div class="small muted">${esc([r.area, r.services, r.phone].filter(Boolean).join(' · '))}</div></div></div>`).join('') : '<p class="small muted">No partner garages listed yet.</p>'; }).catch(() => { const b = $('#fpart', el); if (b) b.innerHTML = '<p class="small muted">Partner list not available.</p>'; });
 };
+
+/* driver's checks — safety kit & vehicle condition */
+const CHECK_ITEMS = [
+  ['Safety kit', [['jack', 'Jack'], ['spanner', 'Wheel spanner'], ['spare', 'Spare tyre (inflated)'], ['ext', 'Fire extinguisher'], ['triangle', 'Warning triangle'], ['rope', 'Towing rope'], ['firstaid', 'First aid kit'], ['vest', 'Reflective vest'], ['torch', 'Torch / phone charger']]],
+  ['Tyres & wheels', [['tyres', 'Tyre pressure & condition'], ['nuts', 'Wheel nuts tight']]],
+  ['Under the bonnet', [['oil', 'Engine oil level'], ['coolant', 'Coolant level'], ['brakefl', 'Brake fluid'], ['washer', 'Washer water'], ['battery', 'Battery terminals']]],
+  ['Lights & controls', [['lights', 'Head / brake / indicator lights'], ['horn', 'Horn'], ['wipers', 'Wipers'], ['mirrors', 'Mirrors'], ['belts', 'Seat belts'], ['brakes', 'Brakes feel normal'], ['dash', 'No warning lights on dashboard']]],
+  ['Papers in the car', [['papers', 'Vehicle papers'], ['dlicence', "Driver's licence"]]]
+];
+const CHECK_ALL = CHECK_ITEMS.flatMap(g => g[1]);
+const KIT_KEYS = CHECK_ITEMS[0][1].map(i => i[0]);
+const lastCheck = vid => (S.checks || []).filter(c => c.vehicleId === vid).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
+const checkProblems = c => c ? Object.entries(c.items || {}).filter(([k, v]) => v.s !== 'ok').map(([k, v]) => ({ k, s: v.s, n: v.n, label: (CHECK_ALL.find(i => i[0] === k) || [k, (S.settings.checkExtra || []).find(x => x.k === k)?.l || k])[1] })) : [];
+const itemsFor = () => [...CHECK_ITEMS.map(g => [g[0], g[1]]), ...((S.settings.checkExtra || []).length ? [['Your own items', S.settings.checkExtra.map(x => [x.k, x.l])]] : [])];
+
+SVC.checks = el => {
+  if (!S.checks) S.checks = [];
+  const vs = curV() ? [V(curV())] : S.vehicles;
+  el.innerHTML = `<button class="btn or block" id="ncheck" style="margin-bottom:12px">＋ Start a driver's check</button>
+  ${vs.map(v => {
+    const c = lastCheck(v.id), probs = checkProblems(c), age = c ? -daysTo(c.date) : null;
+    return `<div class="card"><div class="row between"><div><b>${esc(v.name)}</b> <span class="small muted">${esc(v.plate || '')}</span>
+    <div class="small muted">${c ? `Last check ${age === 0 ? 'today' : age === 1 ? 'yesterday' : age + ' days ago'}${c.driverId && D(c.driverId) ? ' by ' + esc(D(c.driverId).name) : ''}` : 'No check yet'}</div></div>
+    ${!c ? chip('Not checked', 'grey') : probs.length ? chip(probs.length + ' issue' + (probs.length > 1 ? 's' : ''), 'red') : chip('All OK', 'green')}</div>
+    ${probs.length ? `<div class="list" style="margin-top:6px">${probs.map(p => `<div class="item"><div class="ic" style="background:${p.s === 'missing' ? 'var(--redbg)' : 'var(--amberbg)'}">${p.s === 'missing' ? '❌' : '⚠️'}</div><div class="grow"><div class="t">${esc(p.label)}</div><div class="small muted">${p.s === 'missing' ? 'Missing' : 'Needs attention'}${p.n ? ' · ' + esc(p.n) : ''}</div></div></div>`).join('')}</div>
+    <div class="grid2" style="margin-top:8px"><button class="btn wa sm" data-buy="${v.id}">🛒 Get missing items</button><button class="btn sm" data-fixit="${v.id}">🛠 Book a fix</button></div>` : ''}
+    ${c && c.extExpiry ? `<div class="small" style="margin-top:8px">🧯 Fire extinguisher ${docChip(c.extExpiry)}</div>` : ''}</div>`;
+  }).join('')}
+  <h3>Check history</h3><div class="card list">${S.checks.filter(c => !curV() || c.vehicleId === curV()).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 30).map(c => { const p = checkProblems(c); return `<div class="item tap" data-ck="${c.id}"><div class="ic">${p.length ? '⚠️' : '✅'}</div><div class="grow"><div class="t">${esc(vname(c.vehicleId))} · ${fdate(c.date)} ${esc(c.time || '')}</div><div class="small muted">${c.driverId && D(c.driverId) ? esc(D(c.driverId).name) + ' · ' : ''}${c.odo ? km(c.odo) + ' · ' : ''}${p.length ? p.length + ' issue(s): ' + esc(p.map(x => x.label).join(', ')) : 'All OK'}</div></div></div>`; }).join('') || empty('📋', 'No checks yet. Ask drivers to do one every morning before driving.')}</div>
+  <div class="card"><b>Add your own check item</b><div class="row" style="margin-top:8px"><input id="cxl" placeholder="e.g. Car seat, Dashcam, Tracker light" style="flex:1;padding:10px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg)"><button class="btn sm" id="cxa">Add</button></div>
+  ${(S.settings.checkExtra || []).map(x => `<span class="chip c-blue" style="margin:6px 4px 0 0">${esc(x.l)} <a href="#" data-cxd="${x.k}" style="color:inherit">✕</a></span>`).join('')}</div>`;
+  $('#ncheck', el).onclick = () => checkForm();
+  $$('[data-ck]', el).forEach(r => r.onclick = () => checkView(S.checks.find(c => c.id === r.dataset.ck)));
+  $$('[data-buy]', el).forEach(b => b.onclick = () => { const c = lastCheck(b.dataset.buy), miss = checkProblems(c).filter(p => KIT_KEYS.includes(p.k) || p.s === 'missing'); if (!miss.length) return toast('Nothing missing from the safety kit'); sendToFix('Safety kit items needed', b.dataset.buy, ['Please supply:', ...miss.map(p => '• ' + p.label + (p.n ? ' (' + p.n + ')' : ''))]); });
+  $$('[data-fixit]', el).forEach(b => b.onclick = () => { const c = lastCheck(b.dataset.fixit), p = checkProblems(c).filter(x => !KIT_KEYS.includes(x.k)); sendToFix("Driver's check — issues found", b.dataset.fixit, [...(p.length ? p : checkProblems(c)).map(x => '• ' + x.label + ': ' + (x.s === 'missing' ? 'missing' : 'needs attention') + (x.n ? ' (' + x.n + ')' : '')), 'Please advise / book me in.']); });
+  $('#cxa', el).onclick = () => { const l = $('#cxl', el).value.trim(); if (!l) return; (S.settings.checkExtra = S.settings.checkExtra || []).push({ k: 'x' + uid().slice(0, 6), l }); save(); SVC.checks(el); };
+  $$('[data-cxd]', el).forEach(a => a.onclick = e => { e.preventDefault(); S.settings.checkExtra = S.settings.checkExtra.filter(x => x.k !== a.dataset.cxd); save(); SVC.checks(el); });
+};
+function checkForm(pre) {
+  const vid = (pre && pre.vehicleId) || curV() || S.vehicles[0].id, v = V(vid), prev = lastCheck(vid);
+  const st = {}; for (const [, items] of itemsFor()) for (const [k] of items) st[k] = 'ok';
+  const row = (k, l) => `<div class="item" data-row="${k}" style="align-items:center"><div class="grow"><div class="t" style="font-weight:600">${esc(l)}</div><input data-note="${k}" placeholder="Note (optional)" style="display:none;width:100%;margin-top:4px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg)"></div>
+    <div class="row" style="gap:4px">${[['ok', '✓', 'var(--green)'], ['faulty', '!', 'var(--amber)'], ['missing', '✕', 'var(--red)']].map(([s, t, c]) => `<button type="button" data-k="${k}" data-s="${s}" title="${s}" style="width:36px;height:36px;border-radius:10px;border:2px solid ${c};font-weight:800;cursor:pointer;background:${s === 'ok' ? c : 'transparent'};color:${s === 'ok' ? '#fff' : c}">${t}</button>`).join('')}</div></div>`;
+  sheet(`<h2>📋 Driver's check</h2>
+  <form id="cf"><div class="grid2"><label class="f">Vehicle<select name="vehicleId">${vOpts(vid)}</select></label><label class="f">Driver<select name="driverId">${dOpts(S.drivers.find(d => d.vehicleId === vid)?.id || '')}</select></label></div>
+  <label class="f">Odometer (km)<input name="odo" type="number" inputmode="numeric" value="${esc(v.odo || '')}"></label>
+  <p class="small muted" style="margin:0 0 6px">Tap ✓ OK · ! needs attention · ✕ missing. Everything starts as OK.</p>
+  ${itemsFor().map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="list">${items.map(([k, l]) => row(k, l)).join('')}</div>`).join('')}
+  <label class="f" style="margin-top:12px">Fire extinguisher expiry date (on its label)<input name="extExpiry" type="date" value="${esc(prev && prev.extExpiry || '')}"></label>
+  <label class="f">Other notes<textarea name="notes" placeholder="Anything else the owner should know"></textarea></label>
+  <label class="chk"><input type="checkbox" name="share" ${S.drivers.length ? 'checked' : ''}> Send the result to the owner / Robotik Fix on WhatsApp after saving</label>
+  <div class="row"><button type="button" class="btn ghost grow" id="cx">Cancel</button><button class="btn or grow">Save check</button></div></form>`, el => {
+    const paint = k => $$(`[data-k="${k}"]`, el).forEach(b => { const on = b.dataset.s === st[k], c = b.style.borderColor; b.style.background = on ? c : 'transparent'; b.style.color = on ? '#fff' : c; });
+    $$('[data-k]', el).forEach(b => b.onclick = () => { st[b.dataset.k] = b.dataset.s; paint(b.dataset.k); $(`[data-note="${b.dataset.k}"]`, el).style.display = b.dataset.s === 'ok' ? 'none' : 'block'; });
+    const f = $('#cf', el);
+    f.vehicleId.onchange = () => { const nv = V(f.vehicleId.value); f.odo.value = nv.odo || ''; const d = S.drivers.find(x => x.vehicleId === nv.id); if (d) f.driverId.value = d.id; };
+    $('#cx', el).onclick = closeSheet;
+    f.onsubmit = e => {
+      e.preventDefault();
+      const items = {}; for (const k of Object.keys(st)) items[k] = { s: st[k], n: ($(`[data-note="${k}"]`, el).value || '').trim() };
+      const now = new Date(), c = { id: uid(), vehicleId: f.vehicleId.value, driverId: f.driverId.value, date: today(), time: pad(now.getHours()) + ':' + pad(now.getMinutes()), odo: f.odo.value === '' ? '' : num(f.odo.value), items, extExpiry: f.extExpiry.value, notes: f.notes.value.trim() };
+      (S.checks = S.checks || []).push(c); bumpOdo(c.vehicleId, c.odo, c.date); save(); closeSheet();
+      const p = checkProblems(c); toast(p.length ? `Saved — ${p.length} issue(s) found` : 'Saved — all OK ✅');
+      if (f.share.checked) shareCheck(c);
+      go('svc', 'checks');
+    };
+  });
+}
+function checkText(c) {
+  const v = V(c.vehicleId), p = checkProblems(c), d = c.driverId && D(c.driverId);
+  return `Driver's check — ${v ? v.name + ' ' + (v.plate || '') : ''}\n${fdate(c.date)} ${c.time || ''}${d ? ' · ' + d.name : ''}${c.odo ? ' · ' + km(c.odo) : ''}\n` +
+    (p.length ? `⚠️ ${p.length} issue(s):\n` + p.map(x => `• ${x.label}: ${x.s === 'missing' ? 'MISSING' : 'needs attention'}${x.n ? ' (' + x.n + ')' : ''}`).join('\n') : '✅ All items OK') +
+    (c.extExpiry ? `\nFire extinguisher expires ${fdate(c.extExpiry)}` : '') + (c.notes ? `\nNotes: ${c.notes}` : '') + '\n— Robotik MyGarage';
+}
+function shareCheck(c) {
+  const t = checkText(c);
+  sheet(`<h2>📤 Send check result</h2><div class="answer small">${esc(t)}</div><div class="grid2" style="margin-top:10px"><button class="btn wa" id="s1">WhatsApp (choose chat)</button><button class="btn or" id="s2">Send to Robotik Fix</button></div><button class="btn ghost block" id="s3" style="margin-top:8px">Close</button>`, el => {
+    $('#s1', el).onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    $('#s2', el).onclick = () => window.open(waLink('Hello Robotik Fix (via MyGarage)\n' + t), '_blank', 'noopener');
+    $('#s3', el).onclick = closeSheet;
+  });
+}
+function checkView(c) {
+  const p = checkProblems(c), all = itemsFor();
+  sheet(`<h2>📋 ${esc(vname(c.vehicleId))}</h2><p class="muted">${fdate(c.date)} ${esc(c.time || '')}${c.driverId && D(c.driverId) ? ' · ' + esc(D(c.driverId).name) : ''}${c.odo ? ' · ' + km(c.odo) : ''}</p>
+  <div class="list">${all.flatMap(g => g[1]).filter(([k]) => c.items[k]).map(([k, l]) => { const s = c.items[k].s; return `<div class="item"><div class="ic" style="background:${s === 'ok' ? 'var(--greenbg)' : s === 'missing' ? 'var(--redbg)' : 'var(--amberbg)'}">${s === 'ok' ? '✅' : s === 'missing' ? '❌' : '⚠️'}</div><div class="grow"><div class="t" style="font-weight:600">${esc(l)}</div>${c.items[k].n ? `<div class="small muted">${esc(c.items[k].n)}</div>` : ''}</div></div>`; }).join('')}</div>
+  ${c.notes ? `<p><b>Notes:</b> ${esc(c.notes)}</p>` : ''}<div class="grid2" style="margin-top:10px"><button class="btn wa" id="vs">📤 Send result</button><button class="btn ghost" id="vd" style="color:var(--red)">Delete</button></div>`, el => {
+    $('#vs', el).onclick = () => shareCheck(c);
+    $('#vd', el).onclick = () => { if (!confirm('Delete this check?')) return; S.checks = S.checks.filter(x => x.id !== c.id); save(); closeSheet(); render(); };
+  });
+}
