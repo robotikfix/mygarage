@@ -3,7 +3,14 @@
 import { hmacHex, safeEqual } from './util.ts';
 export const GRAPH = 'https://graph.facebook.com/v21.0';
 export type OutboxRow = { id: string; to_phone: string; template: string; params: unknown[]; buttons: { payload: string }[] };
+// One-time delivery codes use Meta's AUTHENTICATION template category (body "{{1}} is your verification code" + copy-code button).
+export const AUTH_TEMPLATES = new Set(['mg_delivery_otp']);
 export function templateMessage(row: OutboxRow, lang = 'en') {
+  if (AUTH_TEMPLATES.has(row.template)) {
+    const code = String(row.params?.[0] ?? '');
+    return { messaging_product: 'whatsapp', to: row.to_phone, type: 'template', template: { name: row.template, language: { code: lang },
+      components: [{ type: 'body', parameters: [{ type: 'text', text: code }] }, { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }] } };
+  }
   const components: unknown[] = [];
   if (row.params?.length) components.push({ type: 'body', parameters: row.params.map((t) => ({ type: 'text', text: String(t ?? '').slice(0, 1000) || '-' })) });
   (row.buttons || []).forEach((b, i) => components.push({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: b.payload }] }));

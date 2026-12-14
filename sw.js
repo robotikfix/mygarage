@@ -1,10 +1,10 @@
-/* Robotik MyGarage service worker — v3.9
+/* Robotik MyGarage service worker — v4.0
    - Only successful same-origin responses are cached; failures are never stored.
    - Navigations fall back to the cached app shell; other files never get the HTML page as a substitute.
    - New versions install in the background and wait; the app shows "Update ready" and the user chooses when to reload. */
-const V = '3.9';
+const V = '4.0';
 const C = 'mygarage-v' + V;
-const CORE = ['./', 'index.html', `security.js?v=${V}`, `services.js?v=${V}`, `app.js?v=${V}`, `config.js?v=${V}`, 'manifest.webmanifest',
+const CORE = ['./', 'index.html', `security.js?v=${V}`, `services.js?v=${V}`, `app.js?v=${V}`, `cloud.js?v=${V}`, `config.js?v=${V}`, 'manifest.webmanifest',
   'rf-icon-192.png', 'rf-icon-512.png', 'rf-maskable-512.png', 'logo.png', 'logo-tile.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(CORE))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mygarage-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));

@@ -1,0 +1,290 @@
+{
+ "run_at": "2026-12-14 21:41:50",
+ "passed": 47,
+ "failed": 0,
+ "results": [
+  {
+   "area": "baseline",
+   "test": "v3.9 records, 29 original service tiles and 3D interface intact",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "auth",
+   "test": "owner signs in; session refresh token kept",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "owner opts in to WhatsApp alerts (consent stored with time)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "1 backup",
+   "test": "backup on: snapshot + original attachment uploaded and indexed",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "1 backup",
+   "test": "cloud copy is ciphertext (no readable records)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "1 backup",
+   "test": "only the password-wrapped key is stored on the server",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "1 backup",
+   "test": "automatic: a change is backed up without pressing anything",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "3 registry",
+   "test": "insurance paper registered (version 1) with file in the private bucket",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "3 registry",
+   "test": "renewed paper becomes version 2; version 1 kept unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "2 invites",
+   "test": "owner sends a server-issued invite on WhatsApp; only its hash is stored",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "2 invites",
+   "test": "driver creates account and accepts \u2192 server assignment",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "2 invites",
+   "test": "same link refused on a second phone (globally single-use)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 offline",
+   "test": "driver receives signed 48 h offline grant and the verified paper file",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 offline",
+   "test": "papers open offline from the Vehicle Wallet",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 offline",
+   "test": "tampered grant is rejected by the public key check",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 offline",
+   "test": "expired grant hides the papers until renewed",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 offline",
+   "test": "grant renews automatically when online",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 sync",
+   "test": "driver records reach the server automatically (owner/vehicle set by server)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 sync",
+   "test": "owner receives fuel + incident from Musa and acknowledges",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "4 sync",
+   "test": "driver's phone shows them as received by the owner",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "daily job queues the 7-day insurance expiry reminder",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "wa-send delivers approved templates via the Cloud API (incident alert, expiry reminder)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "read receipt from Meta updates the message status",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "forged webhook rejected",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "6 delivery",
+   "test": "owner requests delivery of the registered paper",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "6 delivery",
+   "test": "wrong code refused",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "6 delivery",
+   "test": "code from receiver's WhatsApp + photo \u2192 Delivered with proof",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "6 delivery",
+   "test": "owner sees the tracking trail",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "7 portal",
+   "test": "unverified applicant is not public",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "7 portal",
+   "test": "staff cannot verify without CAC/ID on file",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "7 portal",
+   "test": "staff verifies after reviewing the CAC certificate",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "7 portal",
+   "test": "verified provider and price appear on the public portal (no sign-in)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "owner books the verified provider",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "quotation totals computed by server: \u20a625,000 + 7.5% VAT = \u20a626,875",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5 whatsapp",
+   "test": "quotation sent on WhatsApp with Accept/Decline quick-reply buttons",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "owner accepts the quotation in the app",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "Pay opens Paystack checkout for the server amount (2,687,500 kobo)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "back from checkout the app opens Bookings & pay with the paid status",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "forged Paystack webhook rejected",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "staff refund \u20a65,000 sent to Paystack and recorded",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "refund webhook \u2192 partially refunded; ledger net \u20a621,875",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "reconciliation view flags the payment as awaiting Paystack settlement",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "9 commerce",
+   "test": "hourly reconcile job runs (settlement import)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "2 invites",
+   "test": "owner ends access \u2192 driver cannot renew; papers locked",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "1 backup",
+   "test": "new phone: records and original photo restored from the encrypted cloud backup",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "quality",
+   "test": "no JavaScript errors in any browser",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "errors": []
+}

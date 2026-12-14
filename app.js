@@ -2,8 +2,8 @@
 /* Robotik MyGarage v3.0 — personal fleet manager for owners of 1–10 vehicles.
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
-const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.9';
+const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
+const VERSION = '4.0';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -36,7 +36,7 @@ const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
   fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [], incidents: [],
-  rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
+  cloud: {}, rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
 let S;
@@ -637,15 +637,30 @@ function renderRecords(view) {
 const CLOUD = { token: '', uid: '', email: '', busy: false };
 try { const s = JSON.parse(sessionStorage.getItem('mg3-session') || 'null'); if (s && s.token) Object.assign(CLOUD, s); } catch (e) { }
 const cloudOn = () => !!(CFG.url && CFG.key);
-async function api(path, method = 'GET', body, auth = true) {
+async function refreshSession() {
+  if (!CLOUD.refresh) return false;
+  try {
+    const r = await fetch(CFG.url.replace(/\/$/, '') + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: CLOUD.refresh }) });
+    const a = await r.json(); if (!r.ok || !a.access_token) return false;
+    setSession(a); return true;
+  } catch (e) { return false; }
+}
+function setSession(a) {
+  CLOUD.token = a.access_token; CLOUD.refresh = a.refresh_token || CLOUD.refresh; CLOUD.exp = Date.now() + (Number(a.expires_in) || 3600) * 1000;
+  if (a.user) { CLOUD.uid = a.user.id; CLOUD.email = a.user.email; }
+  try { sessionStorage.setItem('mg3-session', JSON.stringify(CLOUD)); } catch (e) { }
+  if (S && !SEC.st.locked) { S.cloud = S.cloud || {}; S.cloud.session = { token: CLOUD.token, refresh: CLOUD.refresh, exp: CLOUD.exp, uid: CLOUD.uid, email: CLOUD.email }; save(); }
+}
+async function api(path, method = 'GET', body, auth = true, retried) {
   if (!cloudOn()) throw Error('Workshop inbox is not configured yet');
-  const r = await fetch(CFG.url.replace(/\/$/, '') + path, { method, headers: { apikey: CFG.key, 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer ' + CLOUD.token } : {}), Prefer: 'return=representation' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  if (auth && CLOUD.refresh && CLOUD.exp && Date.now() > CLOUD.exp - 60000) await refreshSession();
+  const r = await fetch(CFG.url.replace(/\/$/, '') + path, { method, headers: { apikey: CFG.key, 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer ' + CLOUD.token } : {}), Prefer: 'return=representation' + (/[?&]on_conflict=/.test(path) ? ',resolution=merge-duplicates' : '') }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const txt = await r.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { }
-  if (r.status === 401 && auth) { signOut(); throw Error('Session expired — please sign in again'); }
+  if (r.status === 401 && auth) { if (!retried && await refreshSession()) return api(path, method, body, auth, true); signOut(); throw Error('Session expired — please sign in again'); }
   if (!r.ok) throw Error((data && (data.message || data.msg || data.error_description || data.error)) || 'Request failed (' + r.status + ')');
   return data;
 }
-function signOut() { CLOUD.token = CLOUD.uid = CLOUD.email = ''; try { sessionStorage.removeItem('mg3-session'); } catch (e) { } if (S && !SEC.st.locked) { S.cloudCache = []; save(); } }
+function signOut() { CLOUD.token = CLOUD.uid = CLOUD.email = CLOUD.refresh = ''; CLOUD.exp = 0; try { sessionStorage.removeItem('mg3-session'); } catch (e) { } if (S && !SEC.st.locked) { S.cloudCache = []; if (S.cloud) delete S.cloud.session; save(); } }
 async function syncCloud(quiet) {
   if (!CLOUD.token) return;
   try {
@@ -792,7 +807,7 @@ function fixAccount(body) {
     body.innerHTML = `<div class="card"><h3 style="margin-top:0">Sign in to the Robotik Fix inbox</h3><p class="small muted">Use the account Robotik Fix created for you. Your vehicle records stay on this phone unless you choose to back them up.</p>
     <form id="lf"><label class="f">Email<input name="email" type="email" autocomplete="username" required></label><label class="f">Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label><button class="btn or block">Sign in</button>${CFG.allowSignup ? '<button type="button" class="btn ghost block" id="su" style="margin-top:8px">Create account</button>' : ''}</form></div>`;
     const go2 = async signup => { const f = $('#lf', body); const data = { email: f.email.value.trim(), password: f.password.value }; if (!data.email || data.password.length < 8) return toast('Enter email and a password of 8+ characters');
-      try { const a = await api('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', data, false); if (!a.access_token) return toast('Check your email to confirm, then sign in'); { const ps = SEC.profiles(), me = ps.find(x => x.id === SEC.active().id); if (me.cloudUid && me.cloudUid !== a.user.id) return toast('This profile belongs to another account — switch profile in Settings'); me.cloudUid = a.user.id; SEC.saveProfiles(ps); } CLOUD.token = a.access_token; CLOUD.uid = a.user.id; CLOUD.email = a.user.email; sessionStorage.setItem('mg3-session', JSON.stringify(CLOUD)); toast('Signed in'); await syncCloud(true); go('fix', 'docs'); } catch (e) { toast(e.message); } };
+      try { const a = await api('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', data, false); if (!a.access_token) return toast('Check your email to confirm, then sign in'); { const ps = SEC.profiles(), me = ps.find(x => x.id === SEC.active().id); if (me.cloudUid && me.cloudUid !== a.user.id) return toast('This profile belongs to another account — switch profile in Settings'); me.cloudUid = a.user.id; SEC.saveProfiles(ps); } setSession(a); toast('Signed in'); await syncCloud(true); go('fix', 'docs'); } catch (e) { toast(e.message); } };
     $('#lf', body).onsubmit = e => { e.preventDefault(); go2(false); };
     if ($('#su', body)) $('#su', body).onclick = () => go2(true);
     return;
@@ -914,13 +929,13 @@ function moreInfo(el) {
   <div class="card"><h3 style="margin-top:0">💡 Driving tips</h3><ul class="small" style="padding-left:18px;margin:0"><li>Steering shaking at highway speed is usually wheel balancing — cheap to fix, hard on suspension if ignored.</li><li>Brake judder is often warped discs: resurfacing costs less than new discs.</li><li>Fill up to full and note the odometer to measure your real fuel economy here.</li><li>Check tyre pressure monthly — under-inflation wastes fuel and wears tyres faster.</li></ul></div>`;
   $('#pre').onclick = () => askFix(curV(), 'Book a service', 'Pre-trip safety check please. Travelling on: ');
 }
-function coreData() { const c = Object.assign({}, S); delete c.ui; delete c.cloudCache; return c; }
+function coreData() { const c = Object.assign({}, S); delete c.ui; delete c.cloudCache; delete c.cloud; return c; }
 function applyData(d) {
   if (!d || !Array.isArray(d.vehicles)) throw Error('This is not a MyGarage v3 backup');
   d = Object.assign({}, d, SEC.cleanData(d));
   if (d.vehicles.length > MAXV) throw Error(`Backup has more than ${MAXV} vehicles`);
   const b = blank(); for (const k of Object.keys(b)) if (k !== 'ui' && k !== 'cloudCache' && d[k] !== undefined) b[k] = d[k];
-  b.settings = Object.assign(blank().settings, d.settings || {}); b.ui = S.ui; b.cloudCache = S.cloudCache; S = b;
+  b.settings = Object.assign(blank().settings, d.settings || {}); b.ui = S.ui; b.cloudCache = S.cloudCache; b.cloud = S.cloud || {}; S = b;
 }
 function restoreBackup() {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json,.mgbak';

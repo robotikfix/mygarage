@@ -1,0 +1,43 @@
+['Fire extinguisher refill|overdue', 'Safety kit: Jack, First aid kit, Tyre pressure & condition|soon', 'Add papers: insurance, vehicle licence, roadworthiness|info', 'Record your last service|info']
+0%
+My Camry
+GWA 818 DZ
+6 items to sort out
+❌
+Insurance
+Not recorded
+Fix
+🛠
+❌
+Vehicle licence
+Not recorded
+Fix
+🛠
+❌
+Roadworthiness
+Not recorded
+Fix
+🛠
+❌
+Proof of ownership
+Not recorded
+Fix
+🛠
+➖
+Hackney permit
+Optional
+❌
+Safety kit (extinguisher, triangle…)
+Missing: Jack, First aid kit
+Fix
+🛠
+❌
+Musa's licence
+Expiry not set
+Fix
+🛠
+
+Based on what you have recorded. Renew or verify papers in Renewals & Verify.
+
+🔁 Renew or verify papers
+NO ERRORS

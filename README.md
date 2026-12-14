@@ -1,27 +1,36 @@
-# Robotik MyGarage v3.9 — security release
+# Robotik MyGarage v4.0 — cloud release
 
-Free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
+A free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
 Live at https://robotikfix.github.io/mygarage/
+
+v4.0 is built on v3.9 and nothing was rebuilt. All 29 service tiles, the 3D interface, offline OCR, driver checks and incident reports work as before, with or without the cloud. The new cloud services are under the 30th tile, **Cloud, Bookings & Delivery**, and in three web pages.
+
+- **What's implemented, what needs outside partners, what is not built:** [docs/STATUS.md](docs/STATUS.md)
+- **How to deploy:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- **Test results:** [simlab/results/REPORT.md](simlab/results/REPORT.md). Run them again with `bash simlab/run_all.sh`.
 
 ## Files
 | File | Purpose |
 | --- | --- |
-| `index.html` | App shell, styles, Content Security Policy |
-| `security.js` | Profiles, PIN encryption, signed driver links, wallet and backup crypto, import validation, erase |
-| `services.js` | 28 service pages (tiles, wallets, smart tools, Robotik Fix shop, renewals, driver checks, incidents, driver links) |
-| `app.js` | Core app: vehicles, records, reminders, reports, Robotik Fix tab, settings |
-| `config.js` | Optional cloud settings (`url`, publishable `key`, `connectUrl`, `email`, `whatsappNumber`) |
+| `index.html`, `app.js`, `services.js`, `security.js` | The MyGarage app (v3.9 code, plus session refresh in `app.js`) |
+| `cloud.js` | v4.0 cloud layer: automatic encrypted backup, secure driver invites, owner↔driver sync, offline authorization, Document Registry, delivery, bookings and Paystack |
+| `portal.html`, `provider.html`, `admin.html`, `web/` | Public portal · provider dashboard · Robotik Fix control centre (staff and riders) |
+| `config.js` | Cloud settings: `url`, publishable `key`, `connectUrl`, `offlinePublicJwk`, `email`, `whatsappNumber` |
 | `sw.js` | Offline support with controlled updates |
 | `ocr/` | On-phone text reader for SmartScan (Tesseract.js 5.1.1, Apache-2.0) |
-| `manifest.webmanifest`, `rf-*.png`, `logo*.png`, `apple-touch-icon.png` | Install and icons |
-| `sql/` | Database scripts (see below) |
-| `supabase/functions/robotik-connect/` | Robotik Connect API (edge function) |
-| `connect/` | API specification (`openapi.yaml`) and partner notes |
+| `sql/01–05` | v3.9 database |
+| `sql/06–14` | v4.0: platform core, backup, invites, registry, sync, WhatsApp, delivery, providers, commerce |
+| `sql/install.sql` | New project: 01–14 |
+| `sql/upgrade_v4.sql` | Existing v3.9 project: 06–14 |
+| `sql/90_schedules.example.sql` | Scheduled jobs (WhatsApp sending, reminders, reconciliation) |
+| `supabase/functions/` | `robotik-connect`, `pay-init`, `paystack-webhook`, `refund`, `reconcile`, `wa-send`, `wa-webhook`, `notify-cron`, `offline-auth`. Logic lives in `_shared/` |
+| `simlab/` | Automated tests: database, edge functions, end-to-end, v3.9 regression |
+| `connect/` | Robotik Connect API specification |
 
-## Deploy
-Upload everything to the GitHub Pages repository (robotikfix/mygarage). Phones that already have the app show **"A new version of MyGarage is ready → Update now"**; nothing reloads by itself.
+## Deploy the app
+Upload everything to the GitHub Pages repository (robotikfix/mygarage). Phones that already have the app show **"A new version of MyGarage is ready → Update now"**. Until `config.js` has a cloud `url`, the app keeps working fully offline as in v3.9.
 
-## Security model (audit findings 01–10)
+## Security model (audit findings 01–10, v3.9 — still in force)
 | # | Finding | What v3.9 does | Still needs the cloud |
 | --- | --- | --- | --- |
 | 01 | Shared storage | Each profile has its own storage key and attachment database. An optional 6–12 digit PIN **encrypts** that profile's records and files (AES-GCM, key from PBKDF2-SHA256 with 310,000 rounds). Wrong-PIN back-off, auto-lock after 5 minutes in the background. Cloud sign-out clears the cached workshop inbox; a profile is bound to one cloud account. | — |
@@ -37,12 +46,5 @@ Upload everything to the GitHub Pages repository (robotikfix/mygarage). Phones t
 
 **Important:** if a PIN is forgotten, the profile can only be erased. Make a full backup first.
 
-## Database (only when switching on the cloud)
-Use a **separate** MyGarage Supabase project, never the HQ, Fleet Cloud or Partner Cloud projects.
-- New project: run `sql/install.sql` once (this is 01–05 joined).
-- Existing v2.x pilot project (already has 01–04): run only `sql/05_connect.sql`.
-- Then deploy `supabase/functions/robotik-connect`. Set the secret `MYGARAGE_ORIGIN=https://robotikfix.github.io`, and add partner keys only after contracts are signed.
-- In `config.js` set `url`, the publishable `key` (never the service-role key) and `connectUrl`.
-
-## Testing done for v3.9
-Done in headless Chromium at phone size, plus PostgreSQL 16 for `05_connect.sql`. Not yet tested: real Android and iPhone devices, and a live Supabase deployment.
+## Database
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: use a **separate** MyGarage Supabase project. Run `sql/install.sql` on a new project, or `sql/upgrade_v4.sql` on a v3.9 project. Never put the service-role key in `config.js`.

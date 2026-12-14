@@ -44,7 +44,8 @@ grant select, insert on public.mg_quotations to authenticated;
 grant update (items, vat_rate, valid_until) on public.mg_quotations to authenticated;
 grant select on public.mg_payments, public.mg_refunds to authenticated;
 grant select on public.mg_ledger, public.mg_settlements, public.mg_settlement_items to authenticated;
-create policy cat_read on public.mg_services_catalog for select to anon, authenticated using (active and exists (select 1 from public.mg_providers p where p.id = provider_id and p.status = 'verified') or public.mg_is_provider_member(provider_id));
+create policy cat_read on public.mg_services_catalog for select to anon, authenticated using (active and provider_id in (select id from public.mg_public_providers));
+create policy cat_read_member on public.mg_services_catalog for select to authenticated using (public.mg_is_provider_member(provider_id));
 create policy cat_write on public.mg_services_catalog for insert to authenticated with check (public.mg_is_provider_member(provider_id));
 create policy cat_upd on public.mg_services_catalog for update to authenticated using (public.mg_is_provider_member(provider_id)) with check (public.mg_is_provider_member(provider_id));
 create policy bk_read on public.mg_bookings for select to authenticated using (owner = auth.uid() or public.mg_is_provider_member(provider_id) or public.mg_is_staff());
@@ -70,6 +71,19 @@ begin
 end $$;
 drop trigger if exists mg_quote_totals on public.mg_quotations;
 create trigger mg_quote_totals before insert or update of items, vat_rate on public.mg_quotations for each row execute function public.mg_quote_totals();
+
+-- a quotation must answer the customer's own booking with that provider (no unsolicited quotes to strangers)
+create or replace function public.mg_quote_target() returns trigger language plpgsql security definer set search_path = public as $$
+declare b public.mg_bookings;
+begin
+  if new.booking_id is null then raise exception 'A quotation must be for a booking'; end if;
+  select * into b from public.mg_bookings where id = new.booking_id;
+  if b.id is null or b.owner <> new.owner or b.provider_id <> new.provider_id then raise exception 'Quotation does not match the booking'; end if;
+  if b.status in ('Cancelled', 'No-show') then raise exception 'Booking is closed'; end if;
+  return new;
+end $$;
+drop trigger if exists mg_quote_target on public.mg_quotations;
+create trigger mg_quote_target before insert on public.mg_quotations for each row execute function public.mg_quote_target();
 
 -- booking lifecycle
 create or replace function public.mg_booking_set(p_booking uuid, p_status text) returns void language plpgsql security definer set search_path = public as $$
@@ -252,7 +266,7 @@ create or replace view public.mg_reconciliation with (security_invoker = true) a
          when p.status in ('success', 'refunded', 'partially_refunded') and si.reference is null and p.paid_at < now() - interval '3 days' then 'missing_settlement'
          when si.reference is not null and si.amount_kobo <> p.amount_kobo then 'amount_mismatch'
          when si.reference is not null and p.status not in ('success', 'refunded', 'partially_refunded') then 'settled_but_not_success'
-         when si.reference is null and p.status = 'success' then 'awaiting_settlement' else 'ok' end as recon_status
+         when si.reference is null and p.status in ('success', 'partially_refunded', 'refunded') then 'awaiting_settlement' else 'ok' end as recon_status
   from public.mg_payments p left join public.mg_settlement_items si on si.reference = p.reference left join public.mg_settlements s on s.id = si.settlement_id;
 grant select on public.mg_reconciliation to authenticated;
 

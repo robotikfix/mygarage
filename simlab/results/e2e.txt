@@ -1,0 +1,60 @@
+PASS baseline — v3.9 records, 29 original service tiles and 3D interface intact
+PASS auth — owner signs in; session refresh token kept
+PASS 5 whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
+PASS 1 backup — backup on: snapshot + original attachment uploaded and indexed
+PASS 1 backup — cloud copy is ciphertext (no readable records)
+PASS 1 backup — only the password-wrapped key is stored on the server
+PASS 1 backup — automatic: a change is backed up without pressing anything
+PASS 3 registry — insurance paper registered (version 1) with file in the private bucket
+PASS 3 registry — renewed paper becomes version 2; version 1 kept unchanged
+DRV TAB: Secure invites are checked by the server: each link works once, for one driver, for 72 hours. Drivers' records arrive here automatically.
+⟳ Get driver records
+Musa Ibrahim
+Office Corolla
+Papers available offline for
+48 hours
+24 hours
+📲 Send secure invite
+Active driver links
+
+None yet.
+PASS 2 invites — owner sends a server-issued invite on WhatsApp; only its hash is stored
+PASS 2 invites — driver creates account and accepts → server assignment
+PASS 2 invites — same link refused on a second phone (globally single-use)
+PASS 4 offline — driver receives signed 48 h offline grant and the verified paper file
+PASS 4 offline — papers open offline from the Vehicle Wallet
+PASS 4 offline — tampered grant is rejected by the public key check
+PASS 4 offline — expired grant hides the papers until renewed
+PASS 4 offline — grant renews automatically when online
+PASS 4 sync — driver records reach the server automatically (owner/vehicle set by server)
+PASS 4 sync — owner receives fuel + incident from Musa and acknowledges
+PASS 4 sync — driver's phone shows them as received by the owner
+PASS 5 whatsapp — daily job queues the 7-day insurance expiry reminder
+PASS 5 whatsapp — wa-send delivers approved templates via the Cloud API (incident alert, expiry reminder)
+PASS 5 whatsapp — read receipt from Meta updates the message status
+PASS 5 whatsapp — forged webhook rejected
+PASS 6 delivery — owner requests delivery of the registered paper
+PASS 6 delivery — wrong code refused
+PASS 6 delivery — code from receiver's WhatsApp + photo → Delivered with proof
+PASS 6 delivery — owner sees the tracking trail
+PASS 7 portal — unverified applicant is not public
+PASS 7 portal — staff cannot verify without CAC/ID on file
+PASS 7 portal — staff verifies after reviewing the CAC certificate
+PASS 7 portal — verified provider and price appear on the public portal (no sign-in)
+PASS 9 commerce — owner books the verified provider
+PASS 9 commerce — quotation totals computed by server: ₦25,000 + 7.5% VAT = ₦26,875
+PASS 5 whatsapp — quotation sent on WhatsApp with Accept/Decline quick-reply buttons
+PASS 9 commerce — owner accepts the quotation in the app
+PASS 9 commerce — Pay opens Paystack checkout for the server amount (2,687,500 kobo)
+PASS 9 commerce — signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt
+PASS 9 commerce — back from checkout the app opens Bookings & pay with the paid status
+PASS 9 commerce — forged Paystack webhook rejected
+PASS 9 commerce — staff refund ₦5,000 sent to Paystack and recorded
+PASS 9 commerce — refund webhook → partially refunded; ledger net ₦21,875
+PASS 9 commerce — reconciliation view flags the payment as awaiting Paystack settlement
+PASS 9 commerce — hourly reconcile job runs (settlement import)
+PASS 2 invites — owner ends access → driver cannot renew; papers locked
+PASS 1 backup — new phone: records and original photo restored from the encrypted cloud backup
+PASS quality — no JavaScript errors in any browser
+
+E2E: 47 passed, 0 failed

@@ -1,0 +1,21 @@
+running 17 tests from ./simlab/edge/handlers_test.ts
+util: Nigerian phone numbers normalised for WhatsApp ... ok (1ms)
+pay-init: wrong origin and signed-out callers are refused ... ok (32ms)
+pay-init: amount comes from the database, not the phone ... ok (3ms)
+paystack-webhook: forged signature rejected, nothing written ... ok (11ms)
+paystack-webhook: valid signature → re-verified with Paystack → mg_payment_verified ... ok (4ms)
+paystack-webhook: refund.processed → mg_refund_webhook ... ok (927µs)
+refund: staff request recorded, Paystack refund sent, failure marked failed ... ok (1ms)
+refund: non-staff refused by the database ... ok (839µs)
+reconcile: cron secret required; stale checkout confirmed; settlement imported ... ok (3ms)
+whatsapp: template message carries parameters and quick-reply buttons ... ok (349µs)
+whatsapp: delivery code uses the authentication template format (copy-code button) ... ok (73µs)
+wa-send: not configured → 503; sends claimed rows and records results ... ok (493µs)
+wa-webhook: Meta verification handshake ... ok (1ms)
+wa-webhook: receipts, Accept button and STOP handled; forged call rejected ... ok (1ms)
+whatsapp: interactive button replies parsed too ... ok (66µs)
+notify-cron: needs the cron secret, then queues reminders ... ok (342µs)
+offline-auth: signed 24–48 h grant; tampering and expiry detected ... ok (33ms)
+
+ok | 17 passed | 0 failed (101ms)
+

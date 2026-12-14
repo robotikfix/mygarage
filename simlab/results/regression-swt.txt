@@ -1,0 +1,5 @@
+controlled: True
+missing png offline: error (correct)
+missing js offline : error (correct)
+offline app shell: Robotik MyGarage — My Vehicles
+404 online not cached: 404 cached=false

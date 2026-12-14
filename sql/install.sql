@@ -383,7 +383,9 @@ begin
   if d.status = 'cancelled' then raise exception 'Document is cancelled — reinstate it first'; end if;
   n := d.current_version + 1;
   if p_path <> d.owner::text || '/' || d.id::text || '/v' || n || '.' || split_part(p_path, '.', 2) then raise exception 'Wrong storage path for version %', n; end if;
-  if exists (select 1 from public.mg_document_versions where document_id = p_doc and sha256 = p_sha256 and version = d.current_version) then return d.current_version; end if;
+  -- an exact retry (same file AND same details) is idempotent; a new file or corrected details make a new version
+  if exists (select 1 from public.mg_document_versions where document_id = p_doc and version = d.current_version and sha256 = p_sha256
+             and ref_no is not distinct from p_ref and issuer is not distinct from p_issuer and issued_on is not distinct from p_issued and expires_on is not distinct from p_expires) then return d.current_version; end if;
   insert into public.mg_document_versions(document_id, version, storage_path, sha256, mime, size, ref_no, issuer, issued_on, expires_on)
     values (p_doc, n, p_path, p_sha256, p_mime, p_size, p_ref, p_issuer, p_issued, p_expires);
   update public.mg_documents set current_version = n, updated_at = now() where id = p_doc;
@@ -627,7 +629,7 @@ begin
   if p_status = 'In transit' then
     code := lpad(((('x' || encode(gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0');
     update public.mg_deliveries set otp_hash = encode(digest(p_delivery::text || ':' || code, 'sha256'), 'hex'), otp_expires = now() + interval '12 hours', otp_attempts = 0 where id = p_delivery;
-    perform public.mg_notify(null, 'mg_delivery_otp', jsonb_build_array(d.recipient_name, d.description, code), 'otp:' || p_delivery || ':' || extract(epoch from now())::bigint, '[]', d.recipient_phone);
+    perform public.mg_notify(null, 'mg_delivery_otp', jsonb_build_array(code), 'otp:' || p_delivery || ':' || extract(epoch from now())::bigint, '[]', d.recipient_phone);
   end if;
   perform public.mg_delivery_log(p_delivery, p_status, p_note, p_lat, p_lng);
 end $$;
@@ -767,7 +769,8 @@ grant select, insert on public.mg_quotations to authenticated;
 grant update (items, vat_rate, valid_until) on public.mg_quotations to authenticated;
 grant select on public.mg_payments, public.mg_refunds to authenticated;
 grant select on public.mg_ledger, public.mg_settlements, public.mg_settlement_items to authenticated;
-create policy cat_read on public.mg_services_catalog for select to anon, authenticated using (active and exists (select 1 from public.mg_providers p where p.id = provider_id and p.status = 'verified') or public.mg_is_provider_member(provider_id));
+create policy cat_read on public.mg_services_catalog for select to anon, authenticated using (active and provider_id in (select id from public.mg_public_providers));
+create policy cat_read_member on public.mg_services_catalog for select to authenticated using (public.mg_is_provider_member(provider_id));
 create policy cat_write on public.mg_services_catalog for insert to authenticated with check (public.mg_is_provider_member(provider_id));
 create policy cat_upd on public.mg_services_catalog for update to authenticated using (public.mg_is_provider_member(provider_id)) with check (public.mg_is_provider_member(provider_id));
 create policy bk_read on public.mg_bookings for select to authenticated using (owner = auth.uid() or public.mg_is_provider_member(provider_id) or public.mg_is_staff());
@@ -793,6 +796,19 @@ begin
 end $$;
 drop trigger if exists mg_quote_totals on public.mg_quotations;
 create trigger mg_quote_totals before insert or update of items, vat_rate on public.mg_quotations for each row execute function public.mg_quote_totals();
+
+-- a quotation must answer the customer's own booking with that provider (no unsolicited quotes to strangers)
+create or replace function public.mg_quote_target() returns trigger language plpgsql security definer set search_path = public as $$
+declare b public.mg_bookings;
+begin
+  if new.booking_id is null then raise exception 'A quotation must be for a booking'; end if;
+  select * into b from public.mg_bookings where id = new.booking_id;
+  if b.id is null or b.owner <> new.owner or b.provider_id <> new.provider_id then raise exception 'Quotation does not match the booking'; end if;
+  if b.status in ('Cancelled', 'No-show') then raise exception 'Booking is closed'; end if;
+  return new;
+end $$;
+drop trigger if exists mg_quote_target on public.mg_quotations;
+create trigger mg_quote_target before insert on public.mg_quotations for each row execute function public.mg_quote_target();
 
 -- booking lifecycle
 create or replace function public.mg_booking_set(p_booking uuid, p_status text) returns void language plpgsql security definer set search_path = public as $$
@@ -975,7 +991,7 @@ create or replace view public.mg_reconciliation with (security_invoker = true) a
          when p.status in ('success', 'refunded', 'partially_refunded') and si.reference is null and p.paid_at < now() - interval '3 days' then 'missing_settlement'
          when si.reference is not null and si.amount_kobo <> p.amount_kobo then 'amount_mismatch'
          when si.reference is not null and p.status not in ('success', 'refunded', 'partially_refunded') then 'settled_but_not_success'
-         when si.reference is null and p.status = 'success' then 'awaiting_settlement' else 'ok' end as recon_status
+         when si.reference is null and p.status in ('success', 'partially_refunded', 'refunded') then 'awaiting_settlement' else 'ok' end as recon_status
   from public.mg_payments p left join public.mg_settlement_items si on si.reference = p.reference left join public.mg_settlements s on s.id = si.settlement_id;
 grant select on public.mg_reconciliation to authenticated;
 

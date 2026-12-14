@@ -69,6 +69,7 @@ select simlab.set('doc', public.mg_create_document('vehicle', simlab.get('veh'):
 select simlab.fails('09 registry', 'version must use the server''s storage path', format($q$select public.mg_add_document_version(%L, 'x/y/v9.pdf', repeat('b', 64), 'application/pdf', 100)$q$, simlab.get('doc')), 'storage path');
 select simlab.ok('09 registry', 'version 1 added', public.mg_add_document_version(simlab.get('doc')::uuid, 'a0000000-0000-0000-0000-00000000000a/' || simlab.get('doc') || '/v1.pdf', repeat('b', 64), 'application/pdf', 1000, 'POL-1', 'AXA', current_date - 300, current_date + 7) = 1);
 select simlab.ok('09 registry', 'version 2 added (renewal)', public.mg_add_document_version(simlab.get('doc')::uuid, 'a0000000-0000-0000-0000-00000000000a/' || simlab.get('doc') || '/v2.pdf', repeat('c', 64), 'application/pdf', 1200, 'POL-2', 'AXA', current_date, current_date + 7) = 2);
+select simlab.ok('09 registry', 'exact retry of version 2 is idempotent (no duplicate version)', public.mg_add_document_version(simlab.get('doc')::uuid, 'a0000000-0000-0000-0000-00000000000a/' || simlab.get('doc') || '/v3.pdf', repeat('c', 64), 'application/pdf', 1200, 'POL-2', 'AXA', current_date, current_date + 7) = 2);
 select simlab.fails('09 registry', 'versions cannot be edited', format($q$update public.mg_document_versions set ref_no = 'FORGED' where document_id = %L$q$, simlab.get('doc')), 'permission denied');
 insert into storage.objects(bucket_id, name) values ('mg-docs', 'a0000000-0000-0000-0000-00000000000a/' || simlab.get('doc') || '/v2.pdf');
 select set_config('test.uid', 'd0000000-0000-0000-0000-00000000000d', false);
@@ -113,7 +114,7 @@ select public.mg_dispatch(simlab.get('del')::uuid, 'assign', '70000000-0000-0000
 select set_config('test.uid', '70000000-0000-0000-0000-000000000007', false);
 select simlab.fails('12 delivery', 'rider cannot skip Picked up', format($q$select public.mg_rider_update(%L, 'In transit')$q$, simlab.get('del')), 'Cannot go from');
 select public.mg_rider_update(simlab.get('del')::uuid, 'Picked up'); select public.mg_rider_update(simlab.get('del')::uuid, 'In transit', null, 6.43, 3.47);
-reset role; select simlab.set('code', (select params->>2 from public.mg_notification_outbox where template = 'mg_delivery_otp' order by created_at desc limit 1));
+reset role; select simlab.set('code', (select params->>0 from public.mg_notification_outbox where template = 'mg_delivery_otp' order by created_at desc limit 1));
 select simlab.ok('12 delivery', 'code goes to the recipient on WhatsApp; only its hash is stored', simlab.get('code') ~ '^[0-9]{6}$' and (select otp_hash <> simlab.get('code') and length(otp_hash) = 64 from public.mg_deliveries where id = simlab.get('del')::uuid));
 set role authenticated; select set_config('test.uid', '70000000-0000-0000-0000-000000000007', false);
 select simlab.fails('12 delivery', 'proof photo is required', format($q$select public.mg_confirm_delivery(%L, %L, 'Mr A', null)$q$, simlab.get('del'), simlab.get('code')), 'photo');
@@ -139,12 +140,15 @@ set role anon; select simlab.ok('13 portal', 'verified provider appears publicly
 -- ============ 14 commerce ============
 select set_config('test.uid', '90000000-0000-0000-0000-000000000009', false);
 insert into public.mg_services_catalog(provider_id, name, price, duration_min) values (simlab.get('prov')::uuid, '3D wheel alignment', 15000, 45);
+set role anon; select simlab.ok('14 catalog', 'public portal can read a verified provider''s price list without signing in', exists (select 1 from public.mg_services_catalog where name = '3D wheel alignment')); set role authenticated;
 select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
 insert into public.mg_bookings(provider_id, vehicle, slot_at) values (simlab.get('prov')::uuid, '{"plate":"KJA 301 AB"}', now() + interval '1 day');
 select simlab.set('bk', (select id::text from public.mg_bookings limit 1));
 select simlab.fails('14 bookings', 'owner cannot mark own booking completed', format($q$select public.mg_booking_set(%L, 'Completed')$q$, simlab.get('bk')), 'Cannot change');
 select set_config('test.uid', '90000000-0000-0000-0000-000000000009', false);
 select public.mg_booking_set(simlab.get('bk')::uuid, 'Confirmed');
+select simlab.fails('14 quotes', 'provider cannot send a quote to someone without a booking', $q$insert into public.mg_quotations(provider_id, owner, items) values (simlab.get('prov')::uuid, 'b0000000-0000-0000-0000-00000000000b', '[{"desc":"x","qty":1,"unit":1}]')$q$, 'must be for a booking');
+select simlab.fails('14 quotes', 'quote must match the booking''s customer', $q$insert into public.mg_quotations(provider_id, owner, booking_id, items) values (simlab.get('prov')::uuid, 'b0000000-0000-0000-0000-00000000000b', simlab.get('bk')::uuid, '[{"desc":"x","qty":1,"unit":1}]')$q$, 'does not match');
 insert into public.mg_quotations(provider_id, owner, booking_id, items) values (simlab.get('prov')::uuid, 'a0000000-0000-0000-0000-00000000000a', simlab.get('bk')::uuid, '[{"desc":"3D alignment","qty":1,"unit":15000},{"desc":"Balancing","qty":4,"unit":2500.5}]');
 select simlab.set('q', (select id::text from public.mg_quotations limit 1));
 select simlab.ok('14 quotes', 'server computes subtotal, 7.5% VAT and total', (select subtotal = 25002 and vat = 1875.15 and total = 26877.15 from public.mg_quotations where id = simlab.get('q')::uuid));

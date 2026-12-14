@@ -78,7 +78,7 @@ begin
   if p_status = 'In transit' then
     code := lpad(((('x' || encode(gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0');
     update public.mg_deliveries set otp_hash = encode(digest(p_delivery::text || ':' || code, 'sha256'), 'hex'), otp_expires = now() + interval '12 hours', otp_attempts = 0 where id = p_delivery;
-    perform public.mg_notify(null, 'mg_delivery_otp', jsonb_build_array(d.recipient_name, d.description, code), 'otp:' || p_delivery || ':' || extract(epoch from now())::bigint, '[]', d.recipient_phone);
+    perform public.mg_notify(null, 'mg_delivery_otp', jsonb_build_array(code), 'otp:' || p_delivery || ':' || extract(epoch from now())::bigint, '[]', d.recipient_phone);
   end if;
   perform public.mg_delivery_log(p_delivery, p_status, p_note, p_lat, p_lng);
 end $$;

@@ -1,0 +1,10 @@
+offer: 📤 Send to Abiodun?  Accident / incident report saved. Send i
+MyGarage update from Musa Ibrahim — Office Corolla KJA 301 AB
+🚨 Collision with another vehicle 14 Dec 2026 21:42 at Lekki-Epe Expressway by Chevron roundabout — injuries: None, drivable: Yes, 2 photos (ask me to share)
+   Stopped at traffic light; a danfo bus hit the rear bumper.
+
+
+imp link len 1289
+owner incidents: [['Collision with another vehicle', 'Reported', 'Musa Ibrahim', 2]]
+owner rem: ['Accident report: notify your insurer']
+NO ERRORS

@@ -1,0 +1,25 @@
+1_migrated => ['p1', 1, True, True, ['mygarage-v3-files:p1']]
+7_injection => [['v1'], [['ok1', None]]]
+2_driver_secret_ok => True
+8_state_after_send => [0, 1]
+2_tampered => ⚠️ Update not added  This link failed its security check and was not u
+2_valid => 📥 Update from Musa Ibrahim  1 fuel for Office Corolla.  ✅ Security check passed: sent from
+2_imported_fuel => [[40, 'Musa Ibrahim', 'v1']]
+2_replay => ✅ Already added  This update from Musa I
+8_after_receipt => [0, 0, 'acked']
+3_wallet_file_has_plaintext => False
+3_wallet_saved => {'ver': 1, 'exp': 1797453720250, 'iat': 1797280920250, 'count': 1}
+3_wallet_imgs => 1
+2_after_revoke => ⚠️ Update not added  This link is not from a driver or owner linked on this phon
+2_expired_invite => ⚠️ Invite not valid  This invite has expired. Ask the owner 
+1_storage_encrypted => True
+1_idb_encrypted => True
+1_locked_view => 🔒 My garage  This profile is locked and 
+1_wrong_pin => Wrong PIN
+1_unlocked => [1, 1, True]
+4_backup_encrypted => True
+5_after_erase => [0, [], 0]
+4_restored => [1, 1, True]
+6_detail => [True, True]
+ocr_under_csp => {'litres': '42.5', 'cost': '48875'}
+NO ERRORS

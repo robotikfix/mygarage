@@ -107,6 +107,11 @@ Deno.test('whatsapp: template message carries parameters and quick-reply buttons
   assertEquals(m.template.components[2], { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: 'QUOTE_DECLINE:q1' }] });
 });
 
+Deno.test('whatsapp: delivery code uses the authentication template format (copy-code button)', () => {
+  const m: any = templateMessage({ id: 'o', to_phone: '2348030000001', template: 'mg_delivery_otp', params: ['482913'], buttons: [] });
+  assertEquals(m.template.components, [{ type: 'body', parameters: [{ type: 'text', text: '482913' }] }, { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: '482913' }] }]);
+});
+
 Deno.test('wa-send: not configured → 503; sends claimed rows and records results', async () => {
   assertEquals((await H.waSend(post('wa-send', {}, { 'x-cron-secret': 'cron-s' }), deps({ envs: { WHATSAPP_ACCESS_TOKEN: '' } }))).status, 503);
   const sc: Call[] = []; const log: any[] = []; let n = 0;

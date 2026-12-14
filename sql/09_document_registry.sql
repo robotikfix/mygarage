@@ -76,7 +76,9 @@ begin
   if d.status = 'cancelled' then raise exception 'Document is cancelled — reinstate it first'; end if;
   n := d.current_version + 1;
   if p_path <> d.owner::text || '/' || d.id::text || '/v' || n || '.' || split_part(p_path, '.', 2) then raise exception 'Wrong storage path for version %', n; end if;
-  if exists (select 1 from public.mg_document_versions where document_id = p_doc and sha256 = p_sha256 and version = d.current_version) then return d.current_version; end if;
+  -- an exact retry (same file AND same details) is idempotent; a new file or corrected details make a new version
+  if exists (select 1 from public.mg_document_versions where document_id = p_doc and version = d.current_version and sha256 = p_sha256
+             and ref_no is not distinct from p_ref and issuer is not distinct from p_issuer and issued_on is not distinct from p_issued and expires_on is not distinct from p_expires) then return d.current_version; end if;
   insert into public.mg_document_versions(document_id, version, storage_path, sha256, mime, size, ref_no, issuer, issued_on, expires_on)
     values (p_doc, n, p_path, p_sha256, p_mime, p_size, p_ref, p_issuer, p_issued, p_expires);
   update public.mg_documents set current_version = n, updated_at = now() where id = p_doc;

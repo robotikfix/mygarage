@@ -14,7 +14,7 @@ export function grantFromManifest(user: string, m: any, now = Date.now()): Grant
   const hours = Math.max(24, Math.min(48, ...asg.map((a: any) => Number(a.offline_hours) || 24), 48));
   return {
     sub: user, iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + (asg.length ? hours * 3600 : 0),
-    assignments: asg.map((a: any) => ({ id: a.id, vehicle_id: a.vehicle_id, plate: a.plate })),
+    assignments: asg.map((a: any) => ({ id: a.assignment_id ?? a.id, vehicle_id: a.vehicle_id, plate: a.vehicle?.plate ?? a.plate })),
     docs: (m?.documents || []).map((d: any) => ({ id: d.id, v: d.version, sha256: d.sha256, kind: d.kind, expires_on: d.expires_on ?? null })),
   };
 }
