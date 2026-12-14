@@ -440,7 +440,7 @@ async function deviceNotify() {
   if (!list.length) return;
   S.settings.lastNotify = today(); save();
   const body = list.slice(0, 3).map(r => `${r.title} (${vname(r.vehicleId)}): ${remWhen(r)}`).join('\n') + (list.length > 3 ? `\n+${list.length - 3} more` : '');
-  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('MyGarage: ' + plural(list.length, 'reminder'), { body, icon: 'icon-192.png', tag: 'mg-daily' }) : new Notification('MyGarage', { body }); } catch (e) { }
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('MyGarage: ' + plural(list.length, 'reminder'), { body, icon: 'rf-icon-192.png', tag: 'mg-daily' }) : new Notification('MyGarage', { body }); } catch (e) { }
 }
 function odoPrompt(vid) {
   const v = V(vid);
