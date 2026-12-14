@@ -440,7 +440,7 @@ function render() {
 /* ---------- welcome / onboarding ---------- */
 function renderWelcome(view) {
   const legacy = (() => { try { const d = JSON.parse(localStorage.getItem(LEGACY)); return d && Array.isArray(d.Vehicles) && d.Vehicles.length ? d : null; } catch (e) { return null; } })();
-  view.innerHTML = `<div class="hero"><h2>Welcome to MyGarage 👋</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
+  view.innerHTML = installBanner() + `<div class="hero"><h2>Welcome to MyGarage 👋</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
   <div class="card"><form id="wf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
   <label class="f">Phone (for Robotik Fix to reach you)<input name="phone" type="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
   <button class="btn or block">Add my first vehicle →</button></form></div>
@@ -448,7 +448,7 @@ function renderWelcome(view) {
   <div class="card"><b>Restoring from another phone?</b><p class="small muted">Choose a MyGarage backup file (.json).</p><button class="btn ghost block" id="wr">Restore a backup</button></div>`;
   $('#wf').onsubmit = e => { e.preventDefault(); S.profile.name = e.target.name.value.trim(); S.profile.phone = e.target.phone.value.trim(); save(); openForm('vehicle'); };
   if ($('#wl')) $('#wl').onclick = () => { importLegacy(legacy); };
-  $('#wr').onclick = restoreBackup;
+  $('#wr').onclick = restoreBackup; wireInstall(view);
 }
 function importLegacy(L) {
   const map = (arr, f) => (Array.isArray(arr) ? arr : []).map(f);
@@ -476,7 +476,7 @@ function renderHome(view) {
   const rem = reminders().filter(r => !vid || r.vehicleId === vid || !r.vehicleId);
   const urgent = rem.filter(r => r.level !== 'info').length;
   const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  view.innerHTML = `
+  view.innerHTML = installBanner() + `
   <div class="hero"><div style="position:relative;z-index:1"><small style="opacity:.8">${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small>
   <h2>${vid ? esc(V(vid).name) : plural(S.vehicles.length, 'vehicle') + ' in your garage'}</h2>
   <div class="small" style="opacity:.85">${urgent ? `⚠️ ${plural(urgent, 'thing')} need${urgent === 1 ? 's' : ''} attention` : '✅ Everything is up to date'}</div></div>
@@ -492,7 +492,7 @@ function renderHome(view) {
   $$('.vcard[data-v]', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
   if ($('#addv')) $('#addv').onclick = () => openForm('vehicle');
   if ($('#allrem')) $('#allrem').onclick = () => popupReminders(true);
-  wireRecent(view);
+  wireRecent(view); wireInstall(view);
   fillPhotos(view);
 }
 function vehicleCard(v) {
@@ -899,6 +899,25 @@ function moreSettings(el) {
   $('#rs').onclick = restoreBackup;
   if ($('#lg')) $('#lg').onclick = () => { try { importLegacy(JSON.parse(localStorage.getItem(LEGACY))); } catch (e) { toast('Could not read earlier records'); } };
   $('#wipe').onclick = () => { if (prompt('Type ERASE to delete all MyGarage data on this phone') !== 'ERASE') return; localStorage.removeItem(KEY); S = blank(); nav.page = 'home'; render(); toast('All data erased'); };
+}
+
+/* ---------- install ---------- */
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('MyGarage installed on your home screen'); render(); });
+function installBanner() {
+  if (isStandalone() || S.settings.hideInstall === today()) return '';
+  return `<div class="card noprint" id="instcard" style="border:2px solid var(--orange);display:flex;gap:10px;align-items:center"><div style="font-size:28px">📲</div><div class="grow"><b>Install MyGarage</b><div class="small muted">Put it on your home screen — opens like an app and works offline.</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn or sm" id="instbtn">Install</button><button class="btn ghost sm" id="instx">Later</button></div></div>`;
+}
+function wireInstall(root) {
+  const b = $('#instbtn', root); if (!b) return;
+  b.onclick = async () => {
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome !== 'accepted') toast('You can install it any time from here'); render(); return; }
+    sheet(`<h2>📲 Install MyGarage</h2>${isIOS() ? `<ol style="padding-left:20px;line-height:1.8"><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with arrow)</li><li>Scroll and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>` : `<ol style="padding-left:20px;line-height:1.8"><li>Open this page in <b>Chrome</b> (not inside WhatsApp or Facebook)</li><li>Tap the <b>⋮</b> menu (top right or bottom right)</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li><li>Tap <b>Install</b></li></ol><p class="small muted">If the option is missing, reload the page once and try again.</p>`}<button class="btn or block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
+  };
+  $('#instx', root).onclick = () => { S.settings.hideInstall = today(); save(); render(); };
 }
 
 /* ---------- FAB & boot ---------- */
