@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.0';
+const VERSION = '3.1';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -35,8 +35,8 @@ const inDays = n => n < 0 ? plural(-n, 'day') + ' overdue' : n === 0 ? 'Due toda
 const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
-  fixdocs: [], requests: [], cloudCache: [],
-  rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '' },
+  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [],
+  rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
 let S;
@@ -85,6 +85,9 @@ const DOC_TYPES = ['Insurance (Third party)', 'Insurance (Comprehensive)', 'Vehi
 const MAINT_KINDS = ['Service (oil & filters)', 'Repair', 'Tyres', 'Wheel alignment & balancing', 'Brakes', 'Battery', 'Air conditioning', 'Electrical', 'Suspension', 'Body & paint', 'Inspection', 'Other'];
 const EXP_CATS = ['Toll', 'Parking', 'Car wash', 'Fine', 'Towing', 'Accessories', 'Tracker / subscription', 'Other'];
 const FIX_KINDS = ['Job card', 'Quotation', 'Invoice', 'Inspection report', 'Receipt'];
+const DDOC_TYPES = ["Driver's licence", 'National ID / NIN slip', 'Guarantor form', 'Passport photograph', 'LASDRI card', 'Medical certificate', 'Police clearance', 'Employment letter', 'Other'];
+const GLOVE_CATS = ['Receipt', 'Service report', "Owner's manual", 'Warranty', 'Purchase papers', 'Photos', 'Other'];
+const ORDER_STATUS = ['Requested', 'Quoted', 'Ordered', 'Received', 'Fitted', 'Cancelled'];
 const ASK_KINDS = ['Question', 'Book a service', 'Fault report', 'Pickup request', 'Tyres & wheels', 'Brake resurfacing', 'Quotation request'];
 
 const SCHEMA = {
@@ -103,7 +106,7 @@ const SCHEMA = {
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
     { k: 'litres', l: 'Litres', t: 'number', req: 1 }, { k: 'cost', l: 'Amount paid (₦)', t: 'number', req: 1 },
     { k: 'odo', l: 'Odometer (km)', t: 'number', hint: 'Needed for km per litre' }, { k: 'full', l: 'Filled the tank', t: 'check', def: true },
-    { k: 'station', l: 'Station' }, { k: 'driverId', l: 'Driver', t: 'driver' }] },
+    { k: 'station', l: 'Station' }, { k: 'driverId', l: 'Driver', t: 'driver' }, { k: 'att', l: 'Receipt photo', t: 'file' }] },
   trip: { title: 'Trip', icon: '🛣️', store: 'trips', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
     { k: 'driverId', l: 'Driver', t: 'driver' }, { k: 'from', l: 'From' }, { k: 'to', l: 'To', req: 1 },
@@ -123,11 +126,24 @@ const SCHEMA = {
     { k: 'cost', l: 'Amount paid (₦)', t: 'number' }, { k: 'att', l: 'Copy (photo or PDF)', t: 'file' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
   expense: { title: 'Other expense', icon: '💳', store: 'expenses', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
-    { k: 'category', l: 'Category', t: 'select', o: EXP_CATS }, { k: 'amount', l: 'Amount (₦)', t: 'number', req: 1 }, { k: 'notes', l: 'Details' }] },
+    { k: 'category', l: 'Category', t: 'select', o: EXP_CATS }, { k: 'amount', l: 'Amount (₦)', t: 'number', req: 1 }, { k: 'notes', l: 'Details' }, { k: 'att', l: 'Receipt photo', t: 'file' }] },
   fixdoc: { title: 'Document from Robotik Fix', icon: '🧾', store: 'fixdocs', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'kind', l: 'Document', t: 'select', o: FIX_KINDS, req: 1 },
     { k: 'ref', l: 'Number (JC-, QT-, INV-)' }, { k: 'date', l: 'Date', t: 'date', def: 'today' }, { k: 'amount', l: 'Amount (₦)', t: 'number' },
-    { k: 'details', l: 'Work / items', t: 'textarea' }, { k: 'att', l: 'PDF or photo', t: 'file' }] }
+    { k: 'details', l: 'Work / items', t: 'textarea' }, { k: 'att', l: 'PDF or photo', t: 'file' }] },
+  ddoc: { title: 'Driver document', icon: '🔐', store: 'ddocs', fields: [
+    { k: 'driverId', l: 'Driver', t: 'driverreq', req: 1 }, { k: 'type', l: 'Document', t: 'select', o: DDOC_TYPES, req: 1 },
+    { k: 'ref', l: 'Number / reference' }, { k: 'expiry', l: 'Expiry date', t: 'date' }, { k: 'att', l: 'Photo or PDF', t: 'file' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+  glove: { title: 'Glovebox item', icon: '📁', store: 'glovebox', fields: [
+    { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'title', l: 'Title', req: 1 }, { k: 'category', l: 'Category', t: 'select', o: GLOVE_CATS },
+    { k: 'date', l: 'Date', t: 'date', def: 'today' }, { k: 'att', l: 'Photo or PDF', t: 'file' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+  order: { title: 'Order', icon: '📦', store: 'orders', fields: [
+    { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'kind', l: 'Type', t: 'select', o: ['Part', 'Tyre', 'Accessory', 'Service', 'Other'] }, { k: 'title', l: 'Item', req: 1 },
+    { k: 'partNo', l: 'Part number / size' }, { k: 'qty', l: 'Quantity', t: 'number', def: 1 }, { k: 'supplier', l: 'Supplier', def: 'Robotik Fix' },
+    { k: 'status', l: 'Status', t: 'select', o: ORDER_STATUS }, { k: 'amount', l: 'Quoted / paid (₦)', t: 'number' }, { k: 'date', l: 'Date', t: 'date', def: 'today' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+  garage: { title: 'Garage / provider', icon: '📍', store: 'garages', fields: [
+    { k: 'name', l: 'Name', req: 1 }, { k: 'phone', l: 'Phone', t: 'tel' }, { k: 'area', l: 'Area / address' }, { k: 'services', l: 'Services' },
+    { k: 'rating', l: 'Your rating', t: 'select', o: ['★★★★★', '★★★★', '★★★', '★★', '★'] }, { k: 'notes', l: 'Notes', t: 'textarea' }] }
 };
 const STORE_COST = { fuel: 'cost', trips: 'cost', maint: 'cost', docs: 'cost', expenses: 'amount' };
 
@@ -153,7 +169,8 @@ const dOpts = sel => '<option value="">— Owner / none —</option>' + S.driver
 function openForm(type, rec, preset) {
   const sc = SCHEMA[type]; const isNew = !rec; rec = rec || {};
   if (type === 'vehicle' && isNew && S.vehicles.length >= MAXV) return toast(`MyGarage manages up to ${MAXV} vehicles`);
-  if (type !== 'vehicle' && type !== 'driver' && !S.vehicles.length) return openForm('vehicle');
+  if (!['vehicle', 'driver', 'garage', 'ddoc'].includes(type) && !S.vehicles.length) return openForm('vehicle');
+  if (type === 'ddoc' && !S.drivers.length) { toast('Add a driver first'); return openForm('driver'); }
   const val = f => {
     if (rec[f.k] !== undefined) return rec[f.k];
     if (preset && preset[f.k] !== undefined) return preset[f.k];
@@ -166,10 +183,11 @@ function openForm(type, rec, preset) {
     switch (f.t) {
       case 'vehicle': return `<label class="f">${lab}<select name="${f.k}">${vOpts(v, f.opt)}</select></label>`;
       case 'driver': return `<label class="f">${lab}<select name="${f.k}">${dOpts(v)}</select></label>`;
+      case 'driverreq': return `<label class="f">${lab}<select name="${f.k}">${S.drivers.map(d => `<option value="${d.id}" ${d.id === v ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
       case 'select': return `<label class="f">${lab}<select name="${f.k}">${f.o.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
       case 'textarea': return `<label class="f">${lab}<textarea name="${f.k}">${esc(v)}</textarea></label>`;
       case 'check': return `<label class="chk"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}> ${esc(f.l)}</label>`;
-      case 'file': return `<label class="f">${lab}${rec[f.k] ? ` <span class="small">(${esc(rec[f.k].name)} attached — choose to replace)</span>` : ''}<input type="file" name="${f.k}" accept="${f.accept || 'image/*,application/pdf'}"></label>`;
+      case 'file': return `<label class="f">${lab}${(rec[f.k] || (preset && preset[f.k])) && !rec[f.k] ? ` <span class="small">(📎 ${esc(preset[f.k].name)} attached)</span>` : ''}${rec[f.k] ? ` <span class="small">(${esc(rec[f.k].name)} attached — choose to replace)</span>` : ''}<input type="file" name="${f.k}" accept="${f.accept || 'image/*,application/pdf'}"></label>`;
       default: return `<label class="f">${lab}${hint}<input name="${f.k}" type="${f.t === 'number' ? 'number' : f.t || 'text'}" ${f.t === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} value="${esc(v)}"></label>`;
     }
   };
@@ -228,12 +246,15 @@ function removeRecord(type, id) {
   const sc = SCHEMA[type];
   if (type === 'vehicle') {
     if (S.vehicles.length <= 1) return toast('Keep at least one vehicle — edit it instead');
-    const linked = ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs'].reduce((n, k) => n + S[k].filter(r => r.vehicleId === id).length, 0);
+    const linked = ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'orders', 'glovebox'].reduce((n, k) => n + S[k].filter(r => r.vehicleId === id).length, 0);
     if (!confirm(`Delete ${vname(id)}${linked ? ` and its ${linked} records` : ''}? This cannot be undone.`)) return;
-    for (const k of ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs']) S[k] = S[k].filter(r => r.vehicleId !== id);
+    for (const k of ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'orders', 'glovebox']) S[k] = S[k].filter(r => r.vehicleId !== id);
     S.drivers.forEach(d => { if (d.vehicleId === id) d.vehicleId = ''; });
     if (S.ui.vehicle === id) S.ui.vehicle = '';
     nav.detail = null;
+  } else if (type === 'driver') {
+    if (!confirm('Delete this driver and their documents?')) return;
+    S.ddocs.filter(d => d.driverId === id).forEach(d => d.att && FILES.del(d.att.id)); S.ddocs = S.ddocs.filter(d => d.driverId !== id);
   } else if (!confirm('Delete this record?')) return;
   const r = S[sc.store].find(x => x.id === id);
   if (r) for (const k of ['att', 'photo']) if (r[k] && r[k].id) FILES.del(r[k].id);
@@ -316,6 +337,7 @@ function reminders(includeAll) {
     if (!v.odoDate || daysTo(v.odoDate) < -14) push({ key: 'odo:' + v.id, sig: v.odoDate || 'never', icon: '🧮', title: 'Update mileage', vehicleId: v.id, level: 'info', act: 'odo', sub: v.odoDate ? 'Last updated ' + fdate(v.odoDate) : 'Keeps service reminders accurate' });
   }
   for (const d of S.drivers) if (d.licenceExpiry) push({ key: 'drv:' + d.id, sig: d.licenceExpiry, icon: '🪪', title: `${d.name}'s driver's licence`, vehicleId: d.vehicleId, due: d.licenceExpiry, days: daysTo(d.licenceExpiry), act: 'driver', ref: d.id });
+  for (const x of S.ddocs) if (x.expiry && x.type !== "Driver's licence") { const d = D(x.driverId); if (d) push({ key: 'dd:' + x.id, sig: x.expiry, icon: '🔐', title: `${d.name}: ${x.type}`, vehicleId: d.vehicleId, due: x.expiry, days: daysTo(x.expiry), act: 'ddoc', ref: x.id }); }
   for (const f of S.fixdocs) {
     if (f.kind === 'Quotation' && f.status === 'Awaiting decision') push({ key: 'fq:' + f.id, sig: f.id, icon: '🧾', title: 'Quotation awaiting your decision', vehicleId: f.vehicleId, level: 'soon', act: 'fixdoc', ref: f.id, sub: (f.ref || '') + ' · ' + money(f.amount) });
     if (f.kind === 'Invoice' && f.status === 'Unpaid') push({ key: 'fi:' + f.id, sig: f.id, icon: '💳', title: 'Unpaid Robotik Fix invoice', vehicleId: f.vehicleId, level: 'soon', act: 'fixdoc', ref: f.id, sub: (f.ref || '') + ' · ' + money(f.amount) });
@@ -341,6 +363,7 @@ function remAction(r) {
     case 'maint': { const m = S.maint.find(x => x.id === r.ref); openForm('maint', null, { vehicleId: m.vehicleId, kind: m.kind, title: m.title, odo: V(m.vehicleId).odo }); break; }
     case 'odo': odoPrompt(r.vehicleId); break;
     case 'driver': openForm('driver', D(r.ref)); break;
+    case 'ddoc': openForm('ddoc', S.ddocs.find(x => x.id === r.ref)); break;
     case 'fixdoc': go('fix', 'docs'); break;
     case 'cloud': go('fix', 'docs'); break;
   }
@@ -353,7 +376,7 @@ function appletHTML(r, i) {
     <div class="row between"><span class="ic">${r.icon}</span>${r.level === 'overdue' ? chip('OVERDUE', 'red') : r.level === 'soon' ? chip('DUE SOON', 'amber') : ''}</div>
     <b>${esc(r.title)}</b><div class="when">${esc(remWhen(r))}</div>
     <div class="veh">${v ? esc(v.name + ' · ' + (v.plate || '')) : ''}${r.due ? ' · ' + fdate(r.due) : ''}</div>
-    <div class="acts"><button data-ra="${i}">${{ renew: 'Renew', adddoc: 'Add', service: 'Log service', maint: 'Log it', odo: 'Update', driver: 'Update', fixdoc: 'Open', cloud: 'Open' }[r.act] || 'Open'}</button>
+    <div class="acts"><button data-ra="${i}">${{ renew: 'Renew', adddoc: 'Add', service: 'Log service', maint: 'Log it', odo: 'Update', driver: 'Update', ddoc: 'Update', fixdoc: 'Open', cloud: 'Open' }[r.act] || 'Open'}</button>
     ${r.level !== 'info' || r.act === 'odo' ? `<button data-rs="${i}">Snooze</button>` : `<button data-rs="${i}">Later</button>`}
     ${r.due ? `<button data-rc="${i}" title="Add to phone calendar">📅</button>` : ''}
     ${r.act === 'renew' || r.act === 'service' || r.act === 'maint' ? `<button data-rf="${i}" title="Ask Robotik Fix">🛠</button>` : ''}</div></div>`;
@@ -415,11 +438,12 @@ function odoPrompt(vid) {
 
 /* ---------- navigation ---------- */
 const nav = { page: 'home', sub: '', detail: null };
-const TABS = [['home', '🏠', 'Home'], ['vehicles', '🚗', 'Vehicles'], ['fix', '🛠', 'Robotik Fix'], ['records', '📒', 'Records'], ['more', '☰', 'More']];
+const TABS = [['home', '🏠', 'Home'], ['vehicles', '🚗', 'Vehicles'], ['fix', '🛠', 'Robotik Fix'], ['records', '📒', 'Records'], ['more', '🧩', 'Services']];
 function go(page, sub, detail) { nav.page = page; nav.sub = sub || ''; nav.detail = detail || null; render(); window.scrollTo(0, 0); }
 function renderNav() {
   $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button data-p="${k}" class="${nav.page === k ? 'on' : ''} ${k === 'fix' ? 'fix' : ''}"><b>${i}</b>${l}</button>`).join('');
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
+  $$('#nav button').forEach(b => { if (b.dataset.p === 'more' && nav.page === 'svc') b.classList.add('on'); });
   const vs = $('#vsel');
   vs.innerHTML = `<option value="">All vehicles (${S.vehicles.length})</option>` + S.vehicles.map(v => `<option value="${v.id}" ${v.id === curV() ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
   vs.value = curV();
@@ -431,8 +455,8 @@ function render() {
   renderNav();
   const view = $('#view');
   if (!S.vehicles.length) { $('#fab').hidden = true; return renderWelcome(view); }
-  $('#fab').hidden = nav.page === 'fix' || nav.page === 'more' && !['drivers'].includes(nav.sub);
-  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore }[nav.page];
+  $('#fab').hidden = nav.page === 'fix' || nav.page === 'svc' || nav.page === 'more' && !['drivers'].includes(nav.sub);
+  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc }[nav.page];
   fn(view);
   view.insertAdjacentHTML('beforeend', `<div class="foot">Robotik MyGarage v${VERSION} · Powered by Robotik Fix · ${esc(WS.phone)}</div>`);
 }
@@ -482,13 +506,11 @@ function renderHome(view) {
   <div class="small" style="opacity:.85">${urgent ? `⚠️ ${plural(urgent, 'thing')} need${urgent === 1 ? 's' : ''} attention` : '✅ Everything is up to date'}</div></div>
   <div class="stats"><div><b>${money(sp.total)}</b><span>Spent this month</span></div><div><b>${money(sp.fuel)}</b><span>Fuel this month</span></div><div><b>${S.drivers.length}</b><span>Drivers</span></div></div></div>
   ${rem.length ? `<div class="row between"><h3 style="margin:4px 0 8px">Reminders</h3><button class="btn ghost sm" id="allrem">See all</button></div><div class="applets" id="applets">${rem.slice(0, 10).map(appletHTML).join('')}</div>` : ''}
-  <div class="quick">
-    <button data-q="fuel"><b>⛽</b>Fuel</button><button data-q="trip"><b>🛣️</b>Trip</button>
-    <button data-q="maint"><b>🔧</b>Service</button><button data-q="ask"><b>💬</b>Ask Robotik</button></div>
+  <div class="row between"><h3 style="margin:4px 0 8px">Services</h3><button class="btn ghost sm" id="alls">All ${tileCount()} ›</button></div>${homeTiles()}
   <h3>Your vehicles</h3><div class="vcards">${vs.map(vehicleCard).join('')}${!vid && S.vehicles.length < MAXV ? `<div class="vcard" id="addv" style="display:grid;place-items:center;text-align:center;flex-basis:150px"><div><b style="font-size:28px">＋</b><div class="small muted">Add vehicle<br>${S.vehicles.length}/${MAXV}</div></div></div>` : ''}</div>
   <h3>Recent activity</h3><div class="card list" id="recent">${recentHTML(vid, 6) || empty('📒', 'No records yet. Tap + to log fuel, a trip or a service.')}</div>`;
   wireApplets(view, rem.slice(0, 10));
-  $$('.quick button', view).forEach(b => b.onclick = () => b.dataset.q === 'ask' ? go('fix', 'ask') : openForm(b.dataset.q));
+  wireTiles(view); $('#alls', view).onclick = () => go('more');
   $$('.vcard[data-v]', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
   if ($('#addv')) $('#addv').onclick = () => openForm('vehicle');
   if ($('#allrem')) $('#allrem').onclick = () => popupReminders(true);
@@ -777,7 +799,8 @@ function fixAccount(body) {
 /* ---------- MORE ---------- */
 function renderMore(view) {
   const sub = nav.sub;
-  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; $('#back').onclick = () => go('more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
+  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; $('#back').innerHTML = '← All services'; $('#back').onclick = () => go('more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
+  view.innerHTML = `<h2>All services</h2>${allTiles()}`; wireTiles(view); return;
   const rem = reminders().filter(r => r.level !== 'info').length;
   view.innerHTML = `<h2>More</h2><div class="card list menu">${[
     ['drivers', '🧑‍✈️', 'Drivers', `${plural(S.drivers.length, 'driver')} · licences, contacts, trips`],

@@ -1,0 +1,491 @@
+'use strict';
+/* Robotik MyGarage v3.1 — colourful 3D service tiles and the extra services:
+   Robotik Fix shop (roadside, parts, tyres, orders, service hub), document wallets
+   (vehicle wallet, driver documents, glovebox, compliance), smart tools (SmartScan,
+   vehicle intelligence, vehicle passport, women's auto care) and directories (garage finder).
+   Loaded before app.js; uses app.js helpers only inside functions (called after boot). */
+
+const TILE_GROUPS = [
+  ['My vehicles', [
+    ['vehicles', '🚘', 'Vehicles', '#3159c9'], ['drivers', '👤', 'Drivers', '#087f62'], ['fuel', '⛽', 'Fuel', '#b95012'],
+    ['trips', '🗺️', 'Trips', '#087e9a'], ['maint', '🔧', 'Maintenance', '#6240aa'], ['docs', '🛡️', 'Insurance & Licences', '#be3348'],
+    ['expenses', '💳', 'Expenses', '#a36a00'], ['reminders', '🔔', 'Reminders', '#7950d9'], ['reports', '📊', 'Reports', '#1d4f86']]],
+  ['Robotik Fix', [
+    ['fix', '🛠️', 'Ask Robotik Fix', '#e8670c'], ['roadside', '🚨', 'Roadside Assist', '#c0263d'], ['parts', '🛒', 'Parts Connect', '#3159c9'],
+    ['tyres', '🛞', 'Tyre Connect', '#b95012'], ['orders', '📦', 'Supplier Orders', '#087e9a'], ['hub', '🌐', 'Service Hub', '#087f62']]],
+  ['Document wallets', [
+    ['wallet', '🪪', 'Vehicle Wallet', '#087e9a'], ['ddocs', '🔐', 'Driver Documents', '#3159c9'], ['glovebox', '📁', 'Glovebox', '#a36a00'],
+    ['compliance', '✅', 'Compliance Centre', '#6240aa']]],
+  ['Smart tools', [
+    ['scan', '📷', 'SmartScan', '#7950d9'], ['intel', '📈', 'Vehicle Intelligence', '#087e9a'], ['passport', '📖', 'Vehicle Passport', '#3159c9'],
+    ['women', '👩', "Women's Auto Care", '#ac315a']]],
+  ['Directories & info', [
+    ['finder', '📍', 'Garage Finder', '#087f62'], ['info', '🧭', 'Road & Trip Info', '#1d4f86'], ['settings', '⚙️', 'Settings & Backup', '#52617d']]]
+];
+const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
+const HOME_TILES = ['fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers', 'reports'];
+const tileCount = () => Object.keys(TILE).length;
+
+function tileBadge(k) {
+  try {
+    if (k === 'reminders') return reminders().filter(r => r.level !== 'info').length;
+    if (k === 'docs' || k === 'wallet') return S.docs.filter(d => d.expiry && daysTo(d.expiry) < 0).length;
+    if (k === 'compliance') return S.vehicles.reduce((n, v) => n + complianceRows(v).filter(r => r.state === 'bad').length, 0);
+    if (k === 'orders') return S.orders.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)).length;
+    if (k === 'fix') return S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
+    if (k === 'ddocs') return S.ddocs.filter(d => d.expiry && daysTo(d.expiry) < 0).length + S.drivers.filter(d => d.licenceExpiry && daysTo(d.licenceExpiry) < 0).length;
+  } catch (e) { }
+  return 0;
+}
+function tileHTML(k) {
+  const [key, ic, label, c] = TILE[k]; const n = tileBadge(key);
+  return `<button class="tile" data-tile="${key}" style="--c:${c}"><b>${ic}</b><span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
+}
+const homeTiles = () => `<div class="tiles">${HOME_TILES.map(tileHTML).join('')}</div>`;
+const allTiles = () => TILE_GROUPS.map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="tiles">${items.map(t => tileHTML(t[0])).join('')}</div>`).join('');
+function wireTiles(root) {
+  $$('.tile', root).forEach(t => {
+    t.onclick = () => openTile(t.dataset.tile);
+    t.onpointermove = e => { if (e.pointerType !== 'mouse') return; const r = t.getBoundingClientRect(); t.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 16 + 'deg'); t.style.setProperty('--rx', -((e.clientY - r.top) / r.height - .5) * 16 + 'deg'); };
+    t.onpointerleave = () => { t.style.removeProperty('--rx'); t.style.removeProperty('--ry'); };
+    t.onpointerdown = () => t.classList.add('press'); t.onpointerup = t.onpointercancel = () => t.classList.remove('press');
+  });
+}
+function openTile(k) {
+  if (k === 'vehicles') return go('vehicles');
+  if (['drivers', 'reminders', 'reports', 'info', 'settings'].includes(k)) return go('more', k);
+  if (['fuel', 'trips', 'maint', 'docs', 'expenses'].includes(k)) return go('records', k);
+  if (k === 'fix') return go('fix');
+  go('svc', k);
+}
+
+/* ---------- shared helpers ---------- */
+const SVC_INTRO = {
+  roadside: 'Stranded? Get help from Robotik Fix fast — share where you are.',
+  parts: 'Ask Robotik Fix to source genuine, aftermarket or tokunbo parts.',
+  tyres: 'Order tyres and wheel services; check your tyres’ age.',
+  orders: 'Track every part, tyre and supplier order in one place.',
+  hub: 'Book Robotik Fix services and find renewal portals.',
+  wallet: 'Your vehicle papers, ready to show at a checkpoint.',
+  ddocs: 'Licences, IDs and guarantor forms for every driver.',
+  glovebox: 'Receipts, manuals, warranties and photos — all in one place.',
+  compliance: 'See at a glance if each vehicle is road-legal.',
+  scan: 'Snap a receipt or document and file it in seconds.',
+  intel: 'Fuel economy, running costs and vehicle health.',
+  passport: 'A clean service history to share or print.',
+  women: 'Practical car care and safety for every driver.',
+  finder: 'Robotik Fix, nearby help and your trusted garages.'
+};
+function renderSvc(view) {
+  const k = nav.sub, t = TILE[k];
+  if (!t || !SVC[k]) return go('more');
+  view.innerHTML = `<button class="btn ghost sm noprint" id="sback">← All services</button>
+  <div class="svchead" style="--c:${t[3]}"><b class="i">${t[1]}</b><div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
+  $('#sback').onclick = () => go('more');
+  SVC[k]($('#sb'));
+}
+function vehiclePicker(sel, id) { return `<label class="f">Vehicle<select id="${id || 'vp'}">${vOpts(sel || curV() || S.vehicles[0].id)}</select></label>`; }
+function sendToFix(kind, vid, lines, opts = {}) {
+  const v = V(vid), body = lines.filter(Boolean).join('\n');
+  const msg = `Hello Robotik Fix (via MyGarage)\n${kind}\n${body}\nVehicle: ${vehicleLine(v, opts.plate !== false)}${S.profile.name ? '\nName: ' + S.profile.name : ''}${S.profile.phone ? '\nPhone: ' + S.profile.phone : ''}`;
+  S.requests.unshift({ id: uid(), vehicleId: v ? v.id : '', kind, text: body, date: today(), via: 'WhatsApp' }); save();
+  window.open(waLink(msg), '_blank', 'noopener');
+}
+async function sendToInbox(kind, vid, lines) {
+  const v = V(vid), body = lines.filter(Boolean).join('\n');
+  await api('/rest/v1/mg_requests', 'POST', { vehicle: vehicleLine(v, true).slice(0, 200), kind, subject: (lines[0] || kind).slice(0, 80), details: body.slice(0, 8000) });
+  S.requests.unshift({ id: uid(), vehicleId: v ? v.id : '', kind, text: body, date: today(), via: 'Workshop inbox' }); save();
+  toast('Sent to Robotik Fix'); syncCloud(true);
+}
+const sendButtons = () => `<div class="grid2" style="margin-top:6px"><button type="button" class="btn wa" data-send="wa">WhatsApp Robotik Fix</button>${CLOUD.token ? '<button type="button" class="btn" data-send="inbox">📨 Send to workshop</button>' : `<a class="btn ghost" href="tel:${WS.tel}">📞 Call instead</a>`}</div>`;
+function wireSend(el, kind, getVid, getLines, after) {
+  $$('[data-send]', el).forEach(b => b.onclick = async () => {
+    const lines = getLines(); if (!lines) return;
+    try { if (b.dataset.send === 'wa') sendToFix(kind, getVid(), lines); else await sendToInbox(kind, getVid(), lines); after && after(b.dataset.send); }
+    catch (e) { toast(e.message); }
+  });
+}
+async function fileURL(att) { try { const b = await FILES.get(att.id); return b ? URL.createObjectURL(b) : ''; } catch (e) { return ''; } }
+async function fillThumbs(root) {
+  for (const el of $$('[data-thumb]', root)) {
+    const id = el.dataset.thumb, type = el.dataset.type || '';
+    if (!id || !type.startsWith('image/')) continue;
+    const b = await FILES.get(id).catch(() => null); if (b) el.innerHTML = `<img alt="" src="${URL.createObjectURL(b)}">`;
+  }
+}
+const thumbHTML = (att, ic) => `<div class="thumb" data-thumb="${att ? att.id : ''}" data-type="${att ? esc(att.type || '') : ''}">${att && /pdf/.test(att.type || '') ? '📄' : ic}</div>`;
+async function shareFile(att, title) {
+  try {
+    const b = await FILES.get(att.id); if (!b) return toast('File not found on this phone');
+    const f = new File([b], att.name || 'document', { type: att.type || b.type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: title || att.name });
+    else { openAttachment(att.id); toast('Sharing files is not supported here — file opened instead'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not share the file'); }
+}
+async function viewer(items, title) {
+  const urls = [];
+  for (const it of items) urls.push(it.att && (it.att.type || '').startsWith('image/') ? await fileURL(it.att) : '');
+  sheet(`<h2>${esc(title)}</h2><div class="gallery">${items.map((it, i) => `<div><div class="row between" style="margin-bottom:6px"><b>${esc(it.label)}</b>${it.chip || ''}</div>${urls[i] ? `<img alt="${esc(it.label)}" src="${urls[i]}">` : `<div class="card" style="text-align:center">${it.att ? `<p>📄 ${esc(it.att.name)}</p><button class="btn" data-open="${it.att.id}">Open file</button>` : '<p class="muted">No copy attached yet</p>'}</div>`}<div class="small muted" style="margin-top:6px">${esc(it.sub || '')}</div></div>`).join('')}</div>
+  ${items.length > 1 ? `<p class="small muted" style="text-align:center">Swipe for the next paper (${items.length})</p>` : ''}<button class="btn ghost block" id="vclose">Close</button>`, el => {
+    $$('[data-open]', el).forEach(b => b.onclick = () => openAttachment(b.dataset.open));
+    $('#vclose', el).onclick = closeSheet;
+  });
+}
+const docChip = exp => { if (!exp) return chip('No expiry', 'grey'); const d = daysTo(exp); return d < 0 ? chip('Expired', 'red') : d <= 30 ? chip(d + ' days left', 'amber') : chip('Valid to ' + fdate(exp), 'green'); };
+
+/* ---------- service pages ---------- */
+const SVC = {};
+
+SVC.roadside = el => {
+  el.innerHTML = `<div class="card"><div class="grid2"><a class="btn red" href="tel:112">📞 112 Emergency</a><a class="btn" href="tel:122">📞 122 FRSC</a></div>
+  <a class="btn or block" style="margin-top:8px" href="tel:${WS.tel}">🛠 Call Robotik Fix · ${esc(WS.phone)}</a>
+  <p class="small muted">If anyone is hurt or you are in danger, call 112 first. Turn on hazard lights and stand away from traffic.</p></div>
+  <div class="card"><h3 style="margin-top:0">Request roadside help</h3>${vehiclePicker()}
+  <label class="f">What happened?<select id="rk">${['Breakdown', 'Flat tyre', 'Battery / won’t start', 'Overheating', 'Accident', 'Locked out', 'Out of fuel', 'Need towing'].map(o => `<option>${o}</option>`).join('')}</select></label>
+  <label class="f">Where are you? (landmark, road, bus stop)<textarea id="rl" placeholder="e.g. Lekki-Epe Expressway, after Chevron roundabout, by the filling station"></textarea></label>
+  <button class="btn ghost block" id="gps" type="button">📍 Add my GPS location</button>
+  <label class="f" style="margin-top:10px">Anything else?<input id="rd" placeholder="e.g. car is on the hard shoulder, two passengers"></label>
+  ${sendButtons()}</div>`;
+  $('#gps', el).onclick = () => {
+    if (!navigator.geolocation) return toast('Location is not available on this phone');
+    $('#gps', el).textContent = 'Finding you…';
+    navigator.geolocation.getCurrentPosition(p => { const u = `https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`; $('#rl', el).value = ($('#rl', el).value.trim() + '\n' + u).trim(); $('#gps', el).textContent = '📍 Location added'; },
+      () => { $('#gps', el).textContent = '📍 Add my GPS location'; toast('Could not get your location — type a landmark instead'); }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  wireSend(el, 'ROADSIDE HELP NEEDED', () => $('#vp', el).value, () => {
+    const loc = $('#rl', el).value.trim(); if (!loc) { toast('Tell us where you are'); return null; }
+    return [`Problem: ${$('#rk', el).value}`, `Location: ${loc}`, $('#rd', el).value.trim() && 'Details: ' + $('#rd', el).value.trim()];
+  });
+};
+
+function orderForm(el, kind) {
+  const isT = kind === 'Tyre';
+  el.innerHTML = `<div class="card">${vehiclePicker()}
+  ${isT ? `<label class="f">Tyre size<input id="osz" placeholder="e.g. 215/60R16"></label>
+    <div class="grid2"><label class="f">Quantity<select id="oq">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f">Preference<select id="obr"><option>Best value</option><option>Mid-range brand</option><option>Premium brand</option><option>Same as current</option></select></label></div>
+    <div class="small muted" style="margin-bottom:6px">Add services</div>${['Fitting', 'Wheel balancing', '3D wheel alignment', 'New valves', 'Rim straightening', 'Puncture repair'].map((o, i) => `<label class="chk"><input type="checkbox" class="oadd" value="${o}" ${i < 2 ? 'checked' : ''}> ${o}</label>`).join('')}`
+      : `<label class="f req">Part needed<input id="ot" placeholder="e.g. Front brake pads"></label>
+    <div class="grid2"><label class="f">Part number (if known)<input id="opn"></label><label class="f">Quantity<input id="oq" type="number" min="1" value="1"></label></div>
+    <label class="f">Condition<select id="oc"><option>New – genuine (OEM)</option><option>New – aftermarket</option><option>Tokunbo / used</option><option>Advise me</option></select></label>
+    <label class="chk"><input type="checkbox" id="ovin"> Include VIN / chassis number (helps match the exact part)</label>
+    <label class="chk"><input type="checkbox" id="ofit" checked> I also want Robotik Fix to fit it</label>`}
+  <label class="f">Notes<input id="on" placeholder="${isT ? 'e.g. need it by Friday' : 'e.g. car pulls when braking'}"></label>
+  ${sendButtons()}<p class="small muted">Robotik Fix will reply with price and availability. Nothing is charged until you agree.</p></div>
+  <h3>${isT ? 'Tyre orders' : 'Part orders'}</h3><div class="card list" id="olist"></div>`;
+  const vp = $('#vp', el);
+  const setSize = () => { if (isT) { const v = V(vp.value); $('#osz', el).value = (v && v.tyreSize) || ''; } };
+  vp.onchange = setSize; setSize();
+  const draw = () => { const rows = S.orders.filter(o => o.kind === kind && (!curV() || o.vehicleId === curV())).sort((a, b) => b.date.localeCompare(a.date)); $('#olist', el).innerHTML = rows.length ? orderRows(rows) : empty(isT ? '🛞' : '🛒', 'No orders yet'); wireOrderRows(el); };
+  draw();
+  wireSend(el, isT ? 'Tyre order' : 'Parts request', () => vp.value, () => {
+    const v = V(vp.value);
+    if (isT) {
+      const sz = $('#osz', el).value.trim(); if (!sz) { toast('Enter the tyre size (on the tyre wall)'); return null; }
+      const adds = $$('.oadd', el).filter(c => c.checked).map(c => c.value);
+      el._o = { title: `${$('#oq', el).value} × tyre ${sz}`, partNo: sz, qty: num($('#oq', el).value), notes: [$('#obr', el).value, adds.join(', '), $('#on', el).value.trim()].filter(Boolean).join(' · ') };
+      if (v && !v.tyreSize) { v.tyreSize = sz; save(); }
+      return [`Tyres: ${$('#oq', el).value} × ${sz}`, `Preference: ${$('#obr', el).value}`, adds.length && 'Services: ' + adds.join(', '), $('#on', el).value.trim() && 'Notes: ' + $('#on', el).value.trim()];
+    }
+    const t = $('#ot', el).value.trim(); if (!t) { toast('Enter the part you need'); return null; }
+    el._o = { title: t, partNo: $('#opn', el).value.trim(), qty: num($('#oq', el).value) || 1, notes: [$('#oc', el).value, $('#ofit', el).checked ? 'fit at Robotik Fix' : '', $('#on', el).value.trim()].filter(Boolean).join(' · ') };
+    return [`Part: ${t}`, $('#opn', el).value.trim() && 'Part no: ' + $('#opn', el).value.trim(), `Qty: ${el._o.qty}`, `Condition: ${$('#oc', el).value}`, $('#ofit', el).checked && 'Please fit it as well', $('#ovin', el).checked && v && v.vin && 'VIN: ' + v.vin, $('#on', el).value.trim() && 'Notes: ' + $('#on', el).value.trim()];
+  }, via => { S.orders.push(Object.assign({ id: uid(), vehicleId: vp.value, kind, status: 'Requested', supplier: 'Robotik Fix', date: today(), amount: '', via }, el._o)); save(); draw(); });
+}
+function orderRows(rows) {
+  const col = s => ({ Requested: 'blue', Quoted: 'amber', Ordered: 'amber', Received: 'green', Fitted: 'green', Cancelled: 'grey' }[s] || 'grey');
+  return rows.map(o => `<div class="item tap" data-oid="${o.id}"><div class="ic">${o.kind === 'Tyre' ? '🛞' : o.kind === 'Part' ? '🛒' : '📦'}</div><div class="grow"><div class="t">${esc(o.title)}</div><div class="small muted">${fdate(o.date)} · ${esc(vname(o.vehicleId))} · ${esc(o.supplier || '')} ${chip(o.status, col(o.status))}</div>${o.notes ? `<div class="small muted">${esc(o.notes)}</div>` : ''}</div><div class="amt">${o.amount ? money(o.amount) : ''}</div></div>`).join('');
+}
+function wireOrderRows(root) {
+  $$('[data-oid]', root).forEach(r => r.onclick = () => {
+    const o = S.orders.find(x => x.id === r.dataset.oid); const i = ORDER_STATUS.indexOf(o.status), next = ORDER_STATUS[i + 1];
+    sheet(`<h2>📦 ${esc(o.title)}</h2><p class="muted">${esc(vname(o.vehicleId))} · ${esc(o.supplier || '')} · ${chip(o.status, 'blue')}</p>${o.notes ? `<p>${esc(o.notes)}</p>` : ''}
+    <div class="grid2">${next && next !== 'Cancelled' ? `<button class="btn" id="onext">Mark ${next.toLowerCase()}</button>` : ''}<button class="btn ghost" id="oedit">✏️ Edit / add price</button>
+    ${['Received', 'Fitted'].includes(o.status) && !o.logged ? '<button class="btn or" id="olog">Add to service history</button>' : ''}<button class="btn wa" id="oask">Ask about it</button></div>`, el => {
+      if ($('#onext', el)) $('#onext', el).onclick = () => { o.status = next; if (next === 'Quoted' && !o.amount) { closeSheet(); return openForm('order', o); } save(); closeSheet(); render(); toast('Order ' + next.toLowerCase()); };
+      $('#oedit', el).onclick = () => openForm('order', o);
+      if ($('#olog', el)) $('#olog', el).onclick = () => { o.logged = true; save(); closeSheet(); openForm('maint', null, { vehicleId: o.vehicleId, kind: o.kind === 'Tyre' ? 'Tyres' : 'Repair', title: o.title, cost: o.amount, workshop: o.supplier, odo: (V(o.vehicleId) || {}).odo }); };
+      $('#oask', el).onclick = () => window.open(waLink(`Hello Robotik Fix, about my order: ${o.title} (${o.status}) for ${vehicleLine(V(o.vehicleId), true)}. `), '_blank', 'noopener');
+    });
+  });
+}
+SVC.parts = el => orderForm(el, 'Part');
+SVC.tyres = el => {
+  orderForm(el, 'Tyre');
+  el.insertAdjacentHTML('beforeend', `<h3>Tyre age check</h3><div class="card"><p class="small muted">Find the 4-digit code at the end of “DOT …” on the tyre wall, e.g. <b>2321</b> = week 23 of 2021.</p>
+  <div class="row"><input id="dot" inputmode="numeric" maxlength="4" placeholder="WWYY" style="flex:1;padding:10px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg);font-size:16px"><button class="btn" id="dotb">Check</button></div><div id="doto"></div>
+  <p class="small muted" style="margin-top:10px">Check pressures monthly when cold — the correct value is on the sticker inside the driver’s door frame.</p></div>`);
+  $('#dotb', el).onclick = () => {
+    const m = /^(\d{2})(\d{2})$/.exec($('#dot', el).value.trim()); if (!m || +m[1] < 1 || +m[1] > 53) return toast('Enter 4 digits, e.g. 2321');
+    const made = new Date(2000 + +m[2], 0, 1 + (+m[1] - 1) * 7), yrs = (Date.now() - made) / 31557600000;
+    $('#doto', el).innerHTML = `<div class="answer">${yrs < 0 ? 'That date is in the future — check the code.' : `Made ${made.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · about ${yrs.toFixed(1)} years old.\n${yrs >= 6 ? '⚠️ Replace soon — rubber hardens and can fail even with good tread.' : yrs >= 5 ? '⚠️ Getting old — have it inspected and plan a replacement.' : '✅ Age is fine. Keep checking tread and pressure.'}`}</div>`;
+  };
+};
+SVC.orders = el => {
+  const rows = S.orders.filter(o => !curV() || o.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date));
+  const open = rows.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)), spent = rows.filter(o => ['Received', 'Fitted'].includes(o.status)).reduce((s, o) => s + num(o.amount), 0);
+  el.innerHTML = `<div class="grid3"><div class="kpi"><span>Open</span><b>${open.length}</b></div><div class="kpi"><span>All orders</span><b>${rows.length}</b></div><div class="kpi"><span>Received value</span><b>${money(spent)}</b></div></div>
+  <div class="row" style="margin:12px 0"><button class="btn or grow" id="oadd">＋ Add order (any supplier)</button></div>
+  <div class="card list">${rows.length ? orderRows(rows) : empty('📦', 'No orders yet. Request parts or tyres from Parts Connect and Tyre Connect.')}</div>`;
+  $('#oadd', el).onclick = () => openForm('order', null, { supplier: '', status: 'Ordered' });
+  wireOrderRows(el);
+};
+
+const HUB = [
+  ['🔍', 'Pre-purchase inspection', 'Buying a car? We check it before you pay.'], ['📜', 'Vehicle history check', 'Service records, accident signs and mileage check.'],
+  ['🛡️', 'Insurance renewal help', 'We help you renew or get quotes.'], ['🪪', 'Vehicle licence renewal help', 'Licence and papers renewed on time.'],
+  ['✅', 'Roadworthiness help', 'Pre-inspection check and renewal support.'], ['💿', 'Brake disc resurfacing (pickup & drop)', 'Skimming instead of new discs.'],
+  ['🎯', '3D wheel alignment & balancing', 'Stop vibration and uneven tyre wear.'], ['❄️', 'AC diagnosis & repair', 'Gauge test, leak check and re-gas.'],
+  ['🎨', 'Panel beating & spray painting', 'Body repairs and refinishing.'], ['🚚', 'Fleet tyre management', 'For owners with several vehicles.'],
+  ['💰', 'Repair financing referral', 'Spread the cost of big repairs (referral only).'], ['🏷️', 'Help selling my vehicle', 'Inspection report and buyer referrals.']
+];
+const PORTALS = [['AutoReg', 'https://autoreg.ng/', 'Vehicle licence renewal'], ['Lagos MVAA', 'https://numberplates.mvaa.lagosstate.gov.ng/', 'Plates & vehicle papers (Lagos)'],
+  ['Leadway Assurance', 'https://www.leadway.com', 'Motor insurance'], ['AXA Mansard', 'https://www.axamansard.com', 'Motor insurance'],
+  ['AIICO Insurance', 'https://www.aiicoplc.com', 'Motor insurance'], ['Cornerstone Insurance', 'https://www.cornerstone.com.ng', 'Motor insurance']];
+SVC.hub = el => {
+  el.innerHTML = `<h3 style="margin-top:4px">Robotik Fix services</h3>${HUB.map((h, i) => `<div class="card row tap" data-hub="${i}"><div class="vimg" style="width:44px;height:44px;font-size:22px">${h[0]}</div><div class="grow"><b>${esc(h[1])}</b><div class="small muted">${esc(h[2])}</div></div><span class="btn or sm">Request</span></div>`).join('')}
+  <h3>Renewal & insurance portals</h3><div class="card list">${PORTALS.map(p => `<a class="item" style="color:inherit;text-decoration:none" href="${p[1]}" target="_blank" rel="noopener"><div class="ic">🌐</div><div class="grow"><div class="t">${esc(p[0])}</div><div class="small muted">${esc(p[2])}</div></div><div class="muted">↗</div></a>`).join('')}</div>
+  <p class="small muted">External websites open separately. MyGarage does not pay or renew anything for you — record the new paper under Insurance & Licences when done.</p>`;
+  $$('[data-hub]', el).forEach(c => c.onclick = () => {
+    const h = HUB[c.dataset.hub];
+    sheet(`<h2>${h[0]} ${esc(h[1])}</h2>${vehiclePicker(null, 'hv')}<label class="f">Preferred date<input id="hd" type="date" value="${today()}"></label><label class="f">Notes<textarea id="hn" placeholder="Anything we should know"></textarea></label>${sendButtons()}`, s => {
+      wireSend(s, 'Service request: ' + h[1], () => $('#hv', s).value, () => [`Preferred date: ${fdate($('#hd', s).value)}`, $('#hn', s).value.trim() && 'Notes: ' + $('#hn', s).value.trim()], () => closeSheet());
+    });
+  });
+};
+
+/* wallets */
+const WALLET_TYPES = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership', 'Hackney permit', 'Number plate', 'Local government permit'];
+SVC.wallet = el => {
+  const vid = curV() || el._v || S.vehicles[0].id, v = V(vid);
+  const papers = WALLET_TYPES.map(t => [t, latestDoc(vid, t)]).filter(([t, d]) => d || ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'].includes(t));
+  const others = S.docs.filter(d => d.vehicleId === vid && !WALLET_TYPES.some(t => d.type.startsWith(t)));
+  const withCopy = papers.filter(p => p[1] && p[1].att);
+  el.innerHTML = `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-wv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+  <div class="card" style="background:linear-gradient(135deg,#0f2d47,#174a72);color:#fff"><div class="row between"><div><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div></div><span class="plate" style="background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:2px 8px;font-weight:800">${esc(v.plate || '')}</span></div>
+  <button class="btn or block" id="cp" style="margin-top:12px" ${withCopy.length ? '' : 'disabled'}>👮 Checkpoint mode${withCopy.length ? ` (${withCopy.length})` : ' — attach copies first'}</button></div>
+  <div class="card list">${papers.map(([t, d]) => `<div class="item tap" data-wt="${t}">${thumbHTML(d && d.att, /Insurance/.test(t) ? '🛡️' : '📄')}<div class="grow"><div class="t">${esc(d ? d.type : t)}</div><div class="small muted">${d ? esc(d.ref || d.issuer || '') : 'Not added'}</div><div style="margin-top:3px">${d ? docChip(d.expiry) : chip('Add', 'grey')}${d && !d.att ? ' ' + chip('No copy', 'grey') : ''}</div></div></div>`).join('')}
+  ${others.map(d => `<div class="item tap" data-wd="${d.id}">${thumbHTML(d.att, '📄')}<div class="grow"><div class="t">${esc(d.type)}</div><div style="margin-top:3px">${docChip(d.expiry)}</div></div></div>`).join('')}</div>
+  <button class="btn ghost block" id="wadd">＋ Add a paper</button>
+  <p class="small muted">Copies stay on this phone. Carry originals — acceptance of digital copies is up to the officer.</p>`;
+  $$('[data-wv]', el).forEach(b => b.onclick = () => { el._v = b.dataset.wv; SVC.wallet(el); });
+  const openDoc = d => sheet(`<h2>${esc(d.type)}</h2><p>${docChip(d.expiry)}</p><p class="muted small">${esc([d.ref, d.issuer].filter(Boolean).join(' · '))}</p><div class="grid2">${d.att ? '<button class="btn" id="dv">👁 View</button><button class="btn ghost" id="ds">📤 Share</button>' : ''}<button class="btn ghost" id="de">✏️ Edit / attach</button><button class="btn or" id="dr">Renew</button></div>`, s => {
+    if (d.att) { $('#dv', s).onclick = () => viewer([{ att: d.att, label: d.type, chip: docChip(d.expiry), sub: d.ref }], d.type); $('#ds', s).onclick = () => shareFile(d.att, d.type); }
+    $('#de', s).onclick = () => openForm('doc', d);
+    $('#dr', s).onclick = () => { closeSheet(); openForm('doc', null, { vehicleId: d.vehicleId, type: d.type, issuer: d.issuer, issueDate: today(), expiry: d.expiry ? addMonths(d.expiry > today() ? d.expiry : today(), 12) : '' }); };
+  });
+  $$('[data-wt]', el).forEach(r => r.onclick = () => { const d = latestDoc(vid, r.dataset.wt); d ? openDoc(d) : openForm('doc', null, { vehicleId: vid, type: DOC_TYPES.find(t => t.startsWith(r.dataset.wt)) || 'Other' }); });
+  $$('[data-wd]', el).forEach(r => r.onclick = () => openDoc(S.docs.find(d => d.id === r.dataset.wd)));
+  $('#wadd', el).onclick = () => openForm('doc', null, { vehicleId: vid });
+  $('#cp', el).onclick = () => viewer(withCopy.map(([t, d]) => ({ att: d.att, label: d.type, chip: docChip(d.expiry), sub: `${v.name} · ${v.plate || ''}` })), '👮 ' + (v.plate || v.name));
+  fillThumbs(el);
+};
+SVC.ddocs = el => {
+  if (!S.drivers.length) { el.innerHTML = `<div class="card">${empty('👤', 'Add your drivers first, then keep their licence, ID and guarantor papers here.', '<button class="btn or sm" id="adrv">＋ Add driver</button>')}</div>`; $('#adrv', el).onclick = () => openForm('driver'); return; }
+  el.innerHTML = S.drivers.filter(d => !curV() || d.vehicleId === curV()).map(d => {
+    const docs = S.ddocs.filter(x => x.driverId === d.id);
+    return `<div class="card"><div class="row"><div class="vimg">👤</div><div class="grow"><b>${esc(d.name)}</b><div class="small muted">${d.vehicleId ? '🚗 ' + esc(vname(d.vehicleId)) : 'No vehicle'}${d.phone ? ' · ' + esc(d.phone) : ''}</div></div><button class="btn or sm" data-add="${d.id}">＋ Add</button></div>
+    <div class="list" style="margin-top:6px"><div class="item tap" data-lic="${d.id}"><div class="ic">🪪</div><div class="grow"><div class="t">Driver's licence${d.licenceNo ? ' · ' + esc(d.licenceNo) : ''}</div><div>${d.licenceExpiry ? docChip(d.licenceExpiry) : chip('Expiry not set', 'grey')}</div></div></div>
+    ${docs.map(x => `<div class="item tap" data-dd="${x.id}">${thumbHTML(x.att, '📄')}<div class="grow"><div class="t">${esc(x.type)}</div><div class="small muted">${esc(x.ref || '')}</div><div>${x.expiry ? docChip(x.expiry) : x.att ? chip('On file', 'blue') : chip('No copy', 'grey')}</div></div></div>`).join('')}</div></div>`;
+  }).join('') + '<p class="small muted">Copies stay on this phone. Use Share to send a copy to the driver on WhatsApp.</p>';
+  $$('[data-add]', el).forEach(b => b.onclick = () => openForm('ddoc', null, { driverId: b.dataset.add }));
+  $$('[data-lic]', el).forEach(b => b.onclick = () => { const list = S.ddocs.filter(x => x.driverId === b.dataset.lic && x.type === "Driver's licence"); list.length ? openDd(list[0]) : openForm('ddoc', null, { driverId: b.dataset.lic, type: "Driver's licence", ref: D(b.dataset.lic).licenceNo || '', expiry: D(b.dataset.lic).licenceExpiry || '' }); });
+  $$('[data-dd]', el).forEach(b => b.onclick = () => openDd(S.ddocs.find(x => x.id === b.dataset.dd)));
+  function openDd(x) {
+    const d = D(x.driverId);
+    sheet(`<h2>🔐 ${esc(x.type)}</h2><p class="muted">${esc(d ? d.name : '')}${x.ref ? ' · ' + esc(x.ref) : ''}</p><p>${x.expiry ? docChip(x.expiry) : ''}</p><div class="grid2">${x.att ? '<button class="btn" id="xv">👁 View</button><button class="btn ghost" id="xs">📤 Share</button>' : ''}<button class="btn ghost" id="xe">✏️ Edit / attach</button></div>`, s => {
+      if (x.att) { $('#xv', s).onclick = () => viewer([{ att: x.att, label: x.type, sub: d ? d.name : '' }], x.type); $('#xs', s).onclick = () => shareFile(x.att, x.type); }
+      $('#xe', s).onclick = () => openForm('ddoc', x);
+    });
+  }
+  // keep licence expiry in sync with driver profile when a licence doc is saved
+  S.ddocs.filter(x => x.type === "Driver's licence" && x.expiry).forEach(x => { const d = D(x.driverId); if (d && (!d.licenceExpiry || x.expiry > d.licenceExpiry)) { d.licenceExpiry = x.expiry; if (x.ref) d.licenceNo = x.ref; save(); } });
+  fillThumbs(el);
+};
+SVC.glovebox = el => {
+  const cat = el._c || 'All';
+  const rows = S.glovebox.filter(g => (!curV() || g.vehicleId === curV()) && (cat === 'All' || g.category === cat)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  el.innerHTML = `<div class="chips">${['All', ...GLOVE_CATS].map(c => `<button data-gc="${c}" class="${c === cat ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+  <button class="btn or block" id="gadd" style="margin-bottom:10px">＋ Add to glovebox</button>
+  <div class="card list">${rows.length ? rows.map(g => `<div class="item tap" data-g="${g.id}">${thumbHTML(g.att, '📁')}<div class="grow"><div class="t">${esc(g.title)}</div><div class="small muted">${esc(g.category || '')} · ${fdate(g.date)}${curV() ? '' : ' · ' + esc(vname(g.vehicleId))}</div></div></div>`).join('') : empty('📁', 'Nothing here yet. Keep receipts, manuals, warranties and photos.')}</div>
+  <p class="small muted">Insurance and licence papers live in Vehicle Wallet. Files stay on this phone and are not in backups — keep originals.</p>`;
+  $$('[data-gc]', el).forEach(b => b.onclick = () => { el._c = b.dataset.gc; SVC.glovebox(el); });
+  $('#gadd', el).onclick = () => openForm('glove', null, { category: cat === 'All' ? 'Receipt' : cat });
+  $$('[data-g]', el).forEach(r => r.onclick = () => {
+    const g = S.glovebox.find(x => x.id === r.dataset.g);
+    sheet(`<h2>📁 ${esc(g.title)}</h2><p class="muted">${esc(g.category || '')} · ${fdate(g.date)} · ${esc(vname(g.vehicleId))}</p>${g.notes ? `<p>${esc(g.notes)}</p>` : ''}<div class="grid2">${g.att ? '<button class="btn" id="gv">👁 View</button><button class="btn ghost" id="gs">📤 Share</button>' : ''}<button class="btn ghost" id="ge">✏️ Edit</button></div>`, s => {
+      if (g.att) { $('#gv', s).onclick = () => viewer([{ att: g.att, label: g.title }], g.title); $('#gs', s).onclick = () => shareFile(g.att, g.title); }
+      $('#ge', s).onclick = () => openForm('glove', g);
+    });
+  });
+  fillThumbs(el);
+};
+function complianceRows(v) {
+  const rows = [];
+  const add = (label, d, needed) => {
+    let state = 'ok', text = '';
+    if (!d) { state = needed ? 'bad' : 'opt'; text = needed ? 'Not recorded' : 'Optional'; }
+    else if (d.expiry && daysTo(d.expiry) < 0) { state = 'bad'; text = 'Expired ' + fdate(d.expiry); }
+    else if (d.expiry && daysTo(d.expiry) <= 30) { state = 'warn'; text = daysTo(d.expiry) + ' days left'; }
+    else text = d.expiry ? 'Valid to ' + fdate(d.expiry) : 'On file';
+    rows.push({ label, d, state, text, needed });
+  };
+  add('Insurance', latestDoc(v.id, 'Insurance'), true);
+  add('Vehicle licence', latestDoc(v.id, 'Vehicle licence'), true);
+  add('Roadworthiness', latestDoc(v.id, 'Roadworthiness'), true);
+  add('Proof of ownership', latestDoc(v.id, 'Proof of ownership'), true);
+  const commercial = S.trips.some(t => t.vehicleId === v.id && /Ride-hailing|Delivery/.test(t.purpose || '')) || !!latestDoc(v.id, 'Hackney');
+  add('Hackney permit', latestDoc(v.id, 'Hackney'), commercial);
+  for (const d of S.drivers.filter(x => x.vehicleId === v.id)) {
+    const state = !d.licenceExpiry ? 'bad' : daysTo(d.licenceExpiry) < 0 ? 'bad' : daysTo(d.licenceExpiry) <= 30 ? 'warn' : 'ok';
+    rows.push({ label: `${d.name}'s licence`, driver: d, state, needed: true, text: !d.licenceExpiry ? 'Expiry not set' : daysTo(d.licenceExpiry) < 0 ? 'Expired' : daysTo(d.licenceExpiry) <= 30 ? daysTo(d.licenceExpiry) + ' days left' : 'Valid to ' + fdate(d.licenceExpiry) });
+  }
+  return rows;
+}
+SVC.compliance = el => {
+  const vs = curV() ? [V(curV())] : S.vehicles;
+  el.innerHTML = vs.map(v => {
+    const rows = complianceRows(v), need = rows.filter(r => r.needed), ok = need.filter(r => r.state === 'ok').length, pct = need.length ? Math.round(ok / need.length * 100) : 100;
+    const col = pct === 100 ? '#16884a' : pct >= 60 ? '#c77700' : '#d93636';
+    return `<div class="card"><div class="row"><div class="ring" style="--p:${pct};--c:${col}"><span>${pct}%</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">${esc(v.plate || '')}</div><div class="small" style="color:${col};font-weight:700">${pct === 100 ? 'Road-legal on record ✅' : `${need.length - ok} item${need.length - ok === 1 ? '' : 's'} to sort out`}</div></div></div>
+    <div class="list" style="margin-top:6px">${rows.map((r, i) => `<div class="item"><div class="ic" style="background:${{ ok: 'var(--greenbg)', warn: 'var(--amberbg)', bad: 'var(--redbg)', opt: 'var(--line)' }[r.state]}">${{ ok: '✅', warn: '⏳', bad: '❌', opt: '➖' }[r.state]}</div><div class="grow"><div class="t">${esc(r.label)}</div><div class="small muted">${esc(r.text)}</div></div>${r.state !== 'ok' && r.state !== 'opt' ? `<div class="row" style="gap:4px"><button class="btn sm" data-cf="${v.id}|${i}">Fix</button><button class="btn ghost sm" data-ch="${v.id}|${i}" title="Ask Robotik Fix to help">🛠</button></div>` : ''}</div>`).join('')}</div></div>`;
+  }).join('') + `<p class="small muted">Based on what you have recorded. Renewal portals are in Service Hub.</p><button class="btn ghost block" id="tohub">🌐 Open Service Hub</button>`;
+  const get = s => { const [vid, i] = s.split('|'); return [V(vid), complianceRows(V(vid))[+i]]; };
+  $$('[data-cf]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.cf); if (r.driver) return openForm('driver', r.driver); const d = r.d; openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(t => t.startsWith(r.label)) || 'Other', issuer: d ? d.issuer : '', issueDate: today(), expiry: '' }); });
+  $$('[data-ch]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.ch); sendToFix('Renewal help: ' + r.label, v.id, [`Status: ${r.text}`, 'Please help me renew this.']); });
+  $('#tohub', el).onclick = () => go('svc', 'hub');
+};
+
+/* smart tools */
+async function shrinkImage(file, max = 1600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .82);
+  } finally { URL.revokeObjectURL(url); }
+}
+SVC.scan = el => {
+  const canAI = cloudOn() && CLOUD.token;
+  el.innerHTML = `<div class="card"><label class="f">1. Take a photo or choose a file<input type="file" id="sf" accept="image/*,application/pdf" capture="environment"></label><div id="sprev"></div>
+  <label class="f">2. What is it?<select id="st"><option value="fuel">⛽ Fuel receipt</option><option value="maint">🔧 Service / repair invoice</option><option value="doc">📄 Insurance / licence paper</option><option value="expense">💳 Other receipt (toll, parking…)</option><option value="fixdoc">🧾 Robotik Fix job card / quotation / invoice</option><option value="glove">📁 Glovebox (manual, warranty, photo)</option></select></label>
+  ${vehiclePicker()}
+  ${canAI ? '<label class="chk"><input type="checkbox" id="sai"> Read it for me with AI (sends the photo to the AI service)</label>' : ''}
+  <button class="btn or block" id="sgo">3. Fill in details →</button><p id="sst" class="small muted"></p></div>
+  <div class="card small muted">The photo is attached to the record and stays on this phone. ${canAI ? 'AI reading is optional — always check the figures before saving.' : 'You type the key figures; MyGarage keeps the photo with the record.'}</div>`;
+  $('#sf', el).onchange = async () => { const f = $('#sf', el).files[0]; $('#sprev', el).innerHTML = f ? (f.type.startsWith('image/') ? `<img alt="" src="${URL.createObjectURL(f)}" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--bg);margin-bottom:10px">` : `<p>📄 ${esc(f.name)}</p>`) : ''; };
+  $('#sgo', el).onclick = async () => {
+    const f = $('#sf', el).files[0]; if (!f) return toast('Take a photo or choose a file first');
+    if (f.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
+    const type = $('#st', el).value, vid = $('#vp', el).value, id = uid(), st = $('#sst', el);
+    try { await FILES.put(id, f); } catch (e) { return toast('Could not store the file'); }
+    const preset = { vehicleId: vid, att: { id, name: f.name || 'scan.jpg', type: f.type, size: f.size } };
+    if (type === 'glove') Object.assign(preset, { title: 'Scan ' + fdate(today()), category: 'Receipt' });
+    if (type === 'fixdoc') Object.assign(preset, { kind: 'Invoice' });
+    if (canAI && $('#sai', el) && $('#sai', el).checked && f.type.startsWith('image/')) {
+      st.textContent = 'Reading the document…';
+      try {
+        const image = await shrinkImage(f);
+        const r = await fetch(CFG.url.replace(/\/$/, '') + '/functions/v1/smartscan', { method: 'POST', headers: { Authorization: 'Bearer ' + CLOUD.token, apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ image, text: '' }) });
+        const d = await r.json(); if (!r.ok) throw Error(d.error || 'AI unavailable');
+        const x = d.fields || {}, n = v => (v === undefined || v === null || v === '' ? undefined : v);
+        const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : undefined;
+        if (type === 'fuel') Object.assign(preset, { date: ok(x.date), litres: n(x.litres), cost: n(x.cost), odo: n(x.odo), full: x.fill ? x.fill === 'Full' : undefined });
+        if (type === 'maint' || type === 'fixdoc') Object.assign(preset, type === 'maint' ? { date: ok(x.date), title: n(x.name), cost: n(x.cost), nextDate: ok(x.due), nextKm: n(x.dueKm) } : { date: ok(x.date), amount: n(x.cost), details: n(x.name), ref: n(x.reference) });
+        if (type === 'doc') Object.assign(preset, { ref: n(x.reference), expiry: ok(x.expiry), issueDate: ok(x.date), cost: n(x.cost) });
+        if (type === 'expense') Object.assign(preset, { date: ok(x.date), amount: n(x.cost), notes: n(x.name) });
+        for (const k of Object.keys(preset)) if (preset[k] === undefined) delete preset[k];
+        st.textContent = d.summary ? 'AI: ' + String(d.summary).slice(0, 200) : 'Done — check every field.';
+      } catch (e) { st.textContent = 'AI reading failed (' + e.message + '). Fill in the details yourself.'; }
+    }
+    openForm(type, null, preset);
+  };
+};
+function fuelCycles(vid) {
+  const f = S.fuel.filter(r => r.vehicleId === vid && num(r.odo) > 0).sort((a, b) => num(a.odo) - num(b.odo));
+  const out = []; let start = null, litres = 0;
+  for (const r of f) {
+    if (start === null) { if (r.full) start = r; continue; }
+    litres += num(r.litres);
+    if (r.full) { const kmd = num(r.odo) - num(start.odo); if (kmd > 0 && litres > 0) out.push({ date: r.date, km: kmd, litres, eco: kmd / litres }); start = r; litres = 0; }
+  }
+  return out;
+}
+function healthScore(v) {
+  const rows = complianceRows(v).filter(r => r.needed); let s = 100;
+  s -= rows.filter(r => r.state === 'bad').length * 15 + rows.filter(r => r.state === 'warn').length * 5;
+  const ns = nextService(v);
+  if (!ns) s -= 10; else { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; if (kl < 0 || dl < 0) s -= 20; else if (kl < 1000 || dl < 30) s -= 5; }
+  if (!v.odoDate || daysTo(v.odoDate) < -30) s -= 5;
+  return Math.max(0, Math.min(100, s));
+}
+SVC.intel = el => {
+  const vs = curV() ? [V(curV())] : S.vehicles, y0 = today().slice(0, 4) + '-01-01';
+  const dayOfYear = Math.max(1, daysTo(today()) - daysTo(y0) + 1);
+  el.innerHTML = vs.map(v => {
+    const cyc = fuelCycles(v.id), last = cyc.slice(-3), prev = cyc.slice(-6, -3);
+    const avg = a => a.length ? a.reduce((s, c) => s + c.km, 0) / a.reduce((s, c) => s + c.litres, 0) : 0;
+    const eco = avg(last), base = avg(prev), worse = base && eco && eco < base * 0.8;
+    const sp = spend(r => r.vehicleId === v.id && r.date >= y0), dist = kmDriven(v.id, y0), hs = healthScore(v);
+    const hc = hs >= 85 ? '#16884a' : hs >= 60 ? '#c77700' : '#d93636';
+    const pts = cyc.slice(-10), mx = Math.max(...pts.map(c => c.eco), 1), mn = Math.min(...pts.map(c => c.eco), mx);
+    const spark = pts.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:60px"><polyline fill="none" stroke="#f27a1a" stroke-width="3" stroke-linejoin="round" points="${pts.map((c, i) => `${(i / (pts.length - 1) * 290 + 5).toFixed(1)},${(55 - (c.eco - mn) / Math.max(mx - mn, .1) * 48).toFixed(1)}`).join(' ')}"/></svg>` : '';
+    return `<div class="card"><div class="row"><div class="ring" style="--p:${hs};--c:${hc}"><span>${hs}</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">Health score · papers, service and mileage</div></div></div>
+    ${worse ? `<div class="answer" style="background:var(--amberbg);margin-top:10px">⚠️ Fuel economy has dropped ${Math.round((1 - eco / base) * 100)}% (${eco.toFixed(1)} vs ${base.toFixed(1)} km/L). Check tyre pressure, air filter, plugs and dragging brakes. <a href="#" data-ask="${v.id}">Ask Robotik Fix</a></div>` : ''}
+    <div class="grid2" style="margin-top:10px"><div class="kpi"><span>Fuel economy (recent)</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div><div class="kpi"><span>Consumption</span><b>${eco ? (100 / eco).toFixed(1) + ' L/100km' : '—'}</b></div>
+    <div class="kpi"><span>Cost per km (this year)</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Projected yearly cost</span><b>${sp.total ? money(sp.total / dayOfYear * 365) : '—'}</b></div></div>
+    ${spark ? `<div class="small muted" style="margin-top:10px">km per litre, last ${pts.length} fills</div>${spark}` : `<p class="small muted">Log at least three full-tank fills with odometer readings to see fuel trends.</p>`}</div>`;
+  }).join('');
+  $$('[data-ask]', el).forEach(a => a.onclick = e => { e.preventDefault(); askFix(a.dataset.ask, 'Question', 'My fuel consumption has gone up. Please check the car.'); });
+};
+SVC.passport = el => {
+  const vid = curV() || el._v || S.vehicles[0].id, v = V(vid);
+  const recs = S.maint.filter(m => m.vehicleId === vid).sort((a, b) => b.date.localeCompare(a.date));
+  const verified = r => /robotik/i.test(r.workshop || '');
+  el.innerHTML = `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-pv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+  <div class="card"><div class="printonly"><img src="logo.png" alt="" style="width:140px"></div><h3 style="margin-top:0">📖 ${esc([v.year, v.make, v.model].filter(Boolean).join(' ') || v.name)}</h3>
+  <div class="grid3"><div class="kpi"><span>Odometer</span><b>${km(v.odo)}</b></div><div class="kpi"><span>Records</span><b>${recs.length}</b></div><div class="kpi"><span>At Robotik Fix</span><b>${recs.filter(verified).length}</b></div></div>
+  <label class="chk noprint" style="margin-top:10px"><input type="checkbox" id="pp"> Include plate number when sharing</label>
+  <div class="grid2 noprint"><button class="btn" id="psh">📤 Share history</button><button class="btn ghost" id="ppr">🖨 Print / PDF</button></div></div>
+  <div class="card list">${recs.length ? recs.map(r => `<div class="item"><div class="ic">${verified(r) ? '✅' : '🔧'}</div><div class="grow"><div class="t">${esc(r.title)}</div><div class="small muted">${fdate(r.date)}${r.odo ? ' · ' + km(r.odo) : ''} · ${esc(r.workshop || 'Owner record')}</div></div></div>`).join('') : empty('📖', 'No service history yet')}</div>
+  <p class="small muted">✅ = done at Robotik Fix. Owner-entered history — not a certified inspection.</p>`;
+  $$('[data-pv]', el).forEach(b => b.onclick = () => { el._v = b.dataset.pv; SVC.passport(el); });
+  $('#ppr', el).onclick = () => window.print();
+  $('#psh', el).onclick = async () => {
+    const text = `Service history — ${[v.year, v.make, v.model].filter(Boolean).join(' ') || v.name}${$('#pp', el).checked && v.plate ? ' (' + v.plate + ')' : ''}\nOdometer: ${km(v.odo)}\n\n` + recs.map(r => `${fdate(r.date)}${r.odo ? ' · ' + km(r.odo) : ''} — ${r.title} (${r.workshop || 'owner record'})`).join('\n') + '\n\nFrom Robotik MyGarage · robotikfix.github.io/mygarage';
+    try { if (navigator.share) await navigator.share({ title: 'Vehicle service history', text }); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { }
+  };
+};
+SVC.women = el => {
+  const t = S.settings.trusted || (S.settings.trusted = { name: '', phone: '' });
+  el.innerHTML = `<div class="card"><h3 style="margin-top:0">🧭 Share my trip</h3><p class="small muted">Send your route, car and arrival time to someone you trust.</p>
+  <div class="grid2"><label class="f">Trusted contact<input id="tn" value="${esc(t.name)}" placeholder="Name"></label><label class="f">Their phone<input id="tp" type="tel" value="${esc(t.phone)}" placeholder="080…"></label></div>
+  ${vehiclePicker()}<div class="grid2"><label class="f">From<input id="tf" placeholder="e.g. Lekki"></label><label class="f">To<input id="tt" placeholder="e.g. Ikeja"></label></div>
+  <label class="f">Expected arrival<input id="te" type="time"></label><button class="btn wa block" id="tgo">Send on WhatsApp</button></div>
+  <div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${['roadside', 'fix', 'finder', 'passport'].map(tileHTML).join('')}</div>
+  ${[['🔧', 'Know your car', 'Check tyre pressure monthly using the sticker in the driver’s door. Learn the red warning lights: oil, temperature, brake and battery mean stop soon.'],
+    ['🧾', 'Workshop confidence', 'Ask for an itemised quotation before work starts, ask to see the old parts, and approve any extra work first. Keep invoices in your Vehicle Passport.'],
+    ['🚨', 'Breakdown safety', 'Pull over somewhere lit and busy if you can, hazards on, doors locked. Call Robotik Fix or a trusted contact; do not accept help that feels wrong. If in danger, call 112.'],
+    ['🛞', 'Be ready', 'Keep a charged power bank, the spare tyre inflated, a reflective triangle and fire extinguisher in the car.']].map(c => `<div class="card"><b>${c[0]} ${esc(c[1])}</b><p class="small" style="margin:6px 0 0">${esc(c[2])}</p></div>`).join('')}`;
+  wireTiles(el);
+  $('#tgo', el).onclick = () => {
+    const ph = $('#tp', el).value.replace(/\D/g, '').replace(/^0/, '234'); if (ph.length < 10) return toast('Enter your trusted contact’s phone');
+    S.settings.trusted = { name: $('#tn', el).value.trim(), phone: $('#tp', el).value.trim() }; save();
+    const v = V($('#vp', el).value);
+    const msg = `Hi${S.settings.trusted.name ? ' ' + S.settings.trusted.name : ''}, I'm driving from ${$('#tf', el).value.trim() || '…'} to ${$('#tt', el).value.trim() || '…'}${$('#te', el).value ? ', expecting to arrive by ' + $('#te', el).value : ''}. Car: ${[v.colour, v.make, v.model].filter(Boolean).join(' ') || v.name}${v.plate ? ', plate ' + v.plate : ''}. I'll message when I arrive.`;
+    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  };
+};
+SVC.finder = el => {
+  const q = s => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s);
+  el.innerHTML = `<div class="card"><div class="row"><img src="logo-tile.png" alt="" style="width:52px;height:52px;border-radius:12px;background:#fff"><div class="grow"><b>Robotik Fix Automobile Services</b><div class="small muted">${esc(WS.address)}</div></div></div>
+  <div class="grid3" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('Robotik Fix ' + WS.address)}">🧭 Directions</a><a class="btn ghost sm" href="tel:${WS.tel}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, I want to bring my car in.')}">WhatsApp</a></div></div>
+  <h3>Find near me</h3><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['⛽', 'Fuel station', '#b95012'], ['🛞', 'Vulcanizer', '#3159c9'], ['🚿', 'Car wash', '#087e9a'], ['🚛', 'Towing', '#c0263d'], ['🏥', 'Hospital', '#be3348'], ['👮', 'Police station', '#1d4f86'], ['🅿️', 'Parking', '#087f62'], ['🏧', 'ATM', '#6240aa']].map(([i, l, c]) => `<a class="tile" style="--c:${c};text-decoration:none" target="_blank" rel="noopener" href="${q(l + ' near me')}"><b>${i}</b><span>${l}</span></a>`).join('')}</div>
+  <div class="row between"><h3>My garages & contacts</h3><button class="btn or sm" id="fadd">＋ Add</button></div>
+  <div class="card list">${S.garages.length ? S.garages.map(g => `<div class="item"><div class="ic">📍</div><div class="grow tap" data-ge="${g.id}"><div class="t">${esc(g.name)} <span class="small" style="color:#c77700">${esc(g.rating || '')}</span></div><div class="small muted">${esc([g.area, g.services].filter(Boolean).join(' · '))}</div></div>${g.phone ? `<a class="btn ghost sm" href="tel:${esc(g.phone)}">📞</a>` : ''}</div>`).join('') : empty('📍', 'Save mechanics, panel beaters, electricians and tow trucks you trust')}</div>
+  ${CLOUD.token ? '<h3>Robotik partner garages</h3><div class="card" id="fpart"><p class="small muted">Loading…</p></div>' : ''}`;
+  $('#fadd', el).onclick = () => openForm('garage');
+  $$('[data-ge]', el).forEach(r => r.onclick = () => openForm('garage', S.garages.find(g => g.id === r.dataset.ge)));
+  if (CLOUD.token) api('/rest/v1/mg_partners?select=*&order=name').then(rows => { const b = $('#fpart', el); if (b) b.innerHTML = rows && rows.length ? rows.map(r => `<div class="item"><div class="ic">🔧</div><div class="grow"><div class="t">${esc(r.name)}</div><div class="small muted">${esc([r.area, r.services, r.phone].filter(Boolean).join(' · '))}</div></div></div>`).join('') : '<p class="small muted">No partner garages listed yet.</p>'; }).catch(() => { const b = $('#fpart', el); if (b) b.innerHTML = '<p class="small muted">Partner list not available.</p>'; });
+};
