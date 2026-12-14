@@ -29,6 +29,7 @@ const G3 = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
   clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11l1.5 1.5L13 9.5M8.5 16.5l1.5 1.5 3-3"/>',
+  crash: '<path d="M12 3l10 18H2z"/><path d="M12 9v5"/><circle cx="12" cy="17.2" r=".6" fill="#fff"/><path d="M4 3l2 3M20 3l-2 3"/>',
   renew: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
   check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
@@ -55,7 +56,7 @@ function badge3d(glyph, pal, cls) {
 }
 const TILE_GROUPS = [
   ['My vehicles', [
-    ['vehicles', 'car', 'Vehicles', 'blue'], ['drivers', 'driver', 'Drivers', 'violet'], ['checks', 'clip', 'Driver Checks', 'green'], ['fuel', 'fuel', 'Fuel', 'amber'],
+    ['vehicles', 'car', 'Vehicles', 'blue'], ['drivers', 'driver', 'Drivers', 'violet'], ['checks', 'clip', 'Driver Checks', 'green'], ['incidents', 'crash', 'Accidents & Incidents', 'red'], ['fuel', 'fuel', 'Fuel', 'amber'],
     ['trips', 'route', 'Trips', 'cyan'], ['maint', 'wrench', 'Maintenance', 'indigo'], ['docs', 'shield', 'Insurance & Licences', 'green'],
     ['expenses', 'card', 'Expenses', 'lime'], ['reminders', 'bell', 'Reminders', 'pink'], ['reports', 'chart', 'Reports', 'purple']]],
   ['Robotik Fix', [
@@ -71,7 +72,7 @@ const TILE_GROUPS = [
     ['finder', 'pin', 'Garage Finder', 'red'], ['info', 'compass', 'Road & Trip Info', 'blue'], ['settings', 'gear', 'Settings & Backup', 'slate']]]
 ];
 const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
-const HOME_TILES = ['checks', 'fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers'];
+const HOME_TILES = ['incidents', 'checks', 'fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers'];
 const shade = (hex, f = .62) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 const tileCount = () => Object.keys(TILE).length;
 
@@ -81,6 +82,7 @@ function tileBadge(k) {
     if (k === 'docs' || k === 'wallet') return S.docs.filter(d => d.expiry && daysTo(d.expiry) < 0).length;
     if (k === 'compliance') return S.vehicles.reduce((n, v) => n + complianceRows(v).filter(r => r.state === 'bad').length, 0);
     if (k === 'checks') return S.vehicles.reduce((n, v) => n + checkProblems(lastCheck(v.id)).length, 0);
+    if (k === 'incidents') return incOpen().length;
     if (k === 'renew') return (S.renewals || []).filter(r => !['Ready', 'Delivered'].includes(r.status)).length;
     if (k === 'orders') return S.orders.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)).length;
     if (k === 'fix') return S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
@@ -127,6 +129,7 @@ const SVC_INTRO = {
   passport: 'A clean service history to share or print.',
   women: 'Practical car care and safety for every driver.',
   finder: 'Robotik Fix, nearby help and your trusted garages.',
+  incidents: 'Report an accident, theft or police stop in minutes — with photos, GPS and a claim pack.',
   renew: 'Vehicle licence, roadworthiness and insurance — renewed for you, verified in one tap.',
   checks: 'Jack, spanner, extinguisher, spare tyre and more — checked before every trip.'
 };
@@ -712,7 +715,7 @@ const APP_URL = () => location.origin + location.pathname.replace(/index\.html$/
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
 const intl = ph => String(ph || '').replace(/\D/g, '').replace(/^0/, '234');
-const strip = r => { const o = Object.assign({}, r); delete o.att; delete o.photo; delete o.sent; return o; };
+const strip = r => { const o = Object.assign({}, r); delete o.att; delete o.photo; delete o.sent; if (o.pics) { o.picCount = o.pics.length; delete o.pics; } return o; };
 
 function shareApp() {
   const t = `I'm using Robotik MyGarage to manage my vehicles — fuel, trips, drivers, insurance & licence reminders, safety checks and Robotik Fix one tap away. It's free. Open it and tap "Install": ${APP_URL()}`;
@@ -755,7 +758,7 @@ function joinAsDriver(p) {
     };
   });
 }
-const DRIVER_STORES = ['checks', 'fuel', 'trips', 'expenses', 'maint'];
+const DRIVER_STORES = ['incidents', 'checks', 'fuel', 'trips', 'expenses', 'maint'];
 const unsentCount = () => S.owner ? DRIVER_STORES.reduce((n, k) => n + (S[k] || []).filter(r => r.byDriver && !r.sent).length, 0) : 0;
 function sendToOwner() {
   if (!S.owner) return;
@@ -763,6 +766,7 @@ function sendToOwner() {
   for (const k of DRIVER_STORES) { const rs = (S[k] || []).filter(r => r.byDriver && !r.sent); if (rs.length) { pack[k] = rs.map(strip); n += rs.length; } }
   if (!n) return toast('Nothing new to send');
   const v = V(S.me.vehicleId) || {};
+  (pack.incidents || []).forEach(i => lines.push(`🚨 ${i.type} ${fdate(i.date)} ${i.time || ''} at ${i.location.split('\n')[0]} — injuries: ${i.injuries}, drivable: ${i.drivable}${i.picCount ? ', ' + i.picCount + ' photos (ask me to share)' : ''}\n   ${i.desc}`));
   (pack.checks || []).forEach(c => { const p = checkProblems(c); lines.push(`📋 Check ${fdate(c.date)}: ${p.length ? p.map(x => x.label + (x.s === 'missing' ? ' MISSING' : ' ⚠️')).join(', ') : 'all OK'}`); });
   (pack.fuel || []).forEach(f => lines.push(`⛽ Fuel ${fdate(f.date)}: ${num(f.litres)} L, ${money(f.cost)}${f.odo ? ', ' + km(f.odo) : ''}`));
   (pack.trips || []).forEach(t => lines.push(`🛣️ Trip ${fdate(t.date)}: ${(t.from ? t.from + ' → ' : '') + t.to}${t.endOdo && t.startOdo ? ', ' + km(t.endOdo - t.startOdo) : ''}`));
@@ -778,7 +782,7 @@ function importFromDriver(p) {
   let vid = V(p.vid) ? p.vid : (S.vehicles.find(v => v.plate && p.plate && v.plate.replace(/\s/g, '').toLowerCase() === p.plate.replace(/\s/g, '').toLowerCase()) || {}).id;
   if (!vid) return sheet(`<h2>⚠️ Vehicle not found</h2><p>This update is for <b>${esc(p.plate || 'a vehicle')}</b>, which is not on this phone. Open the link on the owner's phone.</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
   let add = 0, dup = 0;
-  const label = { checks: "driver's checks", fuel: 'fuel', trips: 'trips', expenses: 'expenses', maint: 'maintenance' };
+  const label = { incidents: 'accident / incident reports', checks: "driver's checks", fuel: 'fuel', trips: 'trips', expenses: 'expenses', maint: 'maintenance' };
   const summary = Object.entries(p.r || {}).map(([k, rs]) => `${rs.length} ${label[k] || k}`).join(', ');
   sheet(`<h2>📥 Update from ${esc(p.by || 'your driver')}</h2><p>${esc(summary)} for <b>${esc(vname(vid))}</b>.</p><button class="btn or block" id="igo">Add to my records</button><button class="btn ghost block" id="ino" style="margin-top:8px">Ignore</button>`, el => {
     $('#ino', el).onclick = closeSheet;
@@ -867,4 +871,139 @@ SVC.renew = el => {
       $('#rdl', s).onclick = () => { if (!confirm('Delete this renewal request?')) return; S.renewals = S.renewals.filter(x => x.id !== q.id); save(); closeSheet(); render(); };
     });
   });
+};
+
+/* ---------- Accidents & incidents (owners and drivers) ---------- */
+const INC_TYPES = ['Collision with another vehicle', 'Hit pedestrian / okada / cyclist', 'Single-vehicle crash', 'Theft or attempted theft', 'Break-in / vandalism', 'Robbery / hijack', 'Flood or fire damage', 'Breakdown on the road', 'Police / LASTMA / VIO stop or fine', 'Other'];
+const INC_STATUS = ['Reported', 'Insurer notified', 'Assessed', 'Repairing', 'Closed'];
+const INC_AREAS = ['Front', 'Rear', 'Left side', 'Right side', 'Roof', 'Windscreen / glass', 'Tyres / wheels', 'Underneath', 'Interior', 'Engine'];
+const incOpen = () => (S.incidents || []).filter(i => i.status !== 'Closed');
+function incCard() {
+  return `<details class="card" style="border:2px solid #e11d48" ${incOpen().length ? '' : 'open'}><summary style="font-weight:800;cursor:pointer">🚨 Just had an accident? Do this first</summary>
+  <div class="grid3" style="margin-top:10px"><a class="btn red sm" href="tel:112">📞 112</a><a class="btn sm" href="tel:122">📞 FRSC 122</a><a class="btn or sm" href="tel:${WS.tel}">🛠 Robotik</a></div>
+  <ol class="small" style="padding-left:18px;margin:10px 0 0;line-height:1.6"><li>Stop safely, hazard lights on. Put out the warning triangle.</li><li>Check for injuries. If anyone is hurt or in danger, call 112 first.</li><li>Do not move a vehicle after a serious crash unless it blocks traffic dangerously — take photos first.</li><li>Photograph all vehicles, number plates, damage, the road and any road signs.</li><li>Exchange names, phone numbers, plates and insurance details. Note witnesses.</li><li>Stay calm and don't argue about fault at the scene.</li><li>Tell the owner and your insurer as soon as possible — check your policy for the deadline.</li></ol></details>`;
+}
+async function incPhotos(files, tag) {
+  const out = [];
+  for (const f of files) {
+    try { const b = (f.type || '').startsWith('image/') ? await shrinkBlob(f, 1600) : f; const id = uid(); await FILES.put(id, b); out.push({ id, name: (f.name || 'photo').replace(/\.\w+$/, '') + '.jpg', type: b.type || 'image/jpeg', size: b.size, tag }); }
+    catch (e) { toast('One photo could not be saved'); }
+  }
+  return out;
+}
+function incidentForm(rec, pre) {
+  const isNew = !rec; rec = rec || {}; pre = pre || {};
+  const v0 = rec.vehicleId || pre.vehicleId || curV() || (S.me && S.me.vehicleId) || S.vehicles[0].id;
+  const now = new Date(), dr = rec.driverId || (S.me && S.me.driverId) || (S.drivers.find(d => d.vehicleId === v0) || {}).id || '';
+  let pics = (rec.pics || []).slice();
+  const val = k => esc(rec[k] ?? '');
+  const op = rec.other || {}, wt = rec.witness || {};
+  sheet(`<h2>🚨 ${isNew ? 'Report an accident or incident' : 'Edit report'}</h2>
+  <form id="incf" novalidate>
+  <label class="f"><span class="req">What happened?</span><select name="type">${INC_TYPES.map(t => `<option ${t === rec.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+  <div class="grid2"><label class="f">Vehicle<select name="vehicleId">${vOpts(v0)}</select></label><label class="f">Driver<select name="driverId">${dOpts(dr)}</select></label></div>
+  <div class="grid2"><label class="f"><span class="req">Date</span><input type="date" name="date" value="${val('date') || today()}"></label><label class="f">Time<input type="time" name="time" value="${val('time') || pad(now.getHours()) + ':' + pad(now.getMinutes())}"></label></div>
+  <label class="f"><span class="req">Where?</span><textarea name="location" placeholder="Road, landmark, bus stop, area">${val('location')}</textarea></label>
+  <button type="button" class="btn ghost block" id="igps">📍 Add my GPS location</button>
+  <div class="grid2" style="margin-top:10px"><label class="f">Injuries<select name="injuries">${['None', 'Minor', 'Serious', 'Fatal', 'Not sure'].map(o => `<option ${o === rec.injuries ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+  <label class="f">Police / authority<select name="police">${['Not involved', 'Reported to police', 'FRSC / LASTMA / VIO at scene', 'Vehicle impounded'].map(o => `<option ${o === rec.police ? 'selected' : ''}>${o}</option>`).join('')}</select></label></div>
+  <label class="f">Police report / ticket number<input name="policeRef" value="${val('policeRef')}"></label>
+  <label class="f"><span class="req">Describe what happened</span><textarea name="desc" placeholder="e.g. Stopped at the traffic light at Chevron; a bus hit the rear bumper.">${val('desc')}</textarea></label>
+  <div class="small muted" style="margin:4px 0">Where is the damage?</div><div class="row wrap" style="gap:4px 12px;margin-bottom:10px">${INC_AREAS.map(a => `<label class="chk" style="margin:0"><input type="checkbox" class="iarea" value="${a}" ${(rec.areas || []).includes(a) ? 'checked' : ''}> ${a}</label>`).join('')}</div>
+  <div class="grid2"><label class="f">Can it be driven?<select name="drivable">${['Yes', 'No — needs towing', 'Not sure'].map(o => `<option ${o === rec.drivable ? 'selected' : ''}>${o}</option>`).join('')}</select></label><label class="f">Estimated repair (₦)<input name="estimate" type="number" inputmode="numeric" value="${val('estimate')}"></label></div>
+  <details ${op.name || op.plate ? 'open' : ''}><summary style="font-weight:700;margin:6px 0 10px;cursor:pointer">Other vehicle / person involved</summary>
+  <div class="grid2"><label class="f">Name<input name="oName" value="${esc(op.name || '')}"></label><label class="f">Phone<input name="oPhone" type="tel" value="${esc(op.phone || '')}"></label>
+  <label class="f">Plate number<input name="oPlate" value="${esc(op.plate || '')}"></label><label class="f">Vehicle<input name="oVehicle" placeholder="e.g. Danfo bus, Toyota Corolla" value="${esc(op.vehicle || '')}"></label>
+  <label class="f">Their insurer<input name="oIns" value="${esc(op.insurer || '')}"></label><label class="f">Policy number<input name="oPol" value="${esc(op.policy || '')}"></label></div></details>
+  <details ${wt.name ? 'open' : ''}><summary style="font-weight:700;margin:6px 0 10px;cursor:pointer">Witness</summary><div class="grid2"><label class="f">Name<input name="wName" value="${esc(wt.name || '')}"></label><label class="f">Phone<input name="wPhone" type="tel" value="${esc(wt.phone || '')}"></label></div></details>
+  <label class="f" style="margin-top:6px">📷 Photos (damage, scene, other vehicle, their papers)<input type="file" id="ipics" accept="image/*" multiple></label>
+  <div id="ipv" class="row wrap" style="gap:6px;margin-bottom:10px"></div>
+  <div class="row"><button type="button" class="btn ghost grow" id="ix">Cancel</button><button class="btn red grow">Save report</button></div>
+  ${!isNew ? '<button type="button" class="btn ghost block" id="idel" style="margin-top:10px;color:var(--red)">Delete report</button>' : ''}</form>`, async el => {
+    const f = $('#incf', el), pv = $('#ipv', el);
+    const drawPics = async () => { pv.innerHTML = pics.map((p, i) => `<div style="position:relative">${thumbHTML(p, '📷')}<button type="button" data-rm="${i}" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#e11d48;color:#fff;font-weight:800;cursor:pointer">×</button></div>`).join(''); $$('[data-rm]', pv).forEach(b => b.onclick = () => { FILES.del(pics[b.dataset.rm].id); pics.splice(+b.dataset.rm, 1); drawPics(); }); fillThumbs(pv); };
+    drawPics();
+    $('#ipics', el).onchange = async e => { if (pics.length + e.target.files.length > 20) return toast('Up to 20 photos per report'); toast('Saving photos…'); pics = pics.concat(await incPhotos([...e.target.files], 'scene')); e.target.value = ''; drawPics(); };
+    $('#igps', el).onclick = () => { if (!navigator.geolocation) return toast('Location not available'); $('#igps', el).textContent = 'Finding you…'; navigator.geolocation.getCurrentPosition(p => { const u = `https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`; f.location.value = (f.location.value.trim() + '\n' + u).trim(); $('#igps', el).textContent = '📍 Location added'; }, () => { $('#igps', el).textContent = '📍 Add my GPS location'; toast('Could not get location — type a landmark'); }, { enableHighAccuracy: true, timeout: 15000 }); };
+    $('#ix', el).onclick = () => { if (isNew) pics.forEach(p => FILES.del(p.id)); closeSheet(); };
+    if ($('#idel', el)) $('#idel', el).onclick = () => { if (!confirm('Delete this report and its photos?')) return; (rec.pics || []).forEach(p => FILES.del(p.id)); S.incidents = S.incidents.filter(x => x.id !== rec.id); save(); closeSheet(); nav.detail = null; render(); };
+    f.onsubmit = e => {
+      e.preventDefault();
+      if (!f.location.value.trim()) { f.location.focus(); return toast('Where did it happen?'); }
+      if (!f.desc.value.trim()) { f.desc.focus(); return toast('Describe what happened'); }
+      const o = Object.assign(rec, {
+        type: f.type.value, vehicleId: f.vehicleId.value, driverId: f.driverId.value, date: f.date.value || today(), time: f.time.value,
+        location: f.location.value.trim(), injuries: f.injuries.value, police: f.police.value, policeRef: f.policeRef.value.trim(), desc: f.desc.value.trim(),
+        areas: $$('.iarea', el).filter(c => c.checked).map(c => c.value), drivable: f.drivable.value, estimate: f.estimate.value === '' ? '' : num(f.estimate.value),
+        other: { name: f.oName.value.trim(), phone: f.oPhone.value.trim(), plate: f.oPlate.value.trim(), vehicle: f.oVehicle.value.trim(), insurer: f.oIns.value.trim(), policy: f.oPol.value.trim() },
+        witness: { name: f.wName.value.trim(), phone: f.wPhone.value.trim() }, pics
+      });
+      if (isNew) { o.id = uid(); o.created = new Date().toISOString(); o.status = 'Reported'; o.reporter = S.profile.name || ''; if (S.owner) o.byDriver = true; (S.incidents = S.incidents || []).push(o); }
+      else if (o.byDriver && o.sent) o.sent = '';
+      save(); closeSheet(); go('svc', 'incidents', o.id);
+      toast('Report saved');
+      if (S.owner && o.byDriver) setTimeout(() => offerOwnerSend('Accident / incident report'), 400);
+      else if (isNew && (o.injuries === 'Serious' || o.injuries === 'Fatal')) toast('If anyone is badly hurt, call 112 now');
+    };
+  });
+}
+function incText(i, forInsurer) {
+  const v = V(i.vehicleId) || {}, d = i.driverId && D(i.driverId), ins = latestDoc(i.vehicleId, 'Insurance'), o = i.other || {}, w = i.witness || {};
+  return [`${forInsurer ? 'MOTOR INCIDENT REPORT' : '🚨 Incident report'} — ${i.type}`,
+    `Vehicle: ${[v.year, v.make, v.model].filter(Boolean).join(' ') || v.name || ''}${v.plate ? ', plate ' + v.plate : ''}`,
+    ins ? `Policy: ${ins.type}${ins.issuer ? ' · ' + ins.issuer : ''}${ins.ref ? ' · ' + ins.ref : ''}${ins.expiry ? ' · valid to ' + fdate(ins.expiry) : ''}` : '',
+    `When: ${fdate(i.date)} ${i.time || ''}`, `Where: ${i.location}`, d ? `Driver: ${d.name}${d.phone ? ' (' + d.phone + ')' : ''}` : '',
+    `Injuries: ${i.injuries}`, `Police: ${i.police}${i.policeRef ? ' · ref ' + i.policeRef : ''}`, `What happened: ${i.desc}`,
+    i.areas && i.areas.length ? `Damage: ${i.areas.join(', ')}` : '', `Drivable: ${i.drivable}`, i.estimate ? `Estimated repair: ${money(i.estimate)}` : '',
+    o.name || o.plate ? `Other party: ${[o.name, o.phone, o.plate, o.vehicle, o.insurer && 'insurer ' + o.insurer, o.policy && 'policy ' + o.policy].filter(Boolean).join(' · ')}` : '',
+    w.name ? `Witness: ${w.name}${w.phone ? ' · ' + w.phone : ''}` : '', i.claimRef ? `Claim number: ${i.claimRef}` : '',
+    `Photos: ${(i.pics || []).length}${i.fromDriver ? ' (on the driver’s phone)' : ''}`].filter(Boolean).join('\n');
+}
+async function sharePics(i, text) {
+  try {
+    const files = []; for (const p of i.pics || []) { const b = await FILES.get(p.id); if (b) files.push(new File([b], p.name || 'photo.jpg', { type: p.type || 'image/jpeg' })); }
+    const data = { title: 'Incident report', text, files };
+    if (files.length && navigator.canShare && navigator.canShare(data)) return await navigator.share(data);
+    if (navigator.share) return await navigator.share({ title: 'Incident report', text });
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  } catch (e) { if (e.name !== 'AbortError') toast('Sharing failed — try WhatsApp text instead'); }
+}
+function incReport(el, i) {
+  const v = V(i.vehicleId) || {}, idx = INC_STATUS.indexOf(i.status);
+  el.innerHTML = `<button class="btn ghost sm noprint" id="iback">← All reports</button>
+  <div class="card" style="margin-top:10px;border-left:6px solid ${i.status === 'Closed' ? '#16884a' : '#e11d48'}"><div class="printonly"><img src="logo.png" alt="" style="width:140px"><h2>Incident report</h2></div>
+  <div class="row between"><b style="font-size:16px">${esc(i.type)}</b>${chip(i.status, i.status === 'Closed' ? 'green' : 'red')}</div>
+  <div class="small muted">${esc(v.name || '')} ${esc(v.plate || '')} · ${fdate(i.date)} ${esc(i.time || '')}${i.fromDriver ? ' · reported by ' + esc(i.fromDriver === true ? 'driver' : i.fromDriver) : i.reporter ? ' · by ' + esc(i.reporter) : ''}</div>
+  <pre class="small" style="white-space:pre-wrap;font-family:inherit;margin:10px 0 0">${esc(incText(i, true).split('\n').slice(1).join('\n'))}</pre></div>
+  ${(i.pics || []).length ? `<div class="card"><b>Photos (${i.pics.length})</b><div class="row wrap" style="gap:6px;margin-top:8px">${i.pics.map((p, k) => `<div class="tap" data-pk="${k}">${thumbHTML(p, '📷')}</div>`).join('')}</div></div>` : i.fromDriver ? '<div class="card small muted">Photos stay on the driver’s phone — ask them to tap “Share photos” in their report.</div>' : ''}
+  <div class="card noprint"><b>Progress</b><div class="row wrap" style="gap:6px;margin:8px 0">${INC_STATUS.map((s, k) => `<button class="btn sm ${k <= idx ? '' : 'ghost'}" data-st="${s}">${k <= idx ? '✓ ' : ''}${s}</button>`).join('')}</div>
+  <div class="grid2"><label class="f">Insurance claim number<input id="icr" value="${esc(i.claimRef || '')}"></label><label class="f">Final repair cost (₦)<input id="icost" type="number" value="${esc(i.cost || '')}"></label></div>
+  <label class="f">Insurer paid (₦)<input id="ipay" type="number" value="${esc(i.payout || '')}"></label><button class="btn sm" id="isave">Save progress</button></div>
+  <div class="grid2 noprint"><button class="btn or" id="ifix">🛠 Robotik Fix: tow / repair estimate</button><button class="btn wa" id="iins">📤 Insurance claim pack</button>
+  ${S.owner && i.byDriver ? `<button class="btn" id="iown">📤 Send to ${esc(S.owner.name || 'owner')}</button>` : ''}${(i.pics || []).length ? '<button class="btn ghost" id="ipsh">📷 Share photos</button>' : ''}
+  <button class="btn ghost" id="ipr">🖨 Print / PDF</button><button class="btn ghost" id="ied">✏️ Edit report</button></div>`;
+  $('#iback', el).onclick = () => go('svc', 'incidents');
+  $$('[data-pk]', el).forEach(t => t.onclick = () => viewer(i.pics.map((p, k) => ({ att: p, label: 'Photo ' + (k + 1) })), 'Incident photos'));
+  $$('[data-st]', el).forEach(b => b.onclick = () => { i.status = b.dataset.st; save(); incReport(el, i); toast('Status: ' + i.status); });
+  $('#isave', el).onclick = () => { i.claimRef = $('#icr', el).value.trim(); i.cost = $('#icost', el).value === '' ? '' : num($('#icost', el).value); i.payout = $('#ipay', el).value === '' ? '' : num($('#ipay', el).value); save(); toast('Saved');
+    if (i.cost && !i.costLogged && confirm('Add the repair cost to this vehicle’s maintenance history?')) { i.costLogged = true; save(); openForm('maint', null, { vehicleId: i.vehicleId, kind: 'Body & paint', title: 'Accident repair — ' + i.type, cost: Math.max(0, num(i.cost) - num(i.payout)), notes: `Total ${money(i.cost)}${i.payout ? ', insurer paid ' + money(i.payout) : ''}${i.claimRef ? ', claim ' + i.claimRef : ''}`, workshop: 'Robotik Fix' }); } };
+  $('#ifix', el).onclick = () => sendToFix('ACCIDENT — need help', i.vehicleId, [incText(i, false), i.drivable !== 'Yes' ? 'Please arrange towing.' : 'Please give me a repair estimate.']);
+  $('#iins', el).onclick = () => sharePics(i, incText(i, true) + `\n\nReported via Robotik MyGarage${S.profile.name ? ' by ' + S.profile.name : ''}${S.profile.phone ? ', ' + S.profile.phone : ''}.`);
+  if ($('#iown', el)) $('#iown', el).onclick = sendToOwner;
+  if ($('#ipsh', el)) $('#ipsh', el).onclick = () => sharePics(i, `Photos — ${i.type}, ${fdate(i.date)}, ${(V(i.vehicleId) || {}).plate || ''}`);
+  $('#ipr', el).onclick = () => window.print();
+  $('#ied', el).onclick = () => incidentForm(i);
+  fillThumbs(el);
+}
+SVC.incidents = el => {
+  S.incidents = S.incidents || [];
+  if (nav.detail) { const i = S.incidents.find(x => x.id === nav.detail); if (i) return incReport(el, i); nav.detail = null; }
+  const rows = S.incidents.filter(i => !curV() || i.vehicleId === curV()).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  const y0 = today().slice(0, 4) + '-01-01', yr = rows.filter(i => i.date >= y0);
+  el.innerHTML = `<button class="btn red block" id="inew" style="font-size:16px;padding:14px">🚨 Report an accident or incident</button>
+  <div style="margin-top:12px">${incCard()}</div>
+  <div class="grid3"><div class="kpi"><span>Open</span><b>${rows.filter(i => i.status !== 'Closed').length}</b></div><div class="kpi"><span>This year</span><b>${yr.length}</b></div><div class="kpi"><span>Repair cost (yr)</span><b>${money(yr.reduce((s, i) => s + num(i.cost || i.estimate), 0))}</b></div></div>
+  <h3>Reports</h3><div class="card list">${rows.map(i => `<div class="item tap" data-inc="${i.id}"><div class="ic" style="background:${i.status === 'Closed' ? 'var(--greenbg)' : 'var(--redbg)'}">${i.status === 'Closed' ? '✅' : '🚨'}</div><div class="grow"><div class="t">${esc(i.type)}</div><div class="small muted">${esc(vname(i.vehicleId))} · ${fdate(i.date)} · ${esc(i.location.split('\n')[0].slice(0, 40))}</div><div class="small">${chip(i.status, i.status === 'Closed' ? 'green' : 'red')} ${i.injuries !== 'None' ? chip('Injuries: ' + i.injuries, 'amber') : ''} ${i.fromDriver ? chip('From driver', 'blue') : ''} ${i.byDriver && !i.sent ? chip('Not sent to owner', 'amber') : ''}</div></div></div>`).join('') || empty('🛡️', 'No accidents or incidents recorded. Drive safe!')}</div>`;
+  $('#inew', el).onclick = () => incidentForm();
+  $$('[data-inc]', el).forEach(r => r.onclick = () => go('svc', 'incidents', r.dataset.inc));
 };
