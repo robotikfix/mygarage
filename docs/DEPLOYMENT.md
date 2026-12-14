@@ -1,4 +1,4 @@
-# Robotik MyGarage v4.0 — production deployment
+# Robotik MyGarage v4.1 — production deployment
 
 Everything below goes into a **separate MyGarage Supabase project**. Never use the HQ, Fleet Cloud or Partner Cloud projects. Never put the service-role key in `config.js`, the website or a phone.
 
@@ -11,21 +11,46 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 | Supabase CLI and Deno on one computer | `npm i -g supabase` | Deploying functions |
 
 ## 1. Database
-**New project:** SQL editor → run `sql/install.sql` once (migrations 01–14).
-**Existing v3.9 project (has 01–05):** run `sql/upgrade_v4.sql` once (06–14).
-Both paths are tested in SIMLAB (78/78 checks each). Take a database backup before upgrading.
+| Project has | Run once |
+|---|---|
+| nothing (new project) | `sql/install.sql` (01–19) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–19) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–19) |
 
-Then add Robotik Fix staff and riders (Authentication → Users → add user, then):
+All three paths are tested in SIMLAB (142/142 checks each). Take a database backup before upgrading.
+
+### Staff, roles and the two-person rule (v4.1)
+Every sensitive action needs **two different people**. One person requests it (the maker) and another approves it (the checker). The checker needs the role shown below.
+
+| Role | Can do | Approves |
+|---|---|---|
+| `admin` | staff roles, insurance-sales switch, insurance partners, commission rates | role changes, insurance, commission |
+| `operations` | renewals, dispatch, bookings, WhatsApp log | — |
+| `finance` | refund requests, cash/transfer receipts, payouts | refunds, cash payments, payouts |
+| `verification` | licence checks, provider verification requests | provider status, provider bank accounts |
+| `support` | complaints, disputes, review moderation (can request a refund for a dispute) | — |
+| `privacy` | data-subject requests, incidents, retention | account erasure |
+
+Bootstrap the first two admins once in the SQL editor (after that, change roles in **admin.html → Staff & roles**, which needs a second admin to approve):
 ```sql
-insert into public.mg_staff values ('<staff user id>');
+insert into public.mg_staff(user_id, roles) values
+  ('<person A user id>', '{admin,finance,verification,support,privacy,operations}'),
+  ('<person B user id>', '{admin,finance,verification,support,privacy,operations}');
 insert into public.mg_riders(user_id, name, phone) values ('<rider user id>', 'Rider name', '2348030000000');
 ```
+After the v4.0 → v4.1 upgrade, existing staff have `{admin,operations}`. Grant finance, verification, support and privacy explicitly.
 
 ## 2. Offline-authorization keys (driver papers, 24–48 h)
 ```bash
 deno run simlab/edge/genkeys.ts
 ```
-Prints `OFFLINE_SIGNING_JWK` (secret, step 3) and `offlinePublicJwk` (public, step 5). Keep the secret one only in Supabase secrets.
+Prints `OFFLINE_SIGNING_JWK` (secret, step 3) and the public key (step 5). Give the pair a key id, e.g. `k1`. To rotate a key:
+1. Generate a new pair with id `k2`.
+2. Add `k2` to `offlineKeys` in `config.js` next to `k1`.
+3. Set `OFFLINE_KID=k2` and the new `OFFLINE_SIGNING_JWK`.
+4. After 48 hours, remove `k1` from `config.js`.
+
+Also set `OFFLINE_DATA_SECRET` (long random text). It derives the key that encrypts the papers on each driver's phone.
 
 ## 3. Edge functions
 ```bash
@@ -33,28 +58,33 @@ supabase link --project-ref <PROJECT_REF>
 supabase secrets set MYGARAGE_ORIGIN=https://robotikfix.github.io \
   PAYSTACK_SECRET_KEY=sk_live_... PAYSTACK_CALLBACK_PATH=/mygarage/#paid \
   WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_ACCESS_TOKEN=... WHATSAPP_APP_SECRET=... WHATSAPP_VERIFY_TOKEN=<any long random text> \
-  CRON_SECRET=<long random text> OFFLINE_SIGNING_JWK='<from step 2>'
-supabase functions deploy pay-init refund offline-auth robotik-connect
-supabase functions deploy paystack-webhook wa-webhook wa-send notify-cron reconcile --no-verify-jwt
+  CRON_SECRET=<long random text> OFFLINE_SIGNING_JWK='<from step 2>' OFFLINE_KID=k1 OFFLINE_DATA_SECRET=<long random text>
+supabase functions deploy pay-init refund offline-auth robotik-connect insurance-checkout partner-verify
+supabase functions deploy paystack-webhook wa-webhook wa-send notify-cron reconcile privacy-worker partner-webhook --no-verify-jwt
 ```
 The `--no-verify-jwt` functions are called by Paystack, Meta or the scheduler. They check their own signatures (`x-paystack-signature` HMAC-SHA512, `X-Hub-Signature-256`) or `x-cron-secret`.
 
 ## 4. Webhooks and schedules
 - **Paystack** → Settings → API Keys & Webhooks → Webhook URL: `https://<PROJECT_REF>.supabase.co/functions/v1/paystack-webhook`
 - **Meta** → App → WhatsApp → Configuration → Callback URL `https://<PROJECT_REF>.supabase.co/functions/v1/wa-webhook`, verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to **messages**.
-- **Schedules:** edit and run `sql/90_schedules.example.sql`. This sets up WhatsApp sending every minute, expiry reminders at 07:00 Lagos time, and Paystack reconciliation every hour.
+- **Schedules:** edit and run `sql/90_schedules.example.sql`. It sets up:
+  - WhatsApp sending every minute
+  - the daily 07:00 job: expiry reminders, licence expiry and the retention schedule
+  - Paystack reconciliation every hour, which also sends approved and duplicate refunds
+  - the privacy worker every 10 minutes, which deletes erased users' files and anonymises their logins
 
 ## 5. Apps (GitHub Pages)
 Edit `config.js` (keep the existing `email` and `whatsappNumber`):
 ```js
 url: 'https://<PROJECT_REF>.supabase.co', key: '<publishable anon key>', connectUrl: 'https://<PROJECT_REF>.supabase.co/functions/v1/robotik-connect',
-offlinePublicJwk: { /* from step 2 */ }
+offlineKeys: { k1: { /* public key from step 2 */ } }
 ```
 Upload all files. The pages are:
 - `index.html` — the MyGarage app (owners and drivers)
 - `portal.html` — the public portal (anyone)
 - `provider.html` — providers sign up, apply and manage their work
 - `admin.html` — Robotik Fix staff and riders
+- `privacy.html` — privacy notice. **Have it reviewed by your DPO or lawyer before go-live.**
 
 Phones already on v3.9 show **Update now**.
 
@@ -77,8 +107,25 @@ Names and the order of `{{n}}` must match exactly. Suggested wording:
 
 Messages go only to people who ticked **I agree to receive these WhatsApp messages** (Cloud tab). Delivery codes are the exception: they go only to the receiver named on the delivery. A reply of **STOP** withdraws consent.
 
+## 6b. Insurance (regulatory)
+Insurance sales are **off** by default and MyGarage never collects premiums:
+- The database refuses to quote or take payment for insurance items.
+- Customers are sent to the licensed insurer's own checkout.
+
+To switch sales on:
+1. Get written clearance from NAICOM (or confirmation from counsel that the referral model needs none).
+2. Add each partner in **admin.html → Insurance** with its NAICOM licence number. A different admin approves it.
+3. An admin requests **activation** with the clearance reference, and a second admin approves.
+
+Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID>_WEBHOOK_SECRET`, `<ID>_PATH_*`) are switched on only after the partnership agreement. IDs: `MYCOVER`, `CURACEL`, `AUTOREG`, `INSPECTION`.
+
+## 6c. Data protection
+- Confirm the retention periods in `mg_retention_policies` with your DPO.
+- Register with, and file audits to, the NDPC as your data volume requires.
+- Any staff member can report an incident in **admin.html**. The privacy team must notify the NDPC within 72 hours of detecting a personal-data breach. The dashboard counts down, and the incident cannot be closed until the notification is recorded.
+
 ## 7. Go-live checks
-1. Run SIMLAB (`bash simlab/run_all.sh`). Every suite must pass.
+1. Run SIMLAB (`bash simlab/run_all.sh`). All five suites must pass.
 2. Paystack **test** keys first: pay ₦100 from a phone. Check `admin.html → Payments` shows *success*, then refund it.
 3. Send a test template to your own number (WhatsApp tab in admin shows *sent → delivered → read*).
 4. Owner + driver on two real phones: secure invite → accept → driver goes offline → papers still open → after 48 h they lock.

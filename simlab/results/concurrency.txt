@@ -1,0 +1,10 @@
+PASS invite: 10 simultaneous accepts → exactly 1 succeeds
+PASS payments: 20 simultaneous taps → 1 payment, 1 reference
+PASS webhook: 10 simultaneous deliveries → processed once
+PASS duplicates: two checkouts paid simultaneously → 1 ok + 1 duplicate auto-refunded
+PASS refunds: 8 simultaneous ₦10,000 requests on ₦25,000 → at most 2 accepted
+PASS approvals: double approval → executed once
+PASS backups: 6 phones commit on top of v1 at once → 1 new version, 5 conflicts
+PASS delivery code: brute force in parallel is capped — even the right code is refused after 5 failures
+
+CONCURRENCY: 8 passed, 0 failed

@@ -16,6 +16,7 @@ RES = []; ERRS = []
 
 def psql(q, db='simlab_e2e'): return subprocess.run(PSQL + ['-d', db, '-c', q], capture_output=True, text=True, check=True).stdout.strip()
 def check(area, name, cond, detail=''):
+    area = re.sub(r'^\d+ ', '', area)
     RES.append({'area': area, 'test': name, 'pass': bool(cond), 'detail': '' if cond else str(detail)[:300]}); print(('PASS ' if cond else 'FAIL ') + area + ' — ' + name + ('' if cond else '  ← ' + str(detail)[:200]), flush=True)
 def http(method, path, body=None, headers=None):
     data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
@@ -46,8 +47,9 @@ procs = [subprocess.Popen([DENO, 'run', '--allow-net', '--allow-env', os.path.jo
 wait_until(lambda: urllib.request.urlopen(GW + '/config.js').status == 200 and urllib.request.urlopen(DN + '/__simlab/state').status == 200, 20)
 
 # staff, rider, owner accounts are created by Robotik Fix (owners cannot self-register in this build: allowSignup false)
-owner = signup('owner@simlab.ng'); staff = signup('staff@simlab.ng'); rider = signup('rider@simlab.ng')
-psql(f"insert into public.mg_staff values ('{staff['user']['id']}'); insert into public.mg_riders values ('{rider['user']['id']}', 'Rider Tunde', '2348030000007', true)")
+owner = signup('owner@simlab.ng'); staff = signup('staff@simlab.ng'); staff2 = signup('finance2@simlab.ng'); ops = signup('ops@simlab.ng'); rider = signup('rider@simlab.ng')
+ALL = '{admin,operations,finance,verification,support,privacy}'
+psql(f"insert into public.mg_staff(user_id, roles) values ('{staff['user']['id']}', '{ALL}'), ('{staff2['user']['id']}', '{ALL}'), ('{ops['user']['id']}', '{{operations}}'); insert into public.mg_riders values ('{rider['user']['id']}', 'Rider Tunde', '2348030000007', true)")
 
 def mk(b, name, dialogs=None):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1, service_workers='block')
@@ -75,20 +77,22 @@ try:
     b = p.chromium.launch()
     # ---------- owner: v3.9 data upgrades in place, signs in, turns on automatic encrypted backup ----------
     octx, own, oq = mk(b, 'OWNER'); own.goto(GW + '/manifest.webmanifest'); own.evaluate(SEED); own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
-    check('baseline', 'v3.9 records, 29 original service tiles and 3D interface intact', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 30, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
+    check('baseline', 'v3.9 records, all 30 service tiles and 3D interface intact', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 30, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
     sign_in_app(own, 'owner@simlab.ng')
     check('auth', 'owner signs in; session refresh token kept', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
     cloud_tab(own, 'acct')
     own.fill('#waf [name=ph]', '08030000001'); own.check('#waf [name=ok]'); own.click('#waf button'); own.wait_for_timeout(600)
     check('5 whatsapp', 'owner opts in to WhatsApp alerts (consent stored with time)', psql("select whatsapp_opt_in and opt_in_at is not null from mg_profiles where phone='2348030000001'") == 't')
     own.click('#be'); own.fill('#pw [name=a]', 'my-backup-pass-1'); own.fill('#pw [name=b]', 'my-backup-pass-1'); own.click('#pw button'); own.wait_for_timeout(2500)
-    check('1 backup', 'backup on: snapshot + original attachment uploaded and indexed', psql("select count(*) from mg_backup_index") == '2', psql("select string_agg(object_id, ',') from mg_backup_index"))
+    RECOVERY = own.inner_text('#rcode').strip()
+    check('1 backup', 'one-time recovery code shown (key recovery without Robotik Fix)', re.fullmatch(r'([A-Z2-9]{5}-){5}[A-Z2-9]{5}', RECOVERY) is not None and own.is_disabled('#rcgo'), RECOVERY)
+    own.check('#rcok'); own.click('#rcgo'); own.wait_for_timeout(2500)
+    check('1 backup', 'backup on: version 1 + original attachment uploaded and indexed', psql("select count(*) from mg_backup_versions") == '1' and psql("select count(*) from mg_backup_index where kind='file'") == '1', psql("select string_agg(object_id, ',') from mg_backup_index"))
     objs = json.loads(urllib.request.urlopen(GW + '/simlab/objects').read())
     check('1 backup', 'cloud copy is ciphertext (no readable records)', objs and all(not o['plaintext'] for o in objs if o['bucket'] == 'mg-backups'), objs)
-    check('1 backup', 'only the password-wrapped key is stored on the server', psql("select length(wrapped_key) between 40 and 400 and kdf ? 'salt' from mg_backup_keys") == 't')
+    check('1 backup', 'only password- and recovery-wrapped keys are stored on the server', psql("select length(wrapped_key) between 40 and 400 and kdf ? 'salt' and recovery_wrapped is not null from mg_backup_keys") == 't')
     own.evaluate("S.fuel.push({id:crypto.randomUUID(),vehicleId:'v1',date:'2026-12-14',litres:30,cost:34500,odo:150100});save()")
-    first = psql("select updated_at from mg_backup_index where object_id='snapshot'")
-    check('1 backup', 'automatic: a change is backed up without pressing anything', wait_until(lambda: psql("select updated_at from mg_backup_index where object_id='snapshot'") != first, 25))
+    check('1 backup', 'automatic: a change becomes a new backup version without pressing anything', wait_until(lambda: psql("select max(seq) from mg_backup_versions") == '2', 25))
 
     # ---------- 3 registry: register, new version on change, history ----------
     cloud_tab(own, 'reg'); own.wait_for_timeout(1500)
@@ -109,11 +113,14 @@ try:
     check('2 invites', 'same link refused on a second phone (globally single-use)', 'already used' in other.inner_text('.sheet').lower(), other.inner_text('.sheet')[:120]); xctx.close()
 
     # ---------- 4 sync + offline authorization ----------
-    check('4 offline', 'driver receives signed 48 h offline grant and the verified paper file', drv.evaluate("(async()=>{const g=S.cloud.grant;const f=await FILES.get('reg_'+g.docs[0].id.replace(/-/g,'')+'_v'+g.docs[0].version);return [Math.round((g.exp-g.iat)/3600), g.docs.length, !!f]})()") == [48, 1, True])
+    check('4 offline', 'driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone', drv.evaluate("(async()=>{const g=S.cloud.grant;const f=await FILES.get('reg_'+g.docs[0].id.replace(/-/g,'')+'_v'+g.docs[0].v);const b=new Uint8Array(await f.arrayBuffer());return [Math.round((g.exp-g.iat)/3600), g.docs.length, g.dev===S.cloud.dev, g.aud, !(b[1]===80&&b[2]===78&&b[3]===71)]})()") == [48, 1, True, 'mygarage-driver-papers', True])
+    check('4 offline', 'grant registered on the server for audit and revocation', psql("select count(*) from mg_offline_grants where revoked_at is null") == '1')
+    check('4 offline', 'same token refused on another phone (device binding)', drv.evaluate("(async()=>{const d=S.cloud.dev;S.cloud.dev='another-phone-0000000';const r=await MGC.verifyGrant(S.cloud.grant.token).then(()=>false,e=>/another phone/.test(e.message));S.cloud.dev=d;return r})()"))
+    check('4 offline', 'clock turned back → papers locked', drv.evaluate("(()=>{const m=S.cloud.maxSeen;S.cloud.maxSeen=Date.now()+3600e3;const v=MGC.grantValid();S.cloud.maxSeen=m;return v===false})()"))
     check('4 offline', 'papers open offline from the Vehicle Wallet', drv.evaluate("(()=>{go('svc','wallet');return !!document.querySelector('[data-gd]')})()"))
     check('4 offline', 'tampered grant is rejected by the public key check', drv.evaluate("MGC.verifyGrant(S.cloud.grant.token.replace(/^(.)/, c=>c==='e'?'f':'e')).then(()=>false,()=>true)"))
     drv.evaluate("S.cloud.grant.exp = Math.floor(Date.now()/1000)-10; save()")
-    check('4 offline', 'expired grant hides the papers until renewed', drv.evaluate("!MGC.grantValid()"))
+    check('4 offline', 'expired grant locks AND wipes the papers and their key', drv.evaluate("(async()=>{const v=MGC.grantValid();await new Promise(r=>setTimeout(r,500));const k=(await FILES.keys()).filter(x=>String(x).startsWith('reg_'));return [v,k.length,!!S.cloud.dk]})()") == [False, 0, False])
     drv.evaluate("MGC.renewGrant(false)"); drv.wait_for_timeout(1500)
     check('4 offline', 'grant renews automatically when online', drv.evaluate("MGC.grantValid()"))
     drv.evaluate("""S.fuel.push({id:crypto.randomUUID(),vehicleId:S.me.vehicleId,date:'2026-12-14',litres:40,cost:46000,odo:150300,byDriver:true,dstate:'pending'});
@@ -164,7 +171,14 @@ try:
     check('7 portal', 'staff cannot verify without CAC/ID on file', psql("select status from mg_providers") == 'pending')
     prv.set_input_files('#df [name=f]', png); prv.click('#df button'); prv.wait_for_timeout(1200)
     stf.click('[data-k=prov]'); stf.wait_for_timeout(900); stf.click('[data-s=verified]'); stf.wait_for_timeout(900)
-    check('7 portal', 'staff verifies after reviewing the CAC certificate', psql("select status from mg_providers") == 'verified')
+    check('5 maker-checker', 'verification is only a request until a second officer approves', psql("select status from mg_providers") == 'pending' and psql("select count(*) from mg_approvals where action='provider_status' and status='pending'") == '1')
+    stf.click('[data-k=appr]'); stf.wait_for_timeout(900)
+    check('5 maker-checker', 'the requester sees no Approve button on their own request', stf.query_selector('[data-ok]') is None and stf.query_selector('[data-w]') is not None)
+    s2ctx, stf2, sq2 = mk(b, 'STAFF2'); sign_in_web(stf2, 'admin.html', 'finance2@simlab.ng'); stf2.click('[data-k=appr]'); stf2.wait_for_timeout(900); stf2.click('[data-ok]'); stf2.wait_for_timeout(1200)
+    check('7 portal', 'a second officer approves → provider verified', psql("select status from mg_providers") == 'verified')
+    octx2, opsp, _ = mk(b, 'OPS'); sign_in_web(opsp, 'admin.html', 'ops@simlab.ng')
+    tabsops = opsp.eval_on_selector_all('#tb button', 'b=>b.map(x=>x.dataset.k)')
+    check('5 roles', 'operations staff get operations tabs only (no payments, providers, privacy, staff)', 'disp' in tabsops and not ({'pay', 'fin', 'prov', 'priv', 'staff'} & set(tabsops)), tabsops); octx2.close()
     prv.reload(); prv.wait_for_timeout(1200); prv.click('[data-k=services]'); prv.wait_for_timeout(700)
     prv.fill('#sf [name=n]', '3D wheel alignment'); prv.fill('#sf [name=p]', '15000'); prv.fill('#sf [name=d]', '45'); prv.click('#sf button'); prv.wait_for_timeout(900)
     anon.reload(); anon.wait_for_timeout(1200)
@@ -191,7 +205,10 @@ try:
     check('9 commerce', 'back from checkout the app opens Bookings & pay with the paid status', 'success' in own.inner_text('#cb'))
     check('9 commerce', 'forged Paystack webhook rejected', http('POST', '/functions/v1/paystack-webhook', ev, {'x-paystack-signature': 'ab' * 64})[0] == 401)
     sq.extend(['5000', 'Balancing partly done']); stf.click('[data-k=pay]'); stf.wait_for_timeout(1000); stf.click('[data-rf]'); stf.wait_for_timeout(1500)
-    check('9 commerce', 'staff refund ₦5,000 sent to Paystack and recorded', psql("select status from mg_refunds") == 'processing' and any(c['url'].endswith('/refund') and c['body']['amount'] == 500000 for c in wa_state()['paystack']))
+    check('9 commerce', 'refund request waits for a second finance officer — nothing sent yet', psql("select status from mg_refunds") == 'awaiting_approval' and not any(c['url'].endswith('/refund') for c in wa_state()['paystack']))
+    stf2.click('[data-k=appr]'); stf2.wait_for_timeout(900); stf2.click('[data-ok]'); stf2.wait_for_timeout(1200)
+    stf.click('[data-k=pay]'); stf.wait_for_timeout(1000); stf.click('[data-send]'); stf.wait_for_timeout(1500)
+    check('9 commerce', 'approved refund ₦5,000 sent to Paystack and recorded', psql("select status from mg_refunds") == 'processing' and any(c['url'].endswith('/refund') and c['body']['amount'] == 500000 for c in wa_state()['paystack']))
     ev = json.dumps({'event': 'refund.processed', 'data': {'id': int(psql("select gateway_ref from mg_refunds")), 'transaction_reference': ref}}).encode()
     http('POST', '/functions/v1/paystack-webhook', ev, {'x-paystack-signature': hmac.new(PS_SECRET.encode(), ev, hashlib.sha512).hexdigest()})
     check('9 commerce', 'refund webhook → partially refunded; ledger net ₦21,875', psql("select status from mg_payments where reference='%s'" % ref) == 'partially_refunded' and psql("select sum(amount_kobo) from mg_ledger") == '2187500')
@@ -199,16 +216,95 @@ try:
     check('9 commerce', 'reconciliation view flags the payment as awaiting Paystack settlement', 'awaiting_settlement' in stf.inner_text('#body'))
     s, r = cron('reconcile'); check('9 commerce', 'hourly reconcile job runs (settlement import)', s == 200, r)
 
+    # ---------- 6/8 complaint → provider answer → decision ----------
+    own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
+    cloud_tab(own, 'book'); own.click('[data-cpl]'); own.wait_for_timeout(500)
+    own.select_option('#cpf [name=c]', 'Poor workmanship'); own.fill('#cpf [name=d]', 'Steering wheel is still off-centre after the alignment.'); own.fill('#cpf [name=o]', 'Redo the alignment'); own.click('#cpf button'); own.wait_for_timeout(1200)
+    check('8 complaints', 'customer reports a problem on the booking (7-day answer deadline)', psql("select status||'|'||(sla_due > now() + interval '6 days') from mg_complaints") == 'open|true')
+    prv.reload(); prv.wait_for_timeout(1200); prv.click('[data-k=rev]'); prv.wait_for_timeout(900)
+    prv.fill('[data-cm] [name=m]', 'Please bring it in on Friday, we will redo it free.'); prv.click('[data-cm] button'); prv.wait_for_timeout(900)
+    check('8 complaints', 'provider answers in its dashboard', psql("select count(*) from mg_complaint_messages where role='provider'") == '1')
+    sq.extend(['Provider redid the alignment free of charge.', '0']); stf.click('[data-k=care]'); stf.wait_for_timeout(1000); stf.click('[data-res]'); stf.wait_for_timeout(1200)
+    cloud_tab(own, 'care')
+    check('8 complaints', 'support decides; customer sees the outcome in the app', psql("select status from mg_complaints") == 'resolved' and 'redid the alignment' in own.inner_text('#cb'))
+
+    # ---------- 8 review after the job is completed ----------
+    prv.click('[data-k=bookings]'); prv.wait_for_timeout(800); prv.click('[data-s="In progress"]'); prv.wait_for_timeout(900); prv.click('[data-s=Completed]'); prv.wait_for_timeout(900)
+    cloud_tab(own, 'book'); own.click('[data-rate]'); own.wait_for_timeout(400); own.check('#rvf input[value="4"]'); own.fill('#rvf [name=t]', 'Fixed the issue quickly after my complaint.'); own.click('#rvf button'); own.wait_for_timeout(1200)
+    anon.reload(); anon.wait_for_timeout(1200)
+    check('8 reviews', 'verified-customer rating appears on the public portal', '★ 4' in anon.inner_text('#list'), anon.inner_text('#list')[:200])
+
+    # ---------- 6 commission, payout account approval, payout maker-checker ----------
+    check('6 commission', '10% commission on the pre-VAT price; provider share recorded', psql("select commission_kobo||'|'||net_kobo from mg_earnings where kind='sale'") == '250000|2437500')
+    psql("update mg_earnings set available_at = now() - interval '1 day'")
+    prv.click('[data-k=money]'); prv.wait_for_timeout(1000)
+    prv.fill('#paf [name=b]', 'GTBank'); prv.fill('#paf [name=n]', 'Ikate Tyre Hub Ltd'); prv.fill('#paf [name=a]', '0123456789'); prv.click('#paf button'); prv.wait_for_timeout(1000)
+    stf.click('[data-k=appr]'); stf.wait_for_timeout(900); stf.click('[data-ok]'); stf.wait_for_timeout(1200)
+    check('6 payouts', 'provider bank account only usable after Robotik Fix approves it', psql("select count(*) from mg_payout_accounts where approved_at is not null") == '1')
+    stf.click('[data-k=fin]'); stf.wait_for_timeout(1500); stf.click('[data-po]'); stf.wait_for_timeout(1200)
+    stf2.click('[data-k=appr]'); stf2.wait_for_timeout(900); stf2.click('[data-ok]'); stf2.wait_for_timeout(1200)
+    sq.extend(['GTB-TRF-000123']); stf.click('[data-k=fin]'); stf.wait_for_timeout(1500); stf.click('[data-paid]'); stf.wait_for_timeout(1200)
+    check('6 payouts', 'payout = provider share after the refund, approved by a second person, marked paid', psql("select status||'|'||amount_kobo from mg_payouts") == 'paid|' + psql("select sum(net_kobo) from mg_earnings"))
+    stf.click('[data-k=fin]'); stf.wait_for_timeout(1500)
+    check('6 controls', 'all financial controls show 0 exceptions', stf.inner_text('#body').count('0 — OK') == 5, stf.inner_text('#body')[:300])
+
+    # ---------- 1 insurance: no premium collection, clear message ----------
+    cloud_tab(own, 'book')
+    check('1 insurance', 'app explains insurance is only via licensed insurers after regulatory clearance', 'does not sell insurance' in own.inner_text('#cb'))
+
+    # ---------- 4 payments idempotency ----------
+    check('4 payments', 'only one Paystack transaction was ever opened for the quotation', sum(1 for c in wa_state()['paystack'] if c['url'].endswith('/initialize')) == 1)
+
+    # ---------- 10 privacy ----------
+    cloud_tab(own, 'priv')
+    with own.expect_download() as dl: own.click('#dx')
+    data = json.loads(open(dl.value.path()).read())
+    check('10 privacy', 'customer downloads all their data (server + phone) in one file', {'payments', 'bookings', 'consents', 'documents'} <= set(data['server']) and data['this_phone']['vehicles'][0]['plate'] == 'KJA 301 AB')
+    intr = http('POST', '/auth/v1/token?grant_type=password', {'email': 'intruder@simlab.ng', 'password': 'Simlab-pass-123'})[1]
+    http('POST', '/rest/v1/rpc/mg_dsr_open', {'p_kind': 'erasure', 'p_details': 'close my account'}, {'Authorization': 'Bearer ' + intr['access_token']})
+    stf.click('[data-k=appr]'); stf.wait_for_timeout(900); stf.click('[data-ok]'); stf.wait_for_timeout(1200)
+    s, r = cron('privacy-worker')
+    check('10 privacy', 'approved erasure: login anonymised by the privacy worker, request completed', s == 200 and psql(f"select email like 'deleted-%' from auth.users where id='{intr['user']['id']}'") == 't' and psql("select status from mg_dsr where kind='erasure'") == 'completed', r)
+
     # ---------- 2 revoke ----------
     cloud_tab(own, 'drv'); own.click('[data-ra]'); own.wait_for_timeout(1000)
     drv.evaluate("MGC.renewGrant(true)"); drv.wait_for_timeout(1500)
-    check('2 invites', 'owner ends access → driver cannot renew; papers locked', drv.evaluate("[!!S.me.revoked, MGC.grantValid()]") == [True, False])
+    check('2 invites', 'owner ends access → driver cannot renew; papers locked and wiped', drv.evaluate("(async()=>[!!S.me.revoked, MGC.grantValid(), (await FILES.keys()).filter(x=>String(x).startsWith('reg_')).length])()") == [True, False, 0])
+    check('4 offline', 'server marks the driver\'s live grant revoked', psql("select count(*) from mg_offline_grants where revoked_at is null") == '0')
 
-    # ---------- 1 restore on a new phone ----------
+    # ---------- 1 restore on a new phone, then two phones backing up (conflict → merge) ----------
     nctx, newp, _ = mk(b, 'NEWPHONE'); newp.goto(GW + '/index.html'); newp.wait_for_timeout(900)
     newp.click('#wcr'); newp.fill('#wsf [name=email]', 'owner@simlab.ng'); newp.fill('#wsf [name=password]', 'Simlab-pass-123'); newp.click('#wsf button'); newp.wait_for_timeout(1200)
-    newp.fill('#pw [name=a]', 'my-backup-pass-1'); newp.click('#pw button'); newp.wait_for_timeout(3000)
+    newp.fill('#rf [name=p]', 'my-backup-pass-1'); newp.click('#rf button'); newp.wait_for_timeout(3000)
     check('1 backup', 'new phone: records and original photo restored from the encrypted cloud backup', newp.evaluate("(async()=>[S.vehicles.map(v=>v.plate).join(), S.fuel.length>=2, !!(await FILES.get('f1'))])()") == ['KJA 301 AB', True, True])
+    own.evaluate("S.fuel.push({id:'own-phone-fuel',vehicleId:'v1',date:'2026-12-15',litres:20,cost:23000});"); own.evaluate("MGC.backupNow(false)"); own.wait_for_timeout(2500)
+    newp.evaluate("S.fuel.push({id:'new-phone-fuel',vehicleId:'v1',date:'2026-12-15',litres:10,cost:11500});"); newp.evaluate("MGC.backupNow(false)"); newp.wait_for_timeout(3500)
+    check('1 backup', 'two phones back up from the same version → conflict detected, records joined, nothing lost', newp.evaluate("[S.fuel.some(f=>f.id==='own-phone-fuel'), S.fuel.some(f=>f.id==='new-phone-fuel')]") == [True, True] and psql("select merged from mg_backup_versions order by seq desc limit 1") == 't')
+    # ---------- 1 forgotten password: recovery code; atomic restore ----------
+    rctx2, rec, _ = mk(b, 'RECOVERY'); rec.goto(GW + '/index.html'); rec.wait_for_timeout(900)
+    http('POST', '/simlab/corrupt?bucket=mg-backups&path=' + owner['user']['id'] + '/files/f1.bin')
+    rec.click('#wcr'); rec.fill('#wsf [name=email]', 'owner@simlab.ng'); rec.fill('#wsf [name=password]', 'Simlab-pass-123'); rec.click('#wsf button'); rec.wait_for_timeout(1200)
+    rec.click('details summary'); rec.fill('#rcf [name=c]', RECOVERY.lower()); rec.fill('#rcf [name=n]', 'brand-new-pass-2'); rec.click('#rcf button'); rec.wait_for_timeout(3500)
+    check('1 backup', 'damaged photo in the cloud → restore refused and the phone left untouched (atomic)', rec.evaluate("(async()=>[S.vehicles.length, (await FILES.keys()).length])()") == [0, 0])
+    check('1 backup', 'recovery code reset the forgotten password (key re-wrapped, version 2)', psql("select key_version from mg_backup_keys") == '2')
+    http('POST', '/simlab/corrupt?bucket=mg-backups&path=' + owner['user']['id'] + '/files/f1.bin')
+    rec.evaluate("closeSheet()"); rec.reload(); rec.wait_for_timeout(900)
+    rec.click('#wcr'); rec.fill('#wsf [name=email]', 'owner@simlab.ng'); rec.fill('#wsf [name=password]', 'Simlab-pass-123'); rec.click('#wsf button'); rec.wait_for_timeout(1200)
+    rec.fill('#rf [name=p]', 'brand-new-pass-2'); rec.click('#rf button'); rec.wait_for_timeout(3000)
+    check('1 backup', 'with the new password the full backup restores (records + photo)', rec.evaluate("(async()=>[S.vehicles.length, !!(await FILES.get('f1')), S.fuel.some(f=>f.id==='new-phone-fuel')])()") == [1, True, True])
+
+    # ---------- 9 caching: public, private and app pages kept apart ----------
+    cctx = b.new_context(viewport={'width': 390, 'height': 844}); cp = cctx.new_page()
+    cp.goto(GW + '/index.html'); cp.wait_for_timeout(2500); cp.reload(); cp.wait_for_timeout(1500)
+    cp.goto(GW + '/portal.html'); cp.wait_for_timeout(1200); cp.goto(GW + '/admin.html'); cp.wait_for_timeout(1200)
+    cached = cp.evaluate("(async()=>{const out=[];for(const n of await caches.keys()){const c=await caches.open(n);for(const r of await c.keys())out.push(n+' '+new URL(r.url).pathname)}return out})()")
+    check('9 caching', 'admin and provider pages are never stored on the device', not any(re.search(r'(admin|provider)\.(html|js)$', x) for x in cached) and any('public' in x and x.endswith('/portal.html') for x in cached), cached)
+    cctx.set_offline(True)
+    cp.goto(GW + '/admin.html'); t_admin = cp.inner_text('body')
+    cp.goto(GW + '/portal.html'); t_portal = cp.inner_text('body')
+    cp.goto(GW + '/index.html'); cp.wait_for_timeout(800); t_app = cp.title()
+    check('9 caching', 'offline: admin shows "never stored", portal shows last copy, app shell still works', 'never stored' in t_admin and 'Verified automotive providers' in t_portal and 'MyGarage' in t_app, [t_admin[:80], t_portal[:60], t_app])
+    cctx.close()
     b.close()
 finally:
     for pr in procs: pr.terminate()

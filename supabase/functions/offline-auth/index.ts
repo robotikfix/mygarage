@@ -1,4 +1,4 @@
-// MyGarage v4.0 — offline-auth. Logic: ../_shared/handlers.ts (offlineAuth)
+// MyGarage v4.1 — offline-auth. Logic: ../_shared/handlers.ts (offlineAuth)
 import { offlineAuth } from '../_shared/handlers.ts';
 import { deps } from '../_shared/supa.ts';
 const d = deps();

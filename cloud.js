@@ -3,6 +3,7 @@
    1 automatic encrypted backup · 2 server invites & assignments · 3 Document Registry · 4 owner↔driver sync + offline grant
    6 delivery tracking · 9 bookings, quotations, payments. WhatsApp notifications (5) are sent by the server. */
 const MGC = (() => {
+  const _save = save;          // original v3.9 save (the wrapped one below also schedules a backup)
   const on = () => cloudOn() && !!CLOUD.token && !SEC.st.locked;
   const base = () => CFG.url.replace(/\/$/, '');
   const te = new TextEncoder();
@@ -28,60 +29,131 @@ const MGC = (() => {
     if (!r.ok) throw Error('Download failed (' + r.status + ')'); return r.blob();
   }
 
-  /* ---------- 1 automatic encrypted cloud backup ---------- */
-  const aesKey = raw => crypto.subtle.importKey('raw', ub64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  /* ---------- 1 automatic encrypted cloud backup (v4.1: versions, conflict merge, recovery code, atomic restore) ---------- */
+  const aesKey = raw => crypto.subtle.importKey('raw', typeof raw === 'string' ? ub64(raw) : raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
   async function seal(raw, bytes) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(raw), bytes); const out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12); return out; }
   async function unseal(raw, bytes) { const u = new Uint8Array(bytes); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await aesKey(raw), u.slice(12))); }
+  const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newRecoveryCode = () => [...crypto.getRandomValues(new Uint8Array(30))].map(x => RC_ALPHA[x % 32]).join('').match(/.{5}/g).join('-');
+  const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,5}/g)?.join('-') || '';
+  async function wrapKey(secret, raw) { const w = await SEC.encryptWithPass(secret, { k: raw }); return { wrapped: w.iv + '.' + w.ct, kdf: w.kdf }; }
+  async function unwrapKey(secret, wrapped, kdf) { const [iv, ct] = wrapped.split('.'); return (await SEC.decryptWithPass(secret, { kdf, iv, ct })).k; }
   async function enableBackup(pass) {
-    const raw = b64(crypto.getRandomValues(new Uint8Array(32)));
-    const w = await SEC.encryptWithPass(pass, { k: raw });
-    await api('/rest/v1/mg_backup_keys?on_conflict=owner', 'POST', { wrapped_key: w.iv + '.' + w.ct, kdf: w.kdf });
-    C().backupKey = raw; C().files = {}; save(); return backupNow(true);
+    const raw = b64(crypto.getRandomValues(new Uint8Array(32))), code = newRecoveryCode();
+    const a = await wrapKey(pass, raw), r = await wrapKey(code, raw);
+    await api('/rest/v1/mg_backup_keys?on_conflict=owner', 'POST', { wrapped_key: a.wrapped, kdf: a.kdf, recovery_wrapped: r.wrapped, recovery_kdf: r.kdf });
+    Object.assign(C(), { backupKey: raw, files: {}, backupSeq: null }); save();
+    await consent('cloud_backup', true);
+    await new Promise(res => sheet(`<h2>🔑 Your recovery code</h2><p>If you forget your backup password, this code is the <b>only</b> way to open your backup. Robotik Fix cannot recover it.</p>
+      <div class="card" style="font:700 18px/1.6 monospace;text-align:center;letter-spacing:1px" id="rcode">${code}</div><p class="small muted">Write it on paper and keep it safe. It is shown only once.</p>
+      <label class="row"><input type="checkbox" id="rcok" style="width:auto"> I have written it down</label><button class="btn or block" id="rcgo" disabled>Continue</button>`, el => {
+      $('#rcok', el).onchange = e => $('#rcgo', el).disabled = !e.target.checked; $('#rcgo', el).onclick = () => { closeSheet(); res(); };
+    }));
+    return backupNow(true);
   }
-  async function unlockBackup(pass) {
-    const k = (await api('/rest/v1/mg_backup_keys?select=wrapped_key,kdf'))[0];
-    if (!k) throw Error('No cloud backup on this account yet');
-    const [iv, ct] = k.wrapped_key.split('.');
-    let o; try { o = await SEC.decryptWithPass(pass, { kdf: k.kdf, iv, ct }); } catch (e) { throw Error('Wrong backup password'); }
-    return o.k;
+  async function keyRow() { const k = (await api('/rest/v1/mg_backup_keys?select=wrapped_key,kdf,recovery_wrapped,recovery_kdf,key_version'))[0]; if (!k) throw Error('No cloud backup on this account yet'); return k; }
+  async function unlockBackup(pass) { const k = await keyRow(); try { return await unwrapKey(pass, k.wrapped_key, k.kdf); } catch (e) { throw Error('Wrong backup password'); } }
+  async function unlockWithCode(code, newPass) {
+    const k = await keyRow(); if (!k.recovery_wrapped) throw Error('This backup has no recovery code');
+    let raw; try { raw = await unwrapKey(normCode(code), k.recovery_wrapped, k.recovery_kdf); } catch (e) { throw Error('Recovery code not accepted'); }
+    const a = await wrapKey(newPass, raw);
+    await api('/rest/v1/mg_backup_keys?owner=eq.' + CLOUD.uid, 'PATCH', { wrapped_key: a.wrapped, kdf: a.kdf, key_version: (k.key_version || 1) + 1 });
+    return raw;
+  }
+  async function changePassword(oldPass, newPass) {
+    const raw = await unlockBackup(oldPass), k = await keyRow(), a = await wrapKey(newPass, raw);
+    await api('/rest/v1/mg_backup_keys?owner=eq.' + CLOUD.uid, 'PATCH', { wrapped_key: a.wrapped, kdf: a.kdf, key_version: (k.key_version || 1) + 1 });
+  }
+  // merge another device's snapshot into this phone: records are joined by id; when both phones changed the same record, this phone's copy wins
+  const STORES = ['vehicles', 'drivers', 'fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'requests', 'orders', 'ddocs', 'glovebox', 'garages', 'checks', 'renewals', 'incidents'];
+  function mergeInto(local, remote) {
+    const rem = SEC.cleanData(remote); let added = 0, same = 0;
+    for (const k of STORES) {
+      const have = new Map((local[k] || []).map(r => [r.id, r]));
+      for (const r of rem[k] || []) { if (have.has(r.id)) { same++; continue; } if (k === 'vehicles' && (local.vehicles || []).length >= MAXV) continue; (local[k] = local[k] || []).push(r); added++; }
+    }
+    return { added, same };
   }
   let busy = false, timer = null;
+  async function snapshotBytes() { return te.encode(JSON.stringify(Object.assign(coreData(), { fmt: 'mgsnap2', at: new Date().toISOString() }))); }
+  async function latestVersion() { return ((await api('/rest/v1/mg_backup_versions?select=seq,path,sha256,size,device,created_at,merged&order=seq.desc&limit=1')) || [])[0]; }
+  async function readVersion(raw, v) {
+    const bytes = new Uint8Array(await (await download('mg-backups', v.path)).arrayBuffer());
+    if (await sha256(bytes) !== v.sha256) throw Error('Backup version ' + v.seq + ' failed its integrity check');
+    return JSON.parse(new TextDecoder().decode(await unseal(raw, bytes)));
+  }
   async function backupNow(loud) {
     const c = C(); if (!on() || !c.backupKey || busy) return; busy = true;
     try {
-      const snap = te.encode(JSON.stringify(Object.assign(coreData(), { fmt: 'mgsnap1', at: new Date().toISOString() })));
-      const sealed = await seal(c.backupKey, snap);
-      await upload('mg-backups', CLOUD.uid + '/snapshot.bin', new Blob([sealed]), 'application/octet-stream');
-      const idx = [{ object_id: 'snapshot', kind: 'snapshot', sha256: await sha256(sealed), size: sealed.length, device: navigator.userAgent.slice(0, 60), updated_at: new Date().toISOString() }];
-      c.files = c.files || {}; let n = 0;
-      for (const id of attIds(coreData())) {
+      c.files = c.files || {}; let n = 0; const idx = [];
+      for (const id of attIds(coreData())) {                  // original photos / PDFs: uploaded once each (content never changes for an id)
         if (c.files[id] || !SEC.ID_RE.test(id)) continue;
         const blob = await FILES.get(id); if (!blob) continue;
-        const sealedF = await seal(c.backupKey, te.encode(JSON.stringify({ type: blob.type, b: SEC.blobToB64 ? await SEC.blobToB64(blob) : '' })));
+        const sealedF = await seal(c.backupKey, te.encode(JSON.stringify({ type: blob.type, b: await SEC.blobToB64(blob) })));
         await upload('mg-backups', CLOUD.uid + '/files/' + id + '.bin', new Blob([sealedF]), 'application/octet-stream');
-        idx.push({ object_id: 'f_' + id, kind: 'file', sha256: await sha256(sealedF), size: sealedF.length, device: 'MyGarage', updated_at: new Date().toISOString() });
+        idx.push({ owner: CLOUD.uid, object_id: 'f_' + id, kind: 'file', sha256: await sha256(sealedF), size: sealedF.length, device: 'MyGarage', updated_at: new Date().toISOString() });
         c.files[id] = 1; n++;
       }
-      await api('/rest/v1/mg_backup_index?on_conflict=owner,object_id', 'POST', idx.map(x => Object.assign(x, { owner: CLOUD.uid })));
-      c.lastBackup = new Date().toISOString(); c.backupError = ''; S.settings.lastBackup = today(); save();
-      if (loud) toast('☁️ Backed up' + (n ? ` (${n} new file${n === 1 ? '' : 's'})` : ''));
-    } catch (e) { c.backupError = e.message; save(); if (loud) toast(e.message); }
+      if (idx.length) await api('/rest/v1/mg_backup_index?on_conflict=owner,object_id', 'POST', idx);
+      let merged = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const sealed = await seal(c.backupKey, await snapshotBytes());
+        const path = CLOUD.uid + '/snapshots/' + crypto.randomUUID() + '.bin';
+        await upload('mg-backups', path, new Blob([sealed]), 'application/octet-stream');
+        try {
+          c.backupSeq = await rpc('mg_backup_commit', { p_parent: c.backupSeq ?? null, p_path: path, p_sha256: await sha256(sealed), p_size: sealed.length, p_device: (navigator.userAgent.match(/\(([^)]+)\)/) || [, 'phone'])[1].slice(0, 60), p_files: Object.keys(c.files).length, p_merged: merged });
+          break;
+        } catch (e) {
+          if (!/backup conflict/.test(e.message)) throw e;
+          // another phone backed up since: bring its records in, then commit on top of it
+          await removeObjects([path]);
+          const v = await latestVersion(); const m = mergeInto(S, await readVersion(c.backupKey, v));
+          c.backupSeq = v.seq; merged = true; c.lastMerge = { at: new Date().toISOString(), from: v.device, added: m.added };
+          if (m.added) { _save(); render(); toast(`☁️ Joined ${m.added} record${m.added === 1 ? '' : 's'} from your other phone`); }
+        }
+      }
+      const purge = await api('/rest/v1/mg_backup_purge?select=path');
+      if (purge && purge.length) { await removeObjects(purge.map(p => p.path)); await api('/rest/v1/mg_backup_purge?owner=eq.' + CLOUD.uid, 'DELETE'); }
+      c.lastBackup = new Date().toISOString(); c.backupError = ''; S.settings.lastBackup = today(); _save();
+      if (loud) toast('☁️ Backed up as version ' + c.backupSeq + (n ? ` (${n} new file${n === 1 ? '' : 's'})` : ''));
+    } catch (e) { c.backupError = e.message; _save(); if (loud) toast(e.message); }
     finally { busy = false; }
   }
-  async function restoreFromCloud(pass) {
-    const raw = await unlockBackup(pass);
-    const snap = JSON.parse(new TextDecoder().decode(await unseal(raw, await (await download('mg-backups', CLOUD.uid + '/snapshot.bin')).arrayBuffer())));
-    const keep = S.cloud; applyData(snap); S.cloud = Object.assign(keep || {}, { backupKey: raw, files: {} });
-    const idx = await api('/rest/v1/mg_backup_index?select=object_id&kind=eq.file');
-    let n = 0;
-    for (const { object_id } of idx || []) {
-      const id = object_id.replace(/^f_/, '');
-      try { const o = JSON.parse(new TextDecoder().decode(await unseal(raw, await (await download('mg-backups', CLOUD.uid + '/files/' + id + '.bin')).arrayBuffer())));
-        await FILES.put(id, SEC.b64ToBlob(o.b, o.type)); S.cloud.files[id] = 1; n++; } catch (e) { }
+  async function removeObjects(paths) {
+    if (!paths.length) return;
+    await fetch(base() + '/storage/v1/object/mg-backups', { method: 'DELETE', headers: { Authorization: 'Bearer ' + CLOUD.token, apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) }).catch(() => { });
+  }
+  // atomic restore: everything is downloaded, integrity-checked and decrypted first; the phone changes only if ALL of it succeeded
+  async function restoreFromCloud(secret, opts = {}) {
+    const raw = opts.raw || await unlockBackup(secret);
+    const v = opts.seq ? ((await api('/rest/v1/mg_backup_versions?select=seq,path,sha256,size,device,created_at&seq=eq.' + opts.seq)) || [])[0] : await latestVersion();
+    if (!v) throw Error('No backup versions found');
+    const snap = await readVersion(raw, v);
+    const idx = new Map(((await api('/rest/v1/mg_backup_index?select=object_id,sha256&kind=eq.file')) || []).map(r => [r.object_id.replace(/^f_/, ''), r.sha256]));
+    const staged = [];
+    for (const id of attIds(snap)) {
+      if (!idx.has(id)) continue;
+      const bytes = new Uint8Array(await (await download('mg-backups', CLOUD.uid + '/files/' + id + '.bin')).arrayBuffer());
+      if (await sha256(bytes) !== idx.get(id)) throw Error('A stored photo failed its integrity check — nothing was changed on this phone');
+      const o = JSON.parse(new TextDecoder().decode(await unseal(raw, bytes)));
+      staged.push([id, SEC.b64ToBlob(o.b, o.type)]);
     }
-    save(); render(); toast(`Restored from cloud backup (${n} file${n === 1 ? '' : 's'})`);
+    const before = JSON.stringify(coreData()), written = [];
+    try {
+      for (const [id, blob] of staged) { if (!(await FILES.get(id))) { await FILES.put(id, blob); written.push(id); } }
+      const keep = S.cloud; applyData(snap);
+      S.cloud = Object.assign(keep || {}, { backupKey: raw, files: Object.fromEntries(staged.map(([id]) => [id, 1])), backupSeq: opts.seq ? null : v.seq, restoredFrom: v.seq });
+      _save();
+    } catch (e) {
+      for (const id of written) await FILES.del(id).catch(() => { });       // roll back: remove files written by this attempt
+      try { applyData(JSON.parse(before)); } catch (x) { }
+      throw Error('Restore failed and was undone: ' + e.message);
+    }
+    render(); toast(`Restored version ${v.seq} (${staged.length} file${staged.length === 1 ? '' : 's'})`);
+    return { seq: v.seq, files: staged.length };
   }
   function schedule() { if (!on() || !C().backupKey) return; clearTimeout(timer); timer = setTimeout(() => { backupNow(false); syncAll(); }, 15000); }
+  async function consent(purpose, granted) { try { await api('/rest/v1/mg_consents', 'POST', { user_id: CLOUD.uid, purpose, granted }); } catch (e) { } }
 
   /* ---------- 2 + 4 owner side: vehicles, secure invites, driver records ---------- */
   async function ensureVehicle(v) {
@@ -148,45 +220,82 @@ const MGC = (() => {
     if (recs.length || sent.length) save();
     return recs.length;
   }
+  // ---- offline authorization (v4.1): device-bound, key-id checked, clock-rollback aware; papers encrypted at rest ----
+  const AUD = 'mygarage-driver-papers';
+  const device = () => { const c = C(); if (!c.dev) { c.dev = b64(crypto.getRandomValues(new Uint8Array(18))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); _save(); } return c.dev; };
+  const offlineKeys = () => Object.assign({}, CFG.offlinePublicJwk ? { k1: CFG.offlinePublicJwk } : {}, CFG.offlineKeys || {});
+  const ub = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
   async function verifyGrant(token) {
-    if (!CFG.offlinePublicJwk) throw Error('Offline key missing in config.js');
-    const [body, sig] = String(token).split('.');
-    const ub = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('jwk', CFG.offlinePublicJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, ub(sig), te.encode(body))) throw Error('Offline authorization failed its security check');
-    return JSON.parse(new TextDecoder().decode(ub(body)));
+    const parts = String(token).split('.'); if (parts.length !== 2) throw Error('Offline authorization is malformed');
+    let g; try { g = JSON.parse(new TextDecoder().decode(ub(parts[0]))); } catch (e) { throw Error('Offline authorization is malformed'); }
+    const jwk = offlineKeys()[g.kid]; if (!jwk) throw Error('Offline authorization signed with an unknown key');
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, ub(parts[1]), te.encode(parts[0]))) throw Error('Offline authorization failed its security check');
+    if (g.v !== 2 || g.aud !== AUD) throw Error('Offline authorization is not for MyGarage papers');
+    if (g.sub !== CLOUD.uid) throw Error('Offline authorization belongs to another account');
+    if (g.dev !== device()) throw Error('Offline authorization belongs to another phone');
+    if (g.exp - g.iat > 48 * 3600 + 60) throw Error('Offline authorization longer than 48 hours refused');
+    if (g.nbf * 1000 > Date.now() + 5 * 60e3) throw Error('Phone clock is wrong — set the correct time');
+    return g;
+  }
+  const paperId = d => 'reg_' + d.id.replace(/-/g, '') + '_v' + d.v;
+  async function purgePapers(why) {
+    const c = C(); const g = c.grant;
+    for (const d of (g && g.docs) || []) await FILES.del(paperId(d)).catch(() => { });
+    for (const k of (await FILES.keys().catch(() => [])) || []) if (String(k).startsWith('reg_')) await FILES.del(k).catch(() => { });
+    delete c.dk; if (g) { g.docs = []; g.purged = why; }
+    _save();
   }
   async function renewGrant(force) {
     if (!on() || !S.me || !S.me.server) return;
-    const g = C().grant; if (!force && g && g.exp * 1000 - Date.now() > 12 * 3600e3) return;
-    const r = await fn('offline-auth');
-    const grant = await verifyGrant(r.token);
-    const docs = r.manifest.documents || [];
-    for (const d of docs) {
-      const fid = 'reg_' + d.id.replace(/-/g, '') + '_v' + d.version;
-      if (await FILES.get(fid)) continue;
-      const blob = await download('mg-docs', d.path);
-      if (await sha256(await blob.arrayBuffer()) !== d.sha256) continue;   // tampered or wrong file: not stored
-      await FILES.put(fid, blob);
+    const c = C(); const g = c.grant;
+    if (g && g.jti && !force) {
+      const st = await rpc('mg_offline_grant_status', { p_jti: g.jti }).catch(() => 'valid');
+      if (st === 'revoked') { S.me.revoked = true; await purgePapers('revoked'); return; }
     }
-    if (!(r.manifest.assignments || []).length) { S.me.revoked = true; }
-    C().grant = Object.assign(grant, { token: r.token, docs }); save();
+    if (!force && g && g.exp * 1000 - Date.now() > 12 * 3600e3 && c.dk) return;
+    const r = await fn('offline-auth', { device: device() });
+    if (!(r.manifest.assignments || []).length) { S.me.revoked = true; await purgePapers('revoked'); return; }
+    const grant = await verifyGrant(r.token);
+    c.dk = r.dk;
+    for (const d of r.manifest.documents || []) {
+      const fid = paperId({ id: d.id, v: d.version });
+      if (await FILES.get(fid)) continue;
+      const bytes = new Uint8Array(await (await download('mg-docs', d.path)).arrayBuffer());
+      if (await sha256(bytes) !== d.sha256) continue;                  // tampered or wrong file: not stored
+      await FILES.put(fid, new Blob([await seal(ub(c.dk), bytes)], { type: 'application/octet-stream' }));   // encrypted with the grant's paper key
+    }
+    c.grant = Object.assign(grant, { token: r.token, mimes: Object.fromEntries((r.manifest.documents || []).map(d => [d.id, d.mime])) });
+    c.maxSeen = Math.max(c.maxSeen || 0, Date.now()); _save();
   }
-  const grantValid = () => { const g = C().grant; return !!(g && g.exp * 1000 > Date.now() && !(S.me && S.me.revoked)); };
+  // valid = signed grant not expired, not revoked, clock not turned back; anything else locks AND wipes the papers
+  function grantValid() {
+    const c = C(), g = c.grant, now = Date.now();
+    if (!g || !g.docs) return false;
+    if (S.me && S.me.revoked) { if (g.docs.length) purgePapers('revoked'); return false; }
+    if (c.maxSeen && now < c.maxSeen - 10 * 60e3) return false;       // clock moved back: locked until the next online renewal
+    if (g.exp * 1000 <= now || !c.dk) { if (g.docs.length) purgePapers('expired'); return false; }
+    if (now > (c.maxSeen || 0)) { c.maxSeen = now; _save(); }
+    return true;
+  }
   function driverDocsCard() {
     if (!S.me || !S.me.server) return '';
     const g = C().grant;
-    if (!grantValid()) return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small">${S.me.revoked ? 'The owner has ended your access.' : 'Offline authorization has expired. Connect to the internet to renew it.'}</p>${!S.me.revoked ? '<button class="btn or block" id="grn">Renew now</button>' : ''}</div>`;
-    return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small muted">Verified by Robotik Fix · valid offline until ${new Date(g.exp * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-      ${(g.docs || []).map((d, i) => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)"><span><b>${esc(d.kind)}</b> v${d.version}<br><span class="small muted">${esc(d.ref_no || '')} ${d.expires_on ? '· expires ' + fdate(d.expires_on) : ''}</span></span><button class="btn sm" data-gd="${i}">Show</button></div>`).join('') || '<p class="small">No papers shared yet.</p>'}</div>`;
+    if (!grantValid()) return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small">${S.me.revoked ? 'The owner has ended your access. The papers were removed from this phone.' : C().maxSeen && Date.now() < C().maxSeen - 10 * 60e3 ? 'The phone clock was turned back. Connect to the internet to unlock the papers.' : 'Offline authorization has expired and the papers were locked. Connect to the internet to renew it.'}</p>${!S.me.revoked ? '<button class="btn or block" id="grn">Renew now</button>' : ''}</div>`;
+    return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small muted">Signed by Robotik Fix for this phone · valid offline until ${new Date(g.exp * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+      ${(g.docs || []).map((d, i) => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)"><span><b>${esc(d.kind)}</b> v${d.v}<br><span class="small muted">${d.expires_on ? 'expires ' + fdate(d.expires_on) : ''}</span></span><button class="btn sm" data-gd="${i}">Show</button></div>`).join('') || '<p class="small">No papers shared yet.</p>'}</div>`;
   }
   function wireDriverDocs(el) {
     const g = C().grant; if ($('#grn', el)) $('#grn', el).onclick = () => renewGrant(true).then(() => render()).catch(e => toast(e.message));
     $$('[data-gd]', el).forEach(b => b.onclick = async () => {
-      if (!grantValid()) return toast('Authorization expired');
-      const d = g.docs[b.dataset.gd]; const blob = await FILES.get('reg_' + d.id.replace(/-/g, '') + '_v' + d.version);
-      if (!blob) return toast('Not downloaded yet — connect once');
-      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+      if (!grantValid()) { render(); return toast('Authorization expired'); }
+      const d = g.docs[b.dataset.gd]; const sealed = await FILES.get(paperId(d));
+      if (!sealed) return toast('Not downloaded yet — connect once');
+      try {
+        const bytes = await unseal(ub(C().dk), await sealed.arrayBuffer());
+        if (await sha256(bytes) !== d.sha256) return toast('This paper failed its integrity check');
+        window.open(URL.createObjectURL(new Blob([bytes], { type: (g.mimes || {})[d.id] || 'application/pdf' })), '_blank', 'noopener');
+      } catch (e) { toast('Could not open the paper'); }
     });
   }
 
@@ -222,7 +331,7 @@ const MGC = (() => {
   }
 
   /* ---------- the Cloud service page ---------- */
-  const TABS = [['acct', '☁️ Backup & alerts'], ['reg', '📚 Registry'], ['drv', '🧑‍✈️ Drivers'], ['del', '🚚 Delivery'], ['book', '📅 Bookings & pay']];
+  const TABS = [['acct', '☁️ Backup & alerts'], ['reg', '📚 Registry'], ['drv', '🧑‍✈️ Drivers'], ['del', '🚚 Delivery'], ['book', '📅 Bookings & pay'], ['care', '🛟 Complaints'], ['priv', '🛡 Privacy']];
   function page(el) {
     if (!cloudOn()) { el.innerHTML = `<div class="card"><h3 style="margin-top:0">Cloud not set up on this copy</h3><p>Everything works offline on this phone. Automatic cloud backup, the Document Registry, secure driver links, delivery tracking and bookings start when Robotik Fix switches on the MyGarage cloud.</p><a class="btn wa block" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, please connect my MyGarage to the cloud.')}">Ask Robotik Fix</a></div>`; return; }
     if (!CLOUD.token) { el.innerHTML = `<div class="card"><p>Sign in first.</p><button class="btn or block" id="si">Sign in</button></div>`; $('#si', el).onclick = () => go('fix', 'account'); return; }
@@ -230,22 +339,37 @@ const MGC = (() => {
     el.innerHTML = `<div class="seg">${TABS.map(([k, l]) => `<button data-ct="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cb" style="margin-top:10px"></div>`;
     $$('[data-ct]', el).forEach(b => b.onclick = () => { nav.ctab = b.dataset.ct; page(el); });
     const cb = $('#cb', el); cb.innerHTML = '<p class="small muted">Loading…</p>';
-    ({ acct: tabBackup, reg: tabRegistry, drv: tabDrivers, del: tabDelivery, book: tabBookings })[t](cb).catch(e => { cb.innerHTML = `<div class="card"><p>⚠️ ${esc(e.message)}</p></div>`; });
+    ({ acct: tabBackup, reg: tabRegistry, drv: tabDrivers, del: tabDelivery, book: tabBookings, care: tabCare, priv: tabPrivacy })[t](cb).catch(e => { cb.innerHTML = `<div class="card"><p>⚠️ ${esc(e.message)}</p></div>`; });
   }
+  const restoreFlow = seq => sheet(`<h2>Restore ${seq ? 'version ' + seq : 'latest backup'}</h2><p class="small">Everything is downloaded and checked first. Your phone only changes if the whole restore succeeds.</p>
+    <form id="rf"><label class="f">Backup password<input name="p" type="password"></label><button class="btn or block">Restore</button></form>
+    <details style="margin-top:10px"><summary>Forgot the password? Use the recovery code</summary><form id="rcf"><label class="f">Recovery code<input name="c" autocapitalize="characters" placeholder="XXXXX-XXXXX-…"></label><label class="f">New backup password (10+ characters)<input name="n" type="password"></label><button class="btn block">Recover and restore</button></form></details>`, s => {
+    const go2 = async (secret, raw) => { if (!confirm('Replace the records on this phone with this backup?')) return; try { await restoreFromCloud(secret, { seq, raw }); closeSheet(); } catch (x) { toast(x.message); } };
+    $('#rf', s).onsubmit = e => { e.preventDefault(); go2(e.target.p.value); };
+    $('#rcf', s).onsubmit = async e => { e.preventDefault(); if (e.target.n.value.length < 10) return toast('New password: at least 10 characters');
+      try { const raw = await unlockWithCode(e.target.c.value, e.target.n.value); toast('Password reset with the recovery code'); go2(null, raw); } catch (x) { toast(x.message); } };
+  });
   async function tabBackup(el) {
     const c = C();
+    const vers = (await api('/rest/v1/mg_backup_versions?select=seq,device,created_at,merged,files&order=seq.desc&limit=10').catch(() => []));
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Automatic encrypted backup</h3>
-      ${c.backupKey ? `<p>✅ On. Records and original photos/PDFs are encrypted on this phone before upload, 15 seconds after each change.</p><p class="small muted">Last backup: ${c.lastBackup ? new Date(c.lastBackup).toLocaleString('en-GB') : 'not yet'}${c.backupError ? ' · ⚠️ ' + esc(c.backupError) : ''}</p><div class="grid2"><button class="btn" id="bn">Back up now</button><button class="btn ghost" id="bo">Turn off on this phone</button></div>`
-      : `<p>Choose a backup password. Robotik Fix never sees it and cannot read your backup — if you lose it, the backup cannot be opened.</p><div class="grid2"><button class="btn or" id="be">Turn on</button><button class="btn ghost" id="br">Restore from cloud</button></div>`}</div>`;
+      ${c.backupKey ? `<p>✅ On. Records and original photos/PDFs are encrypted on this phone, 15 seconds after each change. Every backup is a new version (last 10 kept).</p>
+        <p class="small muted">Last backup: ${c.lastBackup ? new Date(c.lastBackup).toLocaleString('en-GB') + ' · version ' + (c.backupSeq || '—') : 'not yet'}${c.lastMerge ? ' · joined ' + c.lastMerge.added + ' record(s) from ' + esc(c.lastMerge.from || 'another phone') : ''}${c.backupError ? ' · ⚠️ ' + esc(c.backupError) : ''}</p>
+        <div class="grid2"><button class="btn" id="bn">Back up now</button><button class="btn ghost" id="bp">Change password</button></div><button class="btn ghost block" id="bo" style="margin-top:8px">Turn off on this phone</button>`
+      : `<p>Choose a backup password. Robotik Fix never sees it and cannot read your backup. You also get a one-time <b>recovery code</b> in case you forget the password.</p><div class="grid2"><button class="btn or" id="be">Turn on</button><button class="btn ghost" id="br">Restore from cloud</button></div>`}</div>
+      ${vers && vers.length ? `<div class="card"><h3 style="margin-top:0">Backup versions</h3>${vers.map(v => `<div class="row between" style="padding:5px 0;border-top:1px solid var(--line)"><span class="small"><b>v${v.seq}</b> · ${new Date(v.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${esc(v.device || '')}${v.merged ? ' · merged' : ''}</span><button class="btn ghost sm" data-rv="${v.seq}">Restore</button></div>`).join('')}</div>` : ''}`;
     const prof = ((await api('/rest/v1/mg_profiles?select=phone,whatsapp_opt_in&user_id=eq.' + CLOUD.uid)) || [])[0] || {};
     el.insertAdjacentHTML('beforeend', `<div class="card"><h3 style="margin-top:0">WhatsApp alerts</h3><p class="small muted">Official Robotik Fix WhatsApp Business messages: expiry reminders, driver incidents, quotations with Accept/Decline buttons, payment receipts and delivery codes. Reply STOP at any time.</p>
       <form id="waf"><label class="f">WhatsApp number<input name="ph" inputmode="tel" value="${esc(prof.phone ? '0' + prof.phone.slice(3) : S.profile.phone || '')}"></label><label class="row"><input type="checkbox" name="ok" ${prof.whatsapp_opt_in ? 'checked' : ''} style="width:auto"> I agree to receive these WhatsApp messages</label><button class="btn block">Save</button></form></div>`);
     $('#waf', el).onsubmit = async e => { e.preventDefault(); const ph = intl(e.target.ph.value); if (!/^234[789][01]\d{8}$/.test(ph)) return toast('Enter a valid Nigerian mobile number');
       try { await api('/rest/v1/mg_profiles?on_conflict=user_id', 'POST', { user_id: CLOUD.uid, display_name: (S.profile.name || '').slice(0, 80) || null, phone: ph, whatsapp_opt_in: e.target.ok.checked }); toast(e.target.ok.checked ? 'WhatsApp alerts on' : 'WhatsApp alerts off'); } catch (x) { toast(x.message); } };
-    if ($('#be', el)) $('#be', el).onclick = () => passSheet('Backup password', true, async p => { try { await enableBackup(p); closeSheet(); tabBackup(el); } catch (e) { toast(e.message); } });
-    if ($('#br', el)) $('#br', el).onclick = () => passSheet('Backup password', false, async p => { if (!confirm('Replace the records on this phone with the cloud backup?')) return; try { await restoreFromCloud(p); closeSheet(); } catch (e) { toast(e.message); } });
+    if ($('#be', el)) $('#be', el).onclick = () => passSheet('Backup password', true, async p => { try { closeSheet(); await enableBackup(p); tabBackup(el); } catch (e) { toast(e.message); } });
+    if ($('#br', el)) $('#br', el).onclick = () => restoreFlow(null);
+    $$('[data-rv]', el).forEach(b => b.onclick = () => restoreFlow(Number(b.dataset.rv)));
     if ($('#bn', el)) $('#bn', el).onclick = () => backupNow(true).then(() => tabBackup(el));
-    if ($('#bo', el)) $('#bo', el).onclick = () => { if (!confirm('Stop automatic backup on this phone? The cloud copy stays.')) return; delete c.backupKey; save(); tabBackup(el); };
+    if ($('#bp', el)) $('#bp', el).onclick = () => sheet(`<h2>Change backup password</h2><form id="cp"><label class="f">Current password<input name="o" type="password"></label><label class="f">New password (10+)<input name="n" type="password"></label><button class="btn or block">Change</button></form>`, s => {
+      $('#cp', s).onsubmit = async e => { e.preventDefault(); if (e.target.n.value.length < 10) return toast('At least 10 characters'); try { await changePassword(e.target.o.value, e.target.n.value); closeSheet(); toast('Backup password changed'); } catch (x) { toast(x.message); } }; });
+    if ($('#bo', el)) $('#bo', el).onclick = () => { if (!confirm('Stop automatic backup on this phone? The cloud copy stays.')) return; delete c.backupKey; _save(); consent('cloud_backup', false); tabBackup(el); };
   }
   async function tabRegistry(el) {
     if (S.me) { el.innerHTML = driverDocsCard(); wireDriverDocs(el); return; }
@@ -294,31 +418,82 @@ const MGC = (() => {
       if (!/^234[789][01]\d{8}$/.test(ph)) return toast('Enter a valid Nigerian mobile number');
       try { await rpc('mg_request_delivery', { p_source_type: f.doc.value ? 'document' : 'other', p_source: f.doc.value || null, p_description: f.desc.value.trim(), p_name: f.name.value.trim(), p_phone: ph, p_address: f.addr.value.trim(), p_area: f.area.value.trim() || null }); toast('Delivery requested'); tabDelivery(el); } catch (x) { toast(x.message); } };
   }
+  // pay with an idempotency key per order: a second tap or a retry reuses the same checkout
+  async function pay(body, btn) {
+    const c = C(); c.idem = c.idem || {}; const k = body.quotation_id || body.renewal_id;
+    c.idem[k] = c.idem[k] || ('pay-' + crypto.randomUUID().replace(/-/g, '')); _save();
+    if (btn) { btn.disabled = true; btn.textContent = 'Opening Paystack…'; }
+    try { const r = await fn('pay-init', Object.assign({}, body, { idempotency_key: c.idem[k] })); location.href = r.authorization_url; }
+    catch (e) { toast(e.message); if (/Already paid/.test(e.message)) delete c.idem[k]; if (btn) { btn.disabled = false; btn.textContent = 'Try again'; } }
+  }
+  async function insuranceCard() {
+    const [set, partners] = await Promise.all([api('/rest/v1/mg_settings?select=value&key=eq.insurance_sales').catch(() => []), api('/rest/v1/mg_insurance_partners?select=id,name,kind,naicom_licence,adapter&status=eq.approved').catch(() => [])]);
+    const live = set && set[0] && set[0].value.enabled;
+    if (!live || !partners.length) return `<div class="card"><h3 style="margin-top:0">🛡 Motor insurance</h3><p class="small">Robotik Fix does not sell insurance or collect premiums. Buying through licensed insurers in MyGarage opens after regulatory clearance. Meanwhile verify any certificate at <a href="https://askniid.org/" target="_blank" rel="noopener">askniid.org</a> or dial *565*11#.</p></div>`;
+    return `<div class="card"><h3 style="margin-top:0">🛡 Motor insurance from licensed partners</h3><p class="small muted">You pay the insurer directly on their own secure page. Robotik Fix never receives your premium.</p>
+      ${partners.map(p => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)"><span><b>${esc(p.name)}</b><br><span class="small muted">NAICOM ${esc(p.naicom_licence)}</span></span><span><button class="btn sm" data-ins="${p.id}" data-ad="${esc(p.adapter || '')}" data-pr="third_party">Third party</button> <button class="btn ghost sm" data-ins="${p.id}" data-ad="${esc(p.adapter || '')}" data-pr="comprehensive">Comprehensive</button></span></div>`).join('')}</div>`;
+  }
   async function tabBookings(el) {
-    const [prov, books, quotes, pays] = await Promise.all([
+    const [prov, books, quotes, pays, revs] = await Promise.all([
       api('/rest/v1/mg_public_providers?select=*&order=name'), api('/rest/v1/mg_bookings?select=id,slot_at,status,provider_id,vehicle,notes&order=slot_at.desc&limit=30'),
-      api('/rest/v1/mg_quotations?select=id,provider_id,items,subtotal,vat,total,status,valid_until&order=created_at.desc&limit=30'), api('/rest/v1/mg_payments?select=reference,amount_kobo,status,paid_at,gateway&order=created_at.desc&limit=20')]);
+      api('/rest/v1/mg_quotations?select=id,provider_id,items,subtotal,vat,total,status,valid_until&order=created_at.desc&limit=30'), api('/rest/v1/mg_payments?select=id,reference,amount_kobo,status,paid_at,gateway,duplicate_of&order=created_at.desc&limit=20'),
+      api('/rest/v1/mg_reviews?select=booking_id&owner=eq.' + CLOUD.uid)]);
     const pname = id => (prov.find(p => p.id === id) || {}).name || 'Provider';
+    const reviewed = new Set((revs || []).map(r => r.booking_id));
     const renew = (S.renewals || []).filter(r => r.remoteId && r.serverStatus === 'Quoted');
     el.innerHTML = `${renew.map(r => `<div class="card"><b>Renewal quote ready</b><p class="small">${esc(vname(r.vehicleId))} · ${money(r.serverAmount)}</p><button class="btn or block" data-pr="${r.remoteId}">Pay securely with Paystack</button></div>`).join('')}
       ${quotes.filter(q => ['Sent', 'Accepted'].includes(q.status)).map(q => `<div class="card doc-paper"><div class="row between"><b>🧾 Quotation · ${esc(pname(q.provider_id))}</b>${chip(q.status, q.status === 'Accepted' ? 'green' : 'amber')}</div>
         ${q.items.map(i => `<div class="row between small"><span>${esc(i.desc)} × ${i.qty}</span><span>${money(i.qty * i.unit)}</span></div>`).join('')}
         <div class="row between small"><span>VAT</span><span>${money(q.vat)}</span></div><div class="row between"><b>Total</b><b>${money(q.total)}</b></div><div class="small muted">Valid until ${fdate(q.valid_until)}</div>
         <div class="grid2" style="margin-top:8px">${q.status === 'Sent' ? `<button class="btn" data-qa="${q.id}">✅ Accept</button><button class="btn ghost" data-qd="${q.id}">Decline</button>` : `<button class="btn or" data-pq="${q.id}" style="grid-column:1/3">Pay ${money(q.total)} with Paystack</button>`}</div></div>`).join('')}
+      ${await insuranceCard()}
       <div class="card"><h3 style="margin-top:0">Book a verified provider</h3>
-      <form id="bkf"><label class="f">Provider<select name="p" required>${prov.map(p => `<option value="${p.id}">${esc(p.name)} — ${esc(p.category)}, ${esc(p.area || '')}</option>`).join('')}</select></label>${vehiclePicker(null, 'bkv')}
+      <form id="bkf"><label class="f">Provider<select name="p" required>${prov.map(p => `<option value="${p.id}">${esc(p.name)} — ${esc(p.category)}, ${esc(p.area || '')}${p.reviews ? ' · ★ ' + p.rating + ' (' + p.reviews + ')' : ''}</option>`).join('')}</select></label>${vehiclePicker(null, 'bkv')}
       <label class="f">Date and time<input name="slot" type="datetime-local" required></label><label class="f">What do you need?<textarea name="notes" maxlength="1000"></textarea></label><button class="btn or block" ${prov.length ? '' : 'disabled'}>Request booking</button></form>
-      <a class="small" href="portal.html" target="_blank" rel="noopener">See all verified providers →</a></div>
-      <h3>My bookings</h3>${books.map(b => `<div class="card row between"><span><b>${esc(pname(b.provider_id))}</b><br><span class="small muted">${new Date(b.slot_at).toLocaleString('en-GB')} · ${esc((b.vehicle || {}).plate || '')}</span></span><span>${chip(b.status, b.status === 'Completed' ? 'green' : b.status === 'Cancelled' ? 'red' : 'amber')}${['Requested', 'Confirmed'].includes(b.status) ? ` <button class="btn ghost sm" data-bc="${b.id}">Cancel</button>` : ''}</span></div>`).join('') || '<p class="small muted">No bookings yet.</p>'}
-      <h3>Payments</h3>${pays.map(p => `<div class="row between small" style="padding:4px 0"><span>${esc(p.reference)}</span><span>${money(p.amount_kobo / 100)} ${chip(p.status, p.status === 'success' ? 'green' : p.status === 'initialized' ? 'amber' : 'red')}</span></div>`).join('') || '<p class="small muted">None yet.</p>'}`;
-    const pay = async body => { try { const r = await fn('pay-init', body); location.href = r.authorization_url; } catch (e) { toast(e.message); } };
-    $$('[data-pq]', el).forEach(b => b.onclick = () => pay({ quotation_id: b.dataset.pq }));
-    $$('[data-pr]', el).forEach(b => b.onclick = () => pay({ renewal_id: b.dataset.pr }));
+      <a class="small" href="portal.html" target="_blank" rel="noopener">See all verified providers and reviews →</a></div>
+      <h3>My bookings</h3>${books.map(b => `<div class="card"><div class="row between"><span><b>${esc(pname(b.provider_id))}</b><br><span class="small muted">${new Date(b.slot_at).toLocaleString('en-GB')} · ${esc((b.vehicle || {}).plate || '')}</span></span>${chip(b.status, b.status === 'Completed' ? 'green' : b.status === 'Cancelled' ? 'red' : 'amber')}</div>
+        <div class="row wrap" style="margin-top:6px">${['Requested', 'Confirmed'].includes(b.status) ? `<button class="btn ghost sm" data-bc="${b.id}">Cancel</button>` : ''}${b.status === 'Completed' && !reviewed.has(b.id) ? `<button class="btn sm" data-rate="${b.id}" data-p="${b.provider_id}">★ Rate</button>` : ''}${b.status !== 'Requested' ? `<button class="btn ghost sm" data-cpl="${b.id}">Report a problem</button>` : ''}</div></div>`).join('') || '<p class="small muted">No bookings yet.</p>'}
+      <h3>Payments</h3>${pays.map(p => `<div class="row between small" style="padding:4px 0"><span>${esc(p.reference)}${p.duplicate_of ? ' · duplicate, refunded automatically' : ''}</span><span>${money(p.amount_kobo / 100)} ${chip(p.status, ['success'].includes(p.status) ? 'green' : ['initialized', 'partially_refunded'].includes(p.status) ? 'amber' : 'red')}</span></div>`).join('') || '<p class="small muted">None yet.</p>'}`;
+    $$('[data-pq]', el).forEach(b => b.onclick = () => pay({ quotation_id: b.dataset.pq }, b));
+    $$('[data-pr]', el).forEach(b => b.onclick = () => pay({ renewal_id: b.dataset.pr }, b));
+    $$('[data-ins]', el).forEach(b => b.onclick = async () => { const v = V(curV()) || S.vehicles[0] || {};
+      try { const r = await fn('insurance-checkout', { partner_id: b.dataset.ins, adapter: b.dataset.ad, product: b.dataset.pr, vehicle: { plate: v.plate, make: v.make, model: v.model, year: v.year } }); location.href = r.checkout_url; } catch (e) { toast(e.message); } });
     $$('[data-qa],[data-qd]', el).forEach(b => b.onclick = async () => { try { toast(await rpc('mg_quote_respond', { p_quote: b.dataset.qa || b.dataset.qd, p_accept: !!b.dataset.qa })); tabBookings(el); } catch (e) { toast(e.message); } });
     $$('[data-bc]', el).forEach(b => b.onclick = async () => { if (!confirm('Cancel this booking?')) return; try { await rpc('mg_booking_set', { p_booking: b.dataset.bc, p_status: 'Cancelled' }); tabBookings(el); } catch (e) { toast(e.message); } });
+    $$('[data-rate]', el).forEach(b => b.onclick = () => sheet(`<h2>Rate ${esc(pname(b.dataset.p))}</h2><form id="rvf"><div class="row" id="stars">${[1, 2, 3, 4, 5].map(n => `<label style="font-size:28px"><input type="radio" name="r" value="${n}" style="width:auto" ${n === 5 ? 'checked' : ''}>${'★'.repeat(n)}</label>`).join('')}</div><label class="f">Your review (shown publicly, without your name)<textarea name="t" maxlength="1000"></textarea></label><button class="btn or block">Publish</button></form>`, s => {
+      $('#rvf', s).onsubmit = async e => { e.preventDefault(); try { await api('/rest/v1/mg_reviews', 'POST', { booking_id: b.dataset.rate, provider_id: b.dataset.p, rating: Number(e.target.r.value), body: e.target.t.value.trim() || null }); closeSheet(); toast('Thank you for your review'); tabBookings(el); } catch (x) { toast(x.message); } }; }));
+    $$('[data-cpl]', el).forEach(b => b.onclick = () => complaintForm({ booking: b.dataset.cpl }, () => { nav.ctab = 'care'; go('svc', 'cloud'); }));
     $('#bkf', el).onsubmit = async e => { e.preventDefault(); const f = e.target; const v = V($('#bkv', el).value) || {};
       const slot = new Date(f.slot.value); if (!(slot > new Date())) return toast('Choose a future time');
       try { await api('/rest/v1/mg_bookings', 'POST', { provider_id: f.p.value, vehicle: { name: v.name, plate: v.plate, make: v.make, model: v.model, year: v.year }, slot_at: slot.toISOString(), notes: f.notes.value.slice(0, 1000) }); toast('Booking requested — the provider will confirm'); tabBookings(el); } catch (x) { toast(x.message); } };
+  }
+  const CPL_CATS = ['Poor workmanship', 'Overcharging', 'No-show / delay', 'Damage to vehicle', 'Payment problem', 'Delivery problem', 'Rude conduct', 'Privacy', 'Other'];
+  function complaintForm(link, after) {
+    sheet(`<h2>Report a problem</h2><p class="small muted">Robotik Fix customer care answers within 7 days. If you are not satisfied with the provider's answer you can escalate it as a dispute.</p>
+      <form id="cpf"><label class="f">What happened?<select name="c">${CPL_CATS.map(c => `<option>${esc(c)}</option>`).join('')}</select></label><label class="f">Details (10+ characters)<textarea name="d" minlength="10" maxlength="2000" required></textarea></label><label class="f">What would put it right?<input name="o" maxlength="300" placeholder="e.g. redo the work, partial refund"></label><button class="btn or block">Send</button></form>`, s => {
+      $('#cpf', s).onsubmit = async e => { e.preventDefault(); const f = e.target;
+        try { await rpc('mg_complaint_open', { p_category: f.c.value, p_description: f.d.value.trim(), p_booking: link.booking || null, p_payment: link.payment || null, p_delivery: link.delivery || null, p_outcome: f.o.value.trim() || null }); closeSheet(); toast('Complaint received'); after && after(); } catch (x) { toast(x.message); } };
+    });
+  }
+  async function tabCare(el) {
+    const list = await api('/rest/v1/mg_complaints?select=*,mg_complaint_messages(role,body,at)&order=created_at.desc');
+    el.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn or grow" id="newc">Report a problem</button></div>` + ((list || []).map(c => `<div class="card"><div class="row between"><b>${esc(c.category)}</b>${chip(c.status, c.status === 'resolved' ? 'green' : c.status === 'rejected' ? 'red' : 'amber')}</div>
+      <div class="small muted">Opened ${fdate(c.created_at.slice(0, 10))} · answer due by ${fdate(c.sla_due.slice(0, 10))}</div>
+      ${(c.mg_complaint_messages || []).sort((a, b) => a.at.localeCompare(b.at)).map(m => `<div class="thread"><b>${{ customer: 'You', provider: 'Provider', staff: 'Robotik Fix care' }[m.role]}</b><br>${esc(m.body)}</div>`).join('')}
+      ${['open', 'in_review', 'escalated'].includes(c.status) ? `<form class="row" data-cm="${c.id}" style="margin-top:8px"><input name="m" placeholder="Reply…" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)"><button class="btn sm">Send</button></form>${c.status !== 'escalated' ? `<button class="btn ghost sm" data-esc="${c.id}" style="margin-top:6px">Not resolved? Escalate to Robotik Fix</button>` : '<p class="small">⚖️ Escalated — Robotik Fix will decide.</p>'}` : `<p class="small"><b>Outcome:</b> ${esc(c.resolution || '')}</p>`}</div>`).join('') || empty('🛟', 'No complaints. We hope it stays that way!'));
+    $('#newc', el).onclick = () => complaintForm({}, () => tabCare(el));
+    $$('[data-cm]', el).forEach(f => f.onsubmit = async e => { e.preventDefault(); if (!f.m.value.trim()) return; try { await rpc('mg_complaint_message', { p_complaint: f.dataset.cm, p_body: f.m.value.trim() }); tabCare(el); } catch (x) { toast(x.message); } });
+    $$('[data-esc]', el).forEach(b => b.onclick = async () => { if (!confirm('Escalate this complaint to Robotik Fix for a decision?')) return; try { await rpc('mg_complaint_escalate', { p_complaint: b.dataset.esc }); tabCare(el); } catch (x) { toast(x.message); } });
+  }
+  async function tabPrivacy(el) {
+    const reqs = await api('/rest/v1/mg_dsr?select=kind,status,created_at,due_at,response&order=created_at.desc');
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">🛡 Your data</h3><p class="small">Your vehicle records live on this phone. With cloud on, Robotik Fix processes the data listed in the <a href="privacy.html" target="_blank" rel="noopener">privacy notice</a> under the Nigeria Data Protection Act 2023.</p>
+      <div class="grid2"><button class="btn" id="dx">Download my data</button><button class="btn ghost" id="dc">Correct my data</button></div><button class="btn ghost block" id="dd" style="margin-top:8px;color:var(--red)">Delete my account</button></div>
+      <h3>My requests</h3>${(reqs || []).map(r => `<div class="card small"><div class="row between"><b>${esc(r.kind)}</b>${chip(r.status, r.status === 'completed' ? 'green' : r.status === 'refused' ? 'red' : 'amber')}</div>Made ${fdate(r.created_at.slice(0, 10))} · due ${fdate(r.due_at.slice(0, 10))}${r.response ? '<br>' + esc(r.response) : ''}</div>`).join('') || '<p class="small muted">None.</p>'}`;
+    $('#dx', el).onclick = async () => { try { const d = await rpc('mg_export_my_data'); const blob = new Blob([JSON.stringify({ server: d, this_phone: coreData() }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mygarage-my-data.json'; a.click(); toast('Your data was downloaded'); } catch (e) { toast(e.message); } };
+    $('#dc', el).onclick = async () => { const what = prompt('What should be corrected?'); if (!what) return; try { await rpc('mg_dsr_open', { p_kind: 'correction', p_details: what }); tabPrivacy(el); } catch (e) { toast(e.message); } };
+    $('#dd', el).onclick = async () => { if (!confirm('Ask Robotik Fix to delete your account and cloud data? Payment records are kept (anonymised) for tax law. Records on this phone stay until you erase them in Settings.')) return;
+      try { await rpc('mg_dsr_open', { p_kind: 'erasure', p_details: 'Requested in the app' }); toast('Deletion requested — done within 30 days'); tabPrivacy(el); } catch (e) { toast(e.message); } };
   }
 
   /* ---------- wiring into the v3.9 app (nothing removed) ---------- */
@@ -327,9 +502,11 @@ const MGC = (() => {
   TILE_GROUPS[1][1].push(tile); TILE.cloud = tile;
   SVC_INTRO.cloud = 'Automatic encrypted backup, document registry, secure driver links, delivery tracking, bookings and payments.';
   SVC.cloud = page;
+  // 01 insurance: renewals never take premiums (the server refuses to quote them); say so where the customer chooses
+  const _renew = SVC.renew;
+  SVC.renew = el => { _renew(el); el.insertAdjacentHTML('afterbegin', `<div class="card small" style="border-left:4px solid var(--amber,#d97706)">🛡 <b>Insurance:</b> Robotik Fix does not sell insurance or collect premiums. We can verify cover (NIID) and, once regulatory clearance is in place, send you to a licensed insurer's own checkout under Cloud → Bookings & pay.</div>`); };
   const _wallet = SVC.wallet;
   SVC.wallet = el => { _wallet(el); if (S.me && S.me.server) { const d = document.createElement('div'); d.innerHTML = driverDocsCard(); el.prepend(d); wireDriverDocs(d); } };
-  const _save = save;
   save = function () { _save(); schedule(); };    // eslint-disable-line no-global-assign
   function handleHash() {
     const m = /^#(sjoin|paid)(?:=([\w.-]+))?/.exec(location.hash); if (!m) return;
@@ -355,7 +532,7 @@ const MGC = (() => {
     $('#wcr', view).onclick = () => sheet(`<h2>Sign in</h2><form id="wsf"><label class="f">Email<input name="email" type="email" required></label><label class="f">Password<input name="password" type="password" minlength="8" required></label><button class="btn or block">Continue</button></form>`, el => {
       $('#wsf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         try { const a = await api('/auth/v1/token?grant_type=password', 'POST', { email: f.email.value.trim(), password: f.password.value }, false); setSession(a); closeSheet();
-          passSheet('Backup password', false, async p => { await restoreFromCloud(p); closeSheet(); });
+          restoreFlow(null);
         } catch (x) { toast(x.message); } };
     });
   };

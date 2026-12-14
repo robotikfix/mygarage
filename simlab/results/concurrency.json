@@ -1,0 +1,46 @@
+{
+ "passed": 8,
+ "failed": 0,
+ "results": [
+  {
+   "test": "invite: 10 simultaneous accepts \u2192 exactly 1 succeeds",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "payments: 20 simultaneous taps \u2192 1 payment, 1 reference",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "webhook: 10 simultaneous deliveries \u2192 processed once",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "duplicates: two checkouts paid simultaneously \u2192 1 ok + 1 duplicate auto-refunded",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "refunds: 8 simultaneous \u20a610,000 requests on \u20a625,000 \u2192 at most 2 accepted",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "approvals: double approval \u2192 executed once",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "backups: 6 phones commit on top of v1 at once \u2192 1 new version, 5 conflicts",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "delivery code: brute force in parallel is capped \u2014 even the right code is refused after 5 failures",
+   "pass": true,
+   "detail": ""
+  }
+ ]
+}

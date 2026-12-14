@@ -1,12 +1,13 @@
-PASS baseline — v3.9 records, 29 original service tiles and 3D interface intact
+PASS baseline — v3.9 records, all 30 service tiles and 3D interface intact
 PASS auth — owner signs in; session refresh token kept
-PASS 5 whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
-PASS 1 backup — backup on: snapshot + original attachment uploaded and indexed
-PASS 1 backup — cloud copy is ciphertext (no readable records)
-PASS 1 backup — only the password-wrapped key is stored on the server
-PASS 1 backup — automatic: a change is backed up without pressing anything
-PASS 3 registry — insurance paper registered (version 1) with file in the private bucket
-PASS 3 registry — renewed paper becomes version 2; version 1 kept unchanged
+PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
+PASS backup — one-time recovery code shown (key recovery without Robotik Fix)
+PASS backup — backup on: version 1 + original attachment uploaded and indexed
+PASS backup — cloud copy is ciphertext (no readable records)
+PASS backup — only password- and recovery-wrapped keys are stored on the server
+PASS backup — automatic: a change becomes a new backup version without pressing anything
+PASS registry — insurance paper registered (version 1) with file in the private bucket
+PASS registry — renewed paper becomes version 2; version 1 kept unchanged
 DRV TAB: Secure invites are checked by the server: each link works once, for one driver, for 72 hours. Drivers' records arrive here automatically.
 ⟳ Get driver records
 Musa Ibrahim
@@ -18,43 +19,69 @@ Papers available offline for
 Active driver links
 
 None yet.
-PASS 2 invites — owner sends a server-issued invite on WhatsApp; only its hash is stored
-PASS 2 invites — driver creates account and accepts → server assignment
-PASS 2 invites — same link refused on a second phone (globally single-use)
-PASS 4 offline — driver receives signed 48 h offline grant and the verified paper file
-PASS 4 offline — papers open offline from the Vehicle Wallet
-PASS 4 offline — tampered grant is rejected by the public key check
-PASS 4 offline — expired grant hides the papers until renewed
-PASS 4 offline — grant renews automatically when online
-PASS 4 sync — driver records reach the server automatically (owner/vehicle set by server)
-PASS 4 sync — owner receives fuel + incident from Musa and acknowledges
-PASS 4 sync — driver's phone shows them as received by the owner
-PASS 5 whatsapp — daily job queues the 7-day insurance expiry reminder
-PASS 5 whatsapp — wa-send delivers approved templates via the Cloud API (incident alert, expiry reminder)
-PASS 5 whatsapp — read receipt from Meta updates the message status
-PASS 5 whatsapp — forged webhook rejected
-PASS 6 delivery — owner requests delivery of the registered paper
-PASS 6 delivery — wrong code refused
-PASS 6 delivery — code from receiver's WhatsApp + photo → Delivered with proof
-PASS 6 delivery — owner sees the tracking trail
-PASS 7 portal — unverified applicant is not public
-PASS 7 portal — staff cannot verify without CAC/ID on file
-PASS 7 portal — staff verifies after reviewing the CAC certificate
-PASS 7 portal — verified provider and price appear on the public portal (no sign-in)
-PASS 9 commerce — owner books the verified provider
-PASS 9 commerce — quotation totals computed by server: ₦25,000 + 7.5% VAT = ₦26,875
-PASS 5 whatsapp — quotation sent on WhatsApp with Accept/Decline quick-reply buttons
-PASS 9 commerce — owner accepts the quotation in the app
-PASS 9 commerce — Pay opens Paystack checkout for the server amount (2,687,500 kobo)
-PASS 9 commerce — signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt
-PASS 9 commerce — back from checkout the app opens Bookings & pay with the paid status
-PASS 9 commerce — forged Paystack webhook rejected
-PASS 9 commerce — staff refund ₦5,000 sent to Paystack and recorded
-PASS 9 commerce — refund webhook → partially refunded; ledger net ₦21,875
-PASS 9 commerce — reconciliation view flags the payment as awaiting Paystack settlement
-PASS 9 commerce — hourly reconcile job runs (settlement import)
-PASS 2 invites — owner ends access → driver cannot renew; papers locked
-PASS 1 backup — new phone: records and original photo restored from the encrypted cloud backup
+PASS invites — owner sends a server-issued invite on WhatsApp; only its hash is stored
+PASS invites — driver creates account and accepts → server assignment
+PASS invites — same link refused on a second phone (globally single-use)
+PASS offline — driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone
+PASS offline — grant registered on the server for audit and revocation
+PASS offline — same token refused on another phone (device binding)
+PASS offline — clock turned back → papers locked
+PASS offline — papers open offline from the Vehicle Wallet
+PASS offline — tampered grant is rejected by the public key check
+PASS offline — expired grant locks AND wipes the papers and their key
+PASS offline — grant renews automatically when online
+PASS sync — driver records reach the server automatically (owner/vehicle set by server)
+PASS sync — owner receives fuel + incident from Musa and acknowledges
+PASS sync — driver's phone shows them as received by the owner
+PASS whatsapp — daily job queues the 7-day insurance expiry reminder
+PASS whatsapp — wa-send delivers approved templates via the Cloud API (incident alert, expiry reminder)
+PASS whatsapp — read receipt from Meta updates the message status
+PASS whatsapp — forged webhook rejected
+PASS delivery — owner requests delivery of the registered paper
+PASS delivery — wrong code refused
+PASS delivery — code from receiver's WhatsApp + photo → Delivered with proof
+PASS delivery — owner sees the tracking trail
+PASS portal — unverified applicant is not public
+PASS portal — staff cannot verify without CAC/ID on file
+PASS maker-checker — verification is only a request until a second officer approves
+PASS maker-checker — the requester sees no Approve button on their own request
+PASS portal — a second officer approves → provider verified
+PASS roles — operations staff get operations tabs only (no payments, providers, privacy, staff)
+PASS portal — verified provider and price appear on the public portal (no sign-in)
+PASS commerce — owner books the verified provider
+PASS commerce — quotation totals computed by server: ₦25,000 + 7.5% VAT = ₦26,875
+PASS whatsapp — quotation sent on WhatsApp with Accept/Decline quick-reply buttons
+PASS commerce — owner accepts the quotation in the app
+PASS commerce — Pay opens Paystack checkout for the server amount (2,687,500 kobo)
+PASS commerce — signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt
+PASS commerce — back from checkout the app opens Bookings & pay with the paid status
+PASS commerce — forged Paystack webhook rejected
+PASS commerce — refund request waits for a second finance officer — nothing sent yet
+PASS commerce — approved refund ₦5,000 sent to Paystack and recorded
+PASS commerce — refund webhook → partially refunded; ledger net ₦21,875
+PASS commerce — reconciliation view flags the payment as awaiting Paystack settlement
+PASS commerce — hourly reconcile job runs (settlement import)
+PASS complaints — customer reports a problem on the booking (7-day answer deadline)
+PASS complaints — provider answers in its dashboard
+PASS complaints — support decides; customer sees the outcome in the app
+PASS reviews — verified-customer rating appears on the public portal
+PASS commission — 10% commission on the pre-VAT price; provider share recorded
+PASS payouts — provider bank account only usable after Robotik Fix approves it
+PASS payouts — payout = provider share after the refund, approved by a second person, marked paid
+PASS controls — all financial controls show 0 exceptions
+PASS insurance — app explains insurance is only via licensed insurers after regulatory clearance
+PASS payments — only one Paystack transaction was ever opened for the quotation
+PASS privacy — customer downloads all their data (server + phone) in one file
+PASS privacy — approved erasure: login anonymised by the privacy worker, request completed
+PASS invites — owner ends access → driver cannot renew; papers locked and wiped
+PASS offline — server marks the driver's live grant revoked
+PASS backup — new phone: records and original photo restored from the encrypted cloud backup
+PASS backup — two phones back up from the same version → conflict detected, records joined, nothing lost
+PASS backup — damaged photo in the cloud → restore refused and the phone left untouched (atomic)
+PASS backup — recovery code reset the forgotten password (key re-wrapped, version 2)
+PASS backup — with the new password the full backup restores (records + photo)
+PASS caching — admin and provider pages are never stored on the device
+PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 PASS quality — no JavaScript errors in any browser
 
-E2E: 47 passed, 0 failed
+E2E: 74 passed, 0 failed

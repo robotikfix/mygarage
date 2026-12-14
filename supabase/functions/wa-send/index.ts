@@ -1,4 +1,4 @@
-// MyGarage v4.0 — wa-send. Logic: ../_shared/handlers.ts (waSend)
+// MyGarage v4.1 — wa-send. Logic: ../_shared/handlers.ts (waSend)
 import { waSend } from '../_shared/handlers.ts';
 import { deps } from '../_shared/supa.ts';
 const d = deps();

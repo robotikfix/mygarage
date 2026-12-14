@@ -1,9 +1,24 @@
-# Robotik MyGarage v4.0 — cloud release
+# Robotik MyGarage v4.1 — corrective release
 
 A free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
 Live at https://robotikfix.github.io/mygarage/
 
-v4.0 is built on v3.9 and nothing was rebuilt. All 29 service tiles, the 3D interface, offline OCR, driver checks and incident reports work as before, with or without the cloud. The new cloud services are under the 30th tile, **Cloud, Bookings & Delivery**, and in three web pages.
+v4.1 builds on v4.0, which stays the permanent baseline; nothing was rebuilt. All 30 service tiles, the 3D interface, offline OCR, the cloud, the portal, the dashboards, WhatsApp and delivery are kept.
+
+v4.1 adds:
+- insurance regulatory controls (sales **off** until clearance; premiums never collected)
+- versioned backups with conflict merge, recovery code and atomic restore
+- hardened offline papers
+- payment idempotency and duplicate refunds
+- roles with two-person approvals
+- commissions, earnings and payouts
+- provider licences
+- reviews, complaints and disputes
+- separated caching
+- NDPA data-protection controls
+- partner adapters
+
+The Cloud tile gains **Complaints** and **Privacy** tabs.
 
 - **What's implemented, what needs outside partners, what is not built:** [docs/STATUS.md](docs/STATUS.md)
 - **How to deploy:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
@@ -13,18 +28,20 @@ v4.0 is built on v3.9 and nothing was rebuilt. All 29 service tiles, the 3D inte
 | File | Purpose |
 | --- | --- |
 | `index.html`, `app.js`, `services.js`, `security.js` | The MyGarage app (v3.9 code, plus session refresh in `app.js`) |
-| `cloud.js` | v4.0 cloud layer: automatic encrypted backup, secure driver invites, owner↔driver sync, offline authorization, Document Registry, delivery, bookings and Paystack |
-| `portal.html`, `provider.html`, `admin.html`, `web/` | Public portal · provider dashboard · Robotik Fix control centre (staff and riders) |
+| `cloud.js` | Cloud layer: versioned encrypted backup (recovery code, conflict merge, atomic restore), secure driver invites, owner↔driver sync, device-bound offline papers, Document Registry, delivery, bookings, idempotent Paystack, licensed-insurer referral, reviews, complaints, privacy centre |
+| `portal.html`, `provider.html`, `admin.html`, `privacy.html`, `web/` | Public portal (ratings) · provider dashboard (licences, earnings, reviews) · role-based control centre with approvals · privacy notice |
 | `config.js` | Cloud settings: `url`, publishable `key`, `connectUrl`, `offlinePublicJwk`, `email`, `whatsappNumber` |
 | `sw.js` | Offline support with controlled updates |
 | `ocr/` | On-phone text reader for SmartScan (Tesseract.js 5.1.1, Apache-2.0) |
 | `sql/01–05` | v3.9 database |
 | `sql/06–14` | v4.0: platform core, backup, invites, registry, sync, WhatsApp, delivery, providers, commerce |
-| `sql/install.sql` | New project: 01–14 |
-| `sql/upgrade_v4.sql` | Existing v3.9 project: 06–14 |
+| `sql/15–19` | v4.1: roles and approvals · payments and marketplace · backup versions and offline grants · licences, insurance, reviews, complaints · data protection |
+| `sql/install.sql` | New project: 01–19 |
+| `sql/upgrade_v4.sql` | Existing v3.9 project: 06–19 |
+| `sql/upgrade_v4_1.sql` | Existing v4.0 project: 15–19 |
 | `sql/90_schedules.example.sql` | Scheduled jobs (WhatsApp sending, reminders, reconciliation) |
-| `supabase/functions/` | `robotik-connect`, `pay-init`, `paystack-webhook`, `refund`, `reconcile`, `wa-send`, `wa-webhook`, `notify-cron`, `offline-auth`. Logic lives in `_shared/` |
-| `simlab/` | Automated tests: database, edge functions, end-to-end, v3.9 regression |
+| `supabase/functions/` | `robotik-connect`, `pay-init`, `paystack-webhook`, `refund`, `reconcile`, `wa-send`, `wa-webhook`, `notify-cron`, `offline-auth`, `privacy-worker`, `insurance-checkout`, `partner-webhook`, `partner-verify`. Logic lives in `_shared/` |
+| `simlab/` | Automated tests: database (3 install paths), concurrency, edge functions, end-to-end, v3.9 regression |
 | `connect/` | Robotik Connect API specification |
 
 ## Deploy the app
@@ -47,4 +64,4 @@ Upload everything to the GitHub Pages repository (robotikfix/mygarage). Phones t
 **Important:** if a PIN is forgotten, the profile can only be erased. Make a full backup first.
 
 ## Database
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: use a **separate** MyGarage Supabase project. Run `sql/install.sql` on a new project, or `sql/upgrade_v4.sql` on a v3.9 project. Never put the service-role key in `config.js`.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: use a **separate** MyGarage Supabase project. Run `sql/install.sql` on a new project, `sql/upgrade_v4.sql` on a v3.9 project, or `sql/upgrade_v4_1.sql` on a v4.0 project. Never put the service-role key in `config.js`.

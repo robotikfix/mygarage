@@ -1,4 +1,4 @@
-// MyGarage v4.0 — notify-cron. Logic: ../_shared/handlers.ts (notifyCron)
+// MyGarage v4.1 — notify-cron. Logic: ../_shared/handlers.ts (notifyCron)
 import { notifyCron } from '../_shared/handlers.ts';
 import { deps } from '../_shared/supa.ts';
 const d = deps();

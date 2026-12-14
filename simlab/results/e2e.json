@@ -1,11 +1,11 @@
 {
- "run_at": "2026-12-14 21:41:50",
- "passed": 47,
+ "run_at": "2026-12-14 22:40:24",
+ "passed": 74,
  "failed": 0,
  "results": [
   {
    "area": "baseline",
-   "test": "v3.9 records, 29 original service tiles and 3D interface intact",
+   "test": "v3.9 records, all 30 service tiles and 3D interface intact",
    "pass": true,
    "detail": ""
   },
@@ -16,266 +16,428 @@
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "owner opts in to WhatsApp alerts (consent stored with time)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "1 backup",
-   "test": "backup on: snapshot + original attachment uploaded and indexed",
+   "area": "backup",
+   "test": "one-time recovery code shown (key recovery without Robotik Fix)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "1 backup",
+   "area": "backup",
+   "test": "backup on: version 1 + original attachment uploaded and indexed",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
    "test": "cloud copy is ciphertext (no readable records)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "1 backup",
-   "test": "only the password-wrapped key is stored on the server",
+   "area": "backup",
+   "test": "only password- and recovery-wrapped keys are stored on the server",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "1 backup",
-   "test": "automatic: a change is backed up without pressing anything",
+   "area": "backup",
+   "test": "automatic: a change becomes a new backup version without pressing anything",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "3 registry",
+   "area": "registry",
    "test": "insurance paper registered (version 1) with file in the private bucket",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "3 registry",
+   "area": "registry",
    "test": "renewed paper becomes version 2; version 1 kept unchanged",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "2 invites",
+   "area": "invites",
    "test": "owner sends a server-issued invite on WhatsApp; only its hash is stored",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "2 invites",
+   "area": "invites",
    "test": "driver creates account and accepts \u2192 server assignment",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "2 invites",
+   "area": "invites",
    "test": "same link refused on a second phone (globally single-use)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 offline",
-   "test": "driver receives signed 48 h offline grant and the verified paper file",
+   "area": "offline",
+   "test": "driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 offline",
+   "area": "offline",
+   "test": "grant registered on the server for audit and revocation",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "offline",
+   "test": "same token refused on another phone (device binding)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "offline",
+   "test": "clock turned back \u2192 papers locked",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "offline",
    "test": "papers open offline from the Vehicle Wallet",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 offline",
+   "area": "offline",
    "test": "tampered grant is rejected by the public key check",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 offline",
-   "test": "expired grant hides the papers until renewed",
+   "area": "offline",
+   "test": "expired grant locks AND wipes the papers and their key",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 offline",
+   "area": "offline",
    "test": "grant renews automatically when online",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 sync",
+   "area": "sync",
    "test": "driver records reach the server automatically (owner/vehicle set by server)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 sync",
+   "area": "sync",
    "test": "owner receives fuel + incident from Musa and acknowledges",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "4 sync",
+   "area": "sync",
    "test": "driver's phone shows them as received by the owner",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "daily job queues the 7-day insurance expiry reminder",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "wa-send delivers approved templates via the Cloud API (incident alert, expiry reminder)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "read receipt from Meta updates the message status",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "forged webhook rejected",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "6 delivery",
+   "area": "delivery",
    "test": "owner requests delivery of the registered paper",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "6 delivery",
+   "area": "delivery",
    "test": "wrong code refused",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "6 delivery",
+   "area": "delivery",
    "test": "code from receiver's WhatsApp + photo \u2192 Delivered with proof",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "6 delivery",
+   "area": "delivery",
    "test": "owner sees the tracking trail",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "7 portal",
+   "area": "portal",
    "test": "unverified applicant is not public",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "7 portal",
+   "area": "portal",
    "test": "staff cannot verify without CAC/ID on file",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "7 portal",
-   "test": "staff verifies after reviewing the CAC certificate",
+   "area": "maker-checker",
+   "test": "verification is only a request until a second officer approves",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "7 portal",
+   "area": "maker-checker",
+   "test": "the requester sees no Approve button on their own request",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "portal",
+   "test": "a second officer approves \u2192 provider verified",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "roles",
+   "test": "operations staff get operations tabs only (no payments, providers, privacy, staff)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "portal",
    "test": "verified provider and price appear on the public portal (no sign-in)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "owner books the verified provider",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "quotation totals computed by server: \u20a625,000 + 7.5% VAT = \u20a626,875",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "5 whatsapp",
+   "area": "whatsapp",
    "test": "quotation sent on WhatsApp with Accept/Decline quick-reply buttons",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "owner accepts the quotation in the app",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "Pay opens Paystack checkout for the server amount (2,687,500 kobo)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "back from checkout the app opens Bookings & pay with the paid status",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "forged Paystack webhook rejected",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
-   "test": "staff refund \u20a65,000 sent to Paystack and recorded",
+   "area": "commerce",
+   "test": "refund request waits for a second finance officer \u2014 nothing sent yet",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
+   "test": "approved refund \u20a65,000 sent to Paystack and recorded",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "commerce",
    "test": "refund webhook \u2192 partially refunded; ledger net \u20a621,875",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "reconciliation view flags the payment as awaiting Paystack settlement",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "9 commerce",
+   "area": "commerce",
    "test": "hourly reconcile job runs (settlement import)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "2 invites",
-   "test": "owner ends access \u2192 driver cannot renew; papers locked",
+   "area": "complaints",
+   "test": "customer reports a problem on the booking (7-day answer deadline)",
    "pass": true,
    "detail": ""
   },
   {
-   "area": "1 backup",
+   "area": "complaints",
+   "test": "provider answers in its dashboard",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "complaints",
+   "test": "support decides; customer sees the outcome in the app",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "reviews",
+   "test": "verified-customer rating appears on the public portal",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "commission",
+   "test": "10% commission on the pre-VAT price; provider share recorded",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "payouts",
+   "test": "provider bank account only usable after Robotik Fix approves it",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "payouts",
+   "test": "payout = provider share after the refund, approved by a second person, marked paid",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "controls",
+   "test": "all financial controls show 0 exceptions",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "insurance",
+   "test": "app explains insurance is only via licensed insurers after regulatory clearance",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "payments",
+   "test": "only one Paystack transaction was ever opened for the quotation",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "privacy",
+   "test": "customer downloads all their data (server + phone) in one file",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "privacy",
+   "test": "approved erasure: login anonymised by the privacy worker, request completed",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "invites",
+   "test": "owner ends access \u2192 driver cannot renew; papers locked and wiped",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "offline",
+   "test": "server marks the driver's live grant revoked",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
    "test": "new phone: records and original photo restored from the encrypted cloud backup",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
+   "test": "two phones back up from the same version \u2192 conflict detected, records joined, nothing lost",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
+   "test": "damaged photo in the cloud \u2192 restore refused and the phone left untouched (atomic)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
+   "test": "recovery code reset the forgotten password (key re-wrapped, version 2)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "backup",
+   "test": "with the new password the full backup restores (records + photo)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "caching",
+   "test": "admin and provider pages are never stored on the device",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "caching",
+   "test": "offline: admin shows \"never stored\", portal shows last copy, app shell still works",
    "pass": true,
    "detail": ""
   },

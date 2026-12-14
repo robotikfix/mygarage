@@ -29,8 +29,17 @@ const outside: typeof fetch = async (input, init) => {
   if (url.startsWith('https://graph.facebook.com')) { state.whatsapp.push(body); return new Response(JSON.stringify({ messages: [{ id: 'wamid.SIM' + state.whatsapp.length }] }), { status: 200 }); }
   return realFetch(input, init);
 };
+const adminCall = async (op: string, body: unknown) => {
+  const r = await realFetch(`${GW}/simlab/admin/${op}`, { method: 'POST', headers: { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('admin ' + op + ' failed'); return r.json();
+};
 const deps: Deps = {
   env, fetch: outside, service: rpcVia(SERVICE),
+  admin: {
+    removePrefix: async (bucket, prefix) => (await adminCall('remove-prefix', { bucket, prefix })).removed,
+    removeObject: async (bucket, path) => { await adminCall('remove-object', { bucket, path }); },
+    softDeleteUser: async (id) => { await adminCall('soft-delete', { id }); },
+  },
   user: async (authorization) => {
     const token = authorization.replace(/^Bearer\s+/i, '');
     const r = await realFetch(`${GW}/auth/v1/user`, { headers: { apikey: ANON, Authorization: 'Bearer ' + token } });
@@ -40,6 +49,7 @@ const deps: Deps = {
 const ROUTES: Record<string, (req: Request, d: Deps) => Promise<Response>> = {
   'pay-init': H.payInit, 'paystack-webhook': H.paystackWebhook, refund: H.refund, reconcile: (r, d) => H.reconcile(r, d),
   'wa-send': H.waSend, 'wa-webhook': H.waWebhook, 'notify-cron': H.notifyCron, 'offline-auth': H.offlineAuth,
+  'privacy-worker': H.privacyWorker, 'insurance-checkout': H.insuranceCheckout, 'partner-webhook': H.partnerWebhook, 'partner-verify': H.partnerVerify,
 };
 Deno.serve({ port: Number(env('SIMLAB_DENO_PORT') || 8091), onListen: () => console.log('SIMLAB edge functions ready') }, (req) => {
   const p = new URL(req.url).pathname;

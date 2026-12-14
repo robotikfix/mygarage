@@ -46,7 +46,15 @@ Deno.test('pay-init: amount comes from the database, not the phone', async () =>
   assertEquals(r.status, 200); assertEquals(b.authorization_url, 'https://checkout.paystack.com/x');
   assertEquals(log[0].body.amount, 2687715); assertEquals(log[0].body.reference, 'MG-ABC'); assertEquals(log[0].body.currency, 'NGN');
   assertEquals(log[0].headers.Authorization, 'Bearer sk_test_x');
-  assertEquals(uc[0], { fn: 'mg_payment_create', args: { p_quote: 'q1', p_renewal: null } });
+  assertEquals(uc[0], { fn: 'mg_payment_create', args: { p_quote: 'q1', p_renewal: null, p_idem: null } });
+});
+
+Deno.test('pay-init: repeated tap with the same idempotency key reuses the checkout — no second Paystack call', async () => {
+  const log: any[] = []; const sc: Call[] = [];
+  const db = fakeDb({ mg_payment_create: [{ payment_id: 'p1', reference: 'MG-ABC', amount_kobo: 2687715, checkout_url: 'https://checkout.paystack.com/x', reused: true }] }, []);
+  const r = await H.payInit(post('pay-init', { quotation_id: 'q1', idempotency_key: 'tap-key-0001' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ fetch: mockFetch([], log) }, sc, {}, db));
+  const b = await r.json();
+  assertEquals([r.status, b.reused, b.authorization_url, log.length], [200, true, 'https://checkout.paystack.com/x', 0]);
 });
 
 Deno.test('paystack-webhook: forged signature rejected, nothing written', async () => {
@@ -69,23 +77,25 @@ Deno.test('paystack-webhook: refund.processed → mg_refund_webhook', async () =
   assertEquals(r.status, 200); assertEquals(sc[0], { fn: 'mg_refund_webhook', args: { p_tx_ref: 'MG-ABC', p_gateway_ref: '77', p_status: 'processed' } });
 });
 
-Deno.test('refund: staff request recorded, Paystack refund sent, failure marked failed', async () => {
-  const sc: Call[] = []; const uc: Call[] = []; const log: any[] = [];
-  const db = fakeDb({ mg_refund_request: 'r1' }, uc);
-  const svc = { mg_refund_for_gateway: [{ refund_id: 'r1', reference: 'MG-ABC', amount_kobo: 500000, status: 'pending', gateway: 'paystack' }], mg_refund_update: null };
-  let f = mockFetch([[/\/refund$/, () => ({ status: true, data: { id: 77, status: 'pending' } })]], log);
-  let r = await H.refund(post('refund', { payment_id: 'p1', amount_kobo: 500000, reason: 'Balancing not done' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ fetch: f }, sc, svc, db));
-  assertEquals(r.status, 200); assertEquals(log[0].body, { transaction: 'MG-ABC', amount: 500000, merchant_note: 'Balancing not done' });
+Deno.test('refund: only finance staff can send; only APPROVED refunds go to Paystack', async () => {
+  const log: any[] = []; const sc: Call[] = [];
+  const notFinance = fakeDb({ mg_has_role: false }, []);
+  let r = await H.refund(post('refund', { refund_id: 'r1' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}, sc, {}, notFinance));
+  assertEquals(r.status, 403);
+  const fin = fakeDb({ mg_has_role: true }, []);
+  r = await H.refund(post('refund', { refund_id: 'r1' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}, sc, { mg_refund_for_gateway: [{ refund_id: 'r1', reference: 'MG-ABC', amount_kobo: 500000, status: 'awaiting_approval', gateway: 'paystack' }] }, fin));
+  assertEquals(r.status, 409);
+  const f = mockFetch([[/\/refund$/, () => ({ status: true, data: { id: 77, status: 'pending' } })]], log);
+  r = await H.refund(post('refund', { refund_id: 'r1' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ fetch: f }, sc, { mg_refund_for_gateway: [{ refund_id: 'r1', reference: 'MG-ABC', amount_kobo: 500000, status: 'pending', gateway: 'paystack' }], mg_refund_update: null }, fin));
+  assertEquals(r.status, 200); assertEquals([log[0].body.transaction, log[0].body.amount], ['MG-ABC', 500000]);
   assertEquals(sc.at(-1)!.args, { p_refund: 'r1', p_status: 'processing', p_gateway_ref: '77' });
-  f = mockFetch([[/\/refund$/, () => ({ http: 400, body: { status: false, message: 'Transaction has been fully reversed' } })]], log);
-  r = await H.refund(post('refund', { payment_id: 'p1', amount_kobo: 500000, reason: 'x x x' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ fetch: f }, sc, svc, db));
-  assertEquals(r.status, 502); assertEquals(sc.at(-1)!.args.p_status, 'failed');
 });
 
-Deno.test('refund: non-staff refused by the database', async () => {
-  const db = fakeDb({ mg_refund_request: new Error('Staff only') }, []);
-  const r = await H.refund(post('refund', { payment_id: 'p1', amount_kobo: 1, reason: 'xyz' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}, [], {}, db));
-  assertEquals(r.status, 400); assertEquals((await r.json()).error, 'Staff only');
+Deno.test('refund: Paystack failure marks the refund failed', async () => {
+  const sc: Call[] = [];
+  const f = mockFetch([[/\/refund$/, () => ({ http: 400, body: { status: false, message: 'Transaction has been fully reversed' } })]], []);
+  const r = await H.refund(post('refund', { refund_id: 'r1' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ fetch: f }, sc, { mg_refund_for_gateway: [{ refund_id: 'r1', reference: 'MG-ABC', amount_kobo: 1, status: 'pending', gateway: 'paystack' }] }, fakeDb({ mg_has_role: true }, [])));
+  assertEquals(r.status, 502); assertEquals(sc.at(-1)!.args.p_status, 'failed');
 });
 
 Deno.test('reconcile: cron secret required; stale checkout confirmed; settlement imported', async () => {
@@ -96,8 +106,8 @@ Deno.test('reconcile: cron secret required; stale checkout confirmed; settlement
     [/settlement\/55\/transactions/, () => ({ status: true, data: [{ reference: 'MG-OLD', amount: 100000, fees: 1500 }] })],
     [/settlement\?from=2026-12-07&to=2026-12-14/, () => ({ status: true, data: [{ id: 55, total_amount: 100000, total_fees: 1500, settlement_date: '2026-12-13' }] })],
   ], log);
-  const r = await H.reconcile(post('reconcile', {}, { 'x-cron-secret': 'cron-s' }), deps({ fetch: f }, sc, { mg_payments_pending: [{ reference: 'MG-OLD' }], mg_payment_verified: 'ok', mg_import_settlement: 1 }), new Date('2026-12-14T12:00:00Z'));
-  assertEquals(await r.json(), { checked: 1, confirmed: 1, settlements: 1, items: 1 });
+  const r = await H.reconcile(post('reconcile', {}, { 'x-cron-secret': 'cron-s' }), deps({ fetch: f }, sc, { mg_payments_pending: [{ reference: 'MG-OLD' }], mg_payment_verified: 'ok', mg_import_settlement: 1, mg_refunds_to_send: [] }), new Date('2026-12-14T12:00:00Z'));
+  assertEquals(await r.json(), { checked: 1, confirmed: 1, settlements: 1, items: 1, refunds_sent: 0 });
   assertEquals(sc.find((c) => c.fn === 'mg_import_settlement')!.args.p_items, [{ reference: 'MG-OLD', amount: 100000, fees: 1500 }]);
 });
 
@@ -150,24 +160,79 @@ Deno.test('whatsapp: interactive button replies parsed too', () => {
 
 Deno.test('notify-cron: needs the cron secret, then queues reminders', async () => {
   assertEquals((await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'wrong' }), deps({}))).status, 403);
-  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'cron-s' }), deps({}, [], { mg_queue_expiry_reminders: 3 }));
-  assertEquals(await r.json(), { queued: 3 });
+  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'cron-s' }), deps({}, [], { mg_queue_expiry_reminders: 3, mg_expire_licences: 1, mg_apply_retention: { audit_log: 0 } }));
+  assertEquals(await r.json(), { queued: 3, licences_expired: 1, retention: { audit_log: 0 } });
 });
 
-Deno.test('offline-auth: signed 24–48 h grant; tampering and expiry detected', async () => {
-  const keys = await OFF.generateKeys();
-  const manifest = { assignments: [{ id: 'a1', vehicle_id: 'v1', plate: 'KJA 301 AB', offline_hours: 48 }], documents: [{ id: 'd1', version: 2, sha256: 'c'.repeat(64), kind: 'Insurance', expires_on: '2026-12-21' }] };
+Deno.test('offline-auth: device-bound signed grant registered on the server; every tampering rejected', async () => {
+  const keys = await OFF.generateKeys(); const sc: Call[] = [];
+  const manifest = { assignments: [{ assignment_id: 'a1', vehicle_id: 'v1', vehicle: { plate: 'KJA 301 AB' }, offline_hours: 48 }], documents: [{ id: 'd1', version: 2, sha256: 'c'.repeat(64), kind: 'Insurance', expires_on: '2026-12-21' }] };
   const db = fakeDb({ mg_driver_manifest: manifest }, []);
-  const r = await H.offlineAuth(post('offline-auth', {}, { origin: ORIGIN, authorization: 'Bearer good' }), deps({ envs: { OFFLINE_SIGNING_JWK: JSON.stringify(keys.privateJwk) } }, [], {}, db));
+  const dp = deps({ envs: { OFFLINE_SIGNING_JWK: JSON.stringify(keys.privateJwk), OFFLINE_KID: 'k2' } }, sc, { mg_offline_grant_issue: null }, db);
+  assertEquals((await H.offlineAuth(post('offline-auth', {}, { origin: ORIGIN, authorization: 'Bearer good' }), dp)).status, 400);   // no device id
+  const DEV = 'dev_0123456789abcdef';
+  const r = await H.offlineAuth(post('offline-auth', { device: DEV }, { origin: ORIGIN, authorization: 'Bearer good' }), dp);
   const b = await r.json(); assertEquals(r.status, 200);
-  const g = await OFF.verify(b.token, keys.publicJwk);
-  assert(g, 'token verifies with the public key');
-  assertEquals(g!.exp - g!.iat, 48 * 3600); assertEquals(g!.docs[0].sha256, 'c'.repeat(64));
+  const g = await OFF.verify(b.token, { k2: keys.publicJwk }, { sub: 'u1', dev: DEV });
+  assert(g, 'valid for this user on this device with key k2');
+  assertEquals([g!.exp - g!.iat, g!.kid, g!.aud, g!.docs[0].sha256, g!.assignments[0].plate], [48 * 3600, 'k2', OFF.AUD, 'c'.repeat(64), 'KJA 301 AB']);
+  assertEquals(sc[0].fn, 'mg_offline_grant_issue'); assertEquals([sc[0].args.p_jti, sc[0].args.p_device, sc[0].args.p_kid], [g!.jti, DEV, 'k2']);
+  assert(typeof b.dk === 'string' && b.dk.length >= 40, 'paper key returned with the grant');
   const [body, sig] = b.token.split('.');
-  const forged = btoa(atob(body.replace(/-/g, '+').replace(/_/g, '/')).replace('"v":2', '"v":9')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  assertEquals(await OFF.verify(forged + '.' + sig, keys.publicJwk), null);
-  assertEquals(await OFF.verify(b.token, keys.publicJwk, Date.now() + 49 * 3600e3), null);
-  const g24 = OFF.grantFromManifest('u', { assignments: [{ offline_hours: 24 }, { offline_hours: 48 }] }, 0);
-  assertEquals(g24.exp, 24 * 3600);
-  assertEquals(OFF.grantFromManifest('u', { assignments: [] }, 0).exp, 0); // revoked driver: grant already expired
+  const edit = (f: (o: any) => void) => { const o = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/'))); f(o); return btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.' + sig; };
+  assertEquals(await OFF.verify(edit((o) => o.docs[0].v = 9), { k2: keys.publicJwk }), null);                 // edited content
+  assertEquals(await OFF.verify(b.token, { k2: keys.publicJwk }, { dev: 'other-device-000000' }), null);       // copied to another phone
+  assertEquals(await OFF.verify(b.token, { k2: keys.publicJwk }, { sub: 'someone-else' }), null);              // other account
+  assertEquals(await OFF.verify(b.token, { k1: keys.publicJwk }), null);                                        // unknown key id
+  assertEquals(await OFF.verify(b.token, { k2: keys.publicJwk }, { now: Date.now() + 49 * 3600e3 }), null);    // expired
+  assertEquals(await OFF.verify(b.token + '.x', { k2: keys.publicJwk }), null);                                 // malformed
+  const other = await OFF.generateKeys();
+  assertEquals(await OFF.verify(b.token, { k2: other.publicJwk }), null);                                       // forged signature
+  const long = await OFF.sign(Object.assign(OFF.grantFromManifest('u1', manifest, Date.now(), { kid: 'k2', device: DEV }), { exp: Math.floor(Date.now() / 1000) + 72 * 3600 }), keys.privateJwk);
+  assertEquals(await OFF.verify(long, { k2: keys.publicJwk }), null);                                           // lifetime > 48 h refused even if signed
+  assertEquals(OFF.grantFromManifest('u', { assignments: [] }, 0).exp - OFF.grantFromManifest('u', { assignments: [] }, 0).iat, 0);
+  assertEquals(await OFF.dataKey('s', 'u1', DEV), await OFF.dataKey('s', 'u1', DEV));
+  assert(await OFF.dataKey('s', 'u1', DEV) !== await OFF.dataKey('s', 'u1', 'other-device-000000'), 'paper key differs per device');
+});
+
+Deno.test('privacy-worker: removes queued files and anonymises the login, reports each item', async () => {
+  const sc: Call[] = []; const done: string[] = [];
+  const d = deps({}, sc, { mg_privacy_claim: [{ id: 1, kind: 'storage_prefix', bucket: 'mg-backups', target: 'u1/' }, { id: 2, kind: 'auth_user', target: 'u1' }, { id: 3, kind: 'storage_object', bucket: 'mg-pod', target: 'x/p.jpg' }], mg_privacy_done: null });
+  d.admin = { removePrefix: async (b, p) => { done.push(b + ':' + p); return 3; }, removeObject: async () => { throw new Error('gone already?'); }, softDeleteUser: async (id) => { done.push('auth:' + id); } };
+  assertEquals((await H.privacyWorker(post('privacy-worker', {}), d)).status, 403);
+  const r = await H.privacyWorker(post('privacy-worker', {}, { 'x-cron-secret': 'cron-s' }), d);
+  assertEquals(await r.json(), { claimed: 3, done: 2 });
+  assertEquals(done, ['mg-backups:u1/', 'auth:u1']);
+  assertEquals(sc.filter((c) => c.fn === 'mg_privacy_done').map((c) => c.args.p_ok), [true, true, false]);
+});
+
+Deno.test('insurance: checkout refused by the database until regulatory clearance; then partner-hosted', async () => {
+  const off = fakeDb({ mg_insurance_referral: new Error('Insurance sales are not active: regulatory clearance pending') }, []);
+  let r = await H.insuranceCheckout(post('insurance-checkout', { partner_id: 'p1', product: 'third_party' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}, [], {}, off));
+  assertEquals(r.status, 400); assert((await r.json()).error.includes('regulatory clearance'), 'clear message');
+  const on = fakeDb({ mg_insurance_referral: [{ referral_id: '11111111-2222-3333-4444-555555555555', checkout_url: 'https://buy.insurer.example/motor?ref=1' }] }, []);
+  r = await H.insuranceCheckout(post('insurance-checkout', { partner_id: 'p1', product: 'third_party', adapter: 'mycover' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}, [], {}, on));
+  assertEquals((await r.json()).via, 'partner_site');                      // adapter not enabled → partner's own site
+  const log: any[] = [];
+  const f = mockFetch([[/partner\.example\/v1\/checkout-sessions/, () => ({ checkout_url: 'https://pay.partner.example/s/abc' })]], log);
+  r = await H.insuranceCheckout(post('insurance-checkout', { partner_id: 'p1', product: 'comprehensive', adapter: 'mycover', vehicle: { plate: 'KJA 301 AB' } }, { origin: ORIGIN, authorization: 'Bearer good' }),
+    deps({ fetch: f, envs: { MYCOVER_ENABLED: 'true', MYCOVER_BASE_URL: 'https://partner.example/v1', MYCOVER_API_KEY: 'k' } }, [], {}, on));
+  const b = await r.json();
+  assertEquals([b.via, b.checkout_url, log[0].body.reference, log[0].headers.Authorization], ['partner_api', 'https://pay.partner.example/s/abc', '11111111-2222-3333-4444-555555555555', 'Bearer k']);
+});
+
+Deno.test('partner-webhook: signed callback updates the referral; unsigned refused', async () => {
+  const body = JSON.stringify({ reference: '11111111-2222-3333-4444-555555555555', status: 'active', policy_number: 'POL-9', id: 'mc_1' });
+  const req = (sig: string) => new Request('https://x/partner-webhook?partner=mycover', { method: 'POST', body, headers: { 'x-partner-signature': sig } });
+  assertEquals((await H.partnerWebhook(req('00'), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401);
+  const sc: Call[] = [];
+  const r = await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }, sc, { mg_insurance_referral_update: null }));
+  assertEquals(r.status, 200); assertEquals(sc[0].args, { p_referral: '11111111-2222-3333-4444-555555555555', p_status: 'policy_issued', p_partner_ref: 'mc_1', p_policy: 'POL-9' });
+});
+
+Deno.test('partner-verify: official links until AutoReg / inspection partners are connected', async () => {
+  const r = await H.partnerVerify(post('partner-verify', { kind: 'plate', plate: 'kja 301 ab' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}));
+  assertEquals(await r.json(), { mode: 'link', url: 'https://verify.autoreg.ng/' });
+  const r2 = await H.partnerVerify(post('partner-verify', { kind: 'inspection', plate: 'KJA 301 AB' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}));
+  assertEquals((await r2.json()).mode, 'manual');
 });

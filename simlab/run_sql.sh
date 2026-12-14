@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SIMLAB database run. Two paths are tested on fresh PostgreSQL 16 databases with a Supabase stand-in:
 #   A) new project:      install.sql (01–14)
-#   B) v3.9 upgrade:     01–05 (what v3.9 users already have) + upgrade_v4.sql (06–14)
+#   B) v3.9 upgrade:     01–05 (what v3.9 users already have) + upgrade_v4.sql (06–19)
+#   C) v4.0 upgrade:     01–14 (what v4.0 projects have) + upgrade_v4_1.sql (15–19)
 # Each path then runs the full assertion suite (simlab/sql/10_tests.sql).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,4 +19,5 @@ run() { # $1 label, rest = files
   [ -n "${KEEP:-}" ] || $PSQL -d postgres -c "drop database $DB"
 }
 run "path A: fresh install (install.sql)" sql/install.sql
-run "path B: v3.9 → v4.0 upgrade (01–05 then upgrade_v4.sql)" sql/01_cloud.sql sql/02_workshop.sql sql/03_ai.sql sql/04_partners_storage.sql sql/05_connect.sql sql/upgrade_v4.sql
+run "path B: v3.9 → v4.1 upgrade (01–05 then upgrade_v4.sql)" sql/01_cloud.sql sql/02_workshop.sql sql/03_ai.sql sql/04_partners_storage.sql sql/05_connect.sql sql/upgrade_v4.sql
+run "path C: v4.0 → v4.1 upgrade (01–14 then upgrade_v4_1.sql)" sql/0[1-9]_*.sql sql/1[0-4]_*.sql sql/upgrade_v4_1.sql

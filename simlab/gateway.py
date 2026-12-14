@@ -157,6 +157,10 @@ def rest(method, table, params, body, role, uid, prefer):
         sets = sql.SQL(', ').join(sql.SQL('{} = r.{}').format(ident(c), ident(c)) for c in cols)
         q = sql.SQL('with u as (update public.{} t set {} from json_populate_record(null::public.{}, %s) r{} returning t.*) select coalesce(json_agg(u), {}) from u').format(t, sets, t, w, sql.Literal('[]'))
         return 200, run(role, uid, q, [json.dumps(body)] + a)[1][0][0]
+    if method == 'DELETE':
+        w, a = where(params)
+        q = sql.SQL('with d as (delete from public.{} t{} returning t.*) select coalesce(json_agg(d), {}) from d').format(t, w, sql.Literal('[]'))
+        return 200, run(role, uid, q, a)[1][0][0]
     raise ValueError('method')
 
 FN_CACHE = {}
@@ -195,6 +199,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.route('GET')
     def do_POST(self): self.route('POST')
     def do_PATCH(self): self.route('PATCH')
+    def do_DELETE(self): self.route('DELETE')
     def route(self, method):
         u = urllib.parse.urlsplit(self.path); p = u.path; params = urllib.parse.parse_qs(u.query, keep_blank_values=True)
         try:
@@ -258,6 +263,12 @@ class H(http.server.BaseHTTPRequestHandler):
             if not bp or bp not in FILES: return self.err(404, 'not found')
             return self.send(200, FILES[bp][0], FILES[bp][1])
         if not role or role == 'anon': return self.err(401, 'unauthorised')
+        if method == 'DELETE':
+            bucket = p.strip('/'); n = 0
+            for path in json.loads(self.body() or b'{}').get('prefixes', []):
+                _, r = run(role, uid, 'delete from storage.objects where bucket_id = %s and name = %s returning 1', (bucket, path))
+                if r: FILES.pop((bucket, path), None); n += 1
+            return self.send(200, [{'name': x} for x in range(n)])
         mode = 'upload'
         if p.startswith('authenticated/'): p, mode = p[14:], 'download'
         elif p.startswith('sign/'): p, mode = p[5:], 'sign'
@@ -287,6 +298,23 @@ class H(http.server.BaseHTTPRequestHandler):
         except urllib.error.HTTPError as e: return self.send(e.code, e.read(), e.headers.get('Content-Type') or 'application/json')
     def simlab(self, p, params):
         if p == '/simlab/checkout': return self.send(200, f"<h1>SIMLAB Paystack checkout</h1><p>{params.get('reference', [''])[0]}</p>".encode(), 'text/html')
+        if p.startswith('/simlab/admin/'):
+            if (self.headers.get('Authorization') or '') != 'Bearer ' + SERVICE: return self.err(401, 'service only')
+            b = json.loads(self.body() or b'{}'); op = p[14:]
+            if op == 'remove-prefix':
+                keys = [k for k in FILES if k[0] == b['bucket'] and k[1].startswith(b['prefix'])]
+                for k in keys: FILES.pop(k, None)
+                run('postgres', None, 'delete from storage.objects where bucket_id = %s and name like %s', (b['bucket'], b['prefix'] + '%'), fetch=False)
+                return self.send(200, {'removed': len(keys)})
+            if op == 'remove-object':
+                FILES.pop((b['bucket'], b['path']), None); run('postgres', None, 'delete from storage.objects where bucket_id = %s and name = %s', (b['bucket'], b['path']), fetch=False); return self.send(200, {})
+            if op == 'soft-delete':
+                run('postgres', None, "update auth.users set email = 'deleted-' || id || '@erased.invalid', phone = null where id = %s", (b['id'],), fetch=False)
+                for t, u in list(TOKENS.items()):
+                    if u == b['id']: TOKENS.pop(t, None)
+                return self.send(200, {})
+        if p == '/simlab/corrupt':      # flips one byte of a stored object (atomic-restore test)
+            k = (params['bucket'][0], params['path'][0]); data, mime = FILES[k]; b = bytearray(data); b[-1] ^= 1; FILES[k] = (bytes(b), mime); return self.send(200, {'ok': True})
         if p == '/simlab/objects': return self.send(200, [{'bucket': b, 'path': k, 'size': len(v[0]), 'plaintext': any(w in v[0] for w in (b'Corolla', b'KJA 301', b'vehicles', b'PNG'))} for (b, k), v in FILES.items()])
         return self.err(404, 'simlab')
 
