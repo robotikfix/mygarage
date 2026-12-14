@@ -94,4 +94,16 @@ begin
 end $$;
 revoke execute on function public.mg_queue_expiry_reminders() from public, anon, authenticated;
 grant execute on function public.mg_queue_expiry_reminders() to service_role;
+-- inbound "STOP" on WhatsApp withdraws consent (wa-webhook, service role)
+create or replace function public.mg_wa_optout(p_phone text, p_wamid text) returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.mg_is_service() then raise exception 'Service only'; end if;
+  insert into public.mg_wa_inbound(wa_message_id, from_phone, type, result) values (p_wamid, p_phone, 'text', 'opt-out') on conflict (wa_message_id) do nothing;
+  update public.mg_profiles set whatsapp_opt_in = false where phone = p_phone and whatsapp_opt_in; get diagnostics n = row_count;
+  update public.mg_notification_outbox set status = 'skipped', error = 'Opted out' where to_phone = p_phone and status = 'queued';
+  return n;
+end $$;
+revoke execute on function public.mg_wa_optout(text, text) from public, anon, authenticated;
+grant execute on function public.mg_wa_optout(text, text) to service_role;
 commit;

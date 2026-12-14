@@ -180,6 +180,7 @@ select simlab.set('rf', public.mg_refund_request(simlab.get('pay')::uuid, 500000
 set role service_role; select set_config('test.role', 'service_role', false);
 select public.mg_refund_update(simlab.get('rf')::uuid, 'processed', 'RFD-1');
 select public.mg_import_settlement('STL-1', now(), 2687715, 40000, jsonb_build_array(jsonb_build_object('reference', simlab.get('ref1'), 'amount', 2687715, 'fees', 40000)), '{}');
+select simlab.ok('14 refunds', 'refund webhook with nothing open is ignored', public.mg_refund_webhook(simlab.get('ref1'), 'RFD-9', 'processed') = 'no open refund');
 reset role; select set_config('test.role', '', false);
 select simlab.ok('14 refunds', 'partial refund → partially_refunded, ledger net ₦21,877.15', (select status from public.mg_payments where id = simlab.get('pay')::uuid) = 'partially_refunded' and (select sum(amount_kobo) from public.mg_ledger) = 2187715);
 select simlab.ok('14 reconciliation', 'settled payment reconciles ok', (select recon_status from public.mg_reconciliation where reference = simlab.get('ref1')) = 'ok');
@@ -210,6 +211,11 @@ reset role;
 select simlab.fails('06 audit', 'audit log rejects edits', $q$update public.mg_audit_log set action = 'x'$q$, 'append-only');
 select simlab.fails('06 audit', 'audit log rejects deletes', $q$delete from public.mg_audit_log$q$, 'append-only');
 
+set role service_role; select set_config('test.role', 'service_role', false);
+select simlab.ok('11 notify', 'STOP on WhatsApp withdraws consent', public.mg_wa_optout('2348030000001', 'wamid.stop') = 1);
+reset role; select set_config('test.role', '', false);
+select public.mg_notify('a0000000-0000-0000-0000-00000000000a', 'mg_doc_expiry', '[]', 'after-stop');
+select simlab.ok('11 notify', 'no messages after STOP', (select status from public.mg_notification_outbox where dedupe_key = 'after-stop') = 'skipped');
 \o
 \pset format aligned
 select area, test, case when pass then 'PASS' else 'FAIL' end as result, case when pass then '' else detail end as detail from simlab.results order by n;

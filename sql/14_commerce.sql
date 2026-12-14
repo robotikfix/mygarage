@@ -281,4 +281,20 @@ begin
   return new;
 end $$;
 -- once paid, cancellation goes through a refund, not a status change
+-- helpers for the refund / reconcile edge functions (service role only)
+create or replace function public.mg_refund_for_gateway(p_refund uuid) returns table(refund_id uuid, reference text, amount_kobo bigint, status text, gateway text) language sql security definer set search_path = public as $$
+  select r.id, p.reference, r.amount_kobo, r.status, p.gateway from public.mg_refunds r join public.mg_payments p on p.id = r.payment_id where r.id = p_refund and public.mg_is_service() $$;
+create or replace function public.mg_refund_webhook(p_tx_ref text, p_gateway_ref text, p_status text) returns text language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  if not public.mg_is_service() then raise exception 'Service only'; end if;
+  select r.id into rid from public.mg_refunds r join public.mg_payments p on p.id = r.payment_id
+    where p.reference = p_tx_ref and r.status in ('pending', 'processing') and (r.gateway_ref is null or r.gateway_ref = p_gateway_ref) order by r.created_at limit 1;
+  if rid is null then return 'no open refund'; end if;
+  perform public.mg_refund_update(rid, p_status, p_gateway_ref); return 'ok';
+end $$;
+create or replace function public.mg_payments_pending(p_older_min int default 30) returns table(reference text) language sql security definer set search_path = public as $$
+  select reference from public.mg_payments where public.mg_is_service() and gateway = 'paystack' and status = 'initialized' and created_at < now() - make_interval(mins => p_older_min) and created_at > now() - interval '7 days' $$;
+revoke execute on function public.mg_refund_for_gateway(uuid), public.mg_refund_webhook(text, text, text), public.mg_payments_pending(int) from public, anon, authenticated;
+grant execute on function public.mg_refund_for_gateway(uuid), public.mg_refund_webhook(text, text, text), public.mg_payments_pending(int) to service_role;
 commit;

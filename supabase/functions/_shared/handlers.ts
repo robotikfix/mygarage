@@ -1,0 +1,151 @@
+// All MyGarage v4.0 edge-function logic. Each function's index.ts only wires real Supabase clients to these.
+// Dependencies are injected so SIMLAB can run every handler with a fake database and a mocked fetch.
+import { call, cors, json, normalisePhone, type Rpc } from './util.ts';
+import * as PS from './paystack.ts';
+import * as WA from './whatsapp.ts';
+import * as OFF from './offline.ts';
+
+export type Deps = {
+  env: (k: string) => string;
+  fetch: typeof fetch;
+  service: Rpc;                                                    // service-role client (server only)
+  user: (authorization: string) => Promise<{ id: string; email?: string; db: Rpc } | null>; // caller's own client (RLS applies)
+};
+const fail = (e: any, h = {}) => json({ error: e?.message || 'Error' }, e?.status || 400, h);
+
+// Browser-called functions: origin must be the MyGarage app, caller must be signed in.
+async function browser(req: Request, d: Deps, fn: (u: { id: string; email?: string; db: Rpc }, body: any) => Promise<unknown>) {
+  const origin = d.env('MYGARAGE_ORIGIN'); const h = cors(origin);
+  if (!origin || req.headers.get('origin') !== origin) return json({ error: 'Origin not allowed' }, 403);
+  if (req.method === 'OPTIONS') return new Response(null, { headers: h });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405, h);
+  const u = await d.user(req.headers.get('authorization') || '');
+  if (!u) return json({ error: 'Sign in required' }, 401, h);
+  try { return json(await fn(u, JSON.parse((await req.text()).slice(0, 20000) || '{}')), 200, h); } catch (e) { return fail(e, h); }
+}
+// Scheduled functions: called by pg_cron with the shared secret.
+function cron(req: Request, d: Deps) {
+  const s = d.env('CRON_SECRET');
+  return !!s && req.headers.get('x-cron-secret') === s;
+}
+
+// pay-init: create the payment on the server (amount from the database) and open Paystack checkout.
+export const payInit = (req: Request, d: Deps) => browser(req, d, async (u, b) => {
+  const rows = await call(u.db, 'mg_payment_create', { p_quote: b.quotation_id || null, p_renewal: b.renewal_id || null });
+  const p = rows[0];
+  const init = await PS.initialize(d.fetch, d.env('PAYSTACK_SECRET_KEY'), { email: u.email || `${u.id}@mygarage.robotikfix.ng`, amount: Number(p.amount_kobo), reference: p.reference, callback_url: d.env('MYGARAGE_ORIGIN') + (d.env('PAYSTACK_CALLBACK_PATH') || '/#paid'), metadata: { payment_id: p.payment_id } });
+  return { reference: p.reference, amount_kobo: p.amount_kobo, authorization_url: init.authorization_url, access_code: init.access_code };
+});
+
+// paystack-webhook: trust nothing in the body until the signature matches AND the transaction is re-fetched from Paystack.
+export async function paystackWebhook(req: Request, d: Deps) {
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+  const raw = await req.text(); const key = d.env('PAYSTACK_SECRET_KEY');
+  if (!(await PS.verifySignature(raw, req.headers.get('x-paystack-signature'), key))) return json({ error: 'Bad signature' }, 401);
+  const ev = JSON.parse(raw || '{}');
+  try {
+    if (ev.event === 'charge.success') {
+      const t = await PS.verify(d.fetch, key, ev.data?.reference);
+      if (t.status === 'success') return json({ result: await call(d.service, 'mg_payment_verified', { p_reference: t.reference, p_amount_kobo: t.amount, p_paid_at: t.paid_at, p_channel: t.channel, p_raw: { id: t.id, gateway_response: t.gateway_response, fees: t.fees } }) });
+      if (t.status === 'failed' || t.status === 'abandoned') await call(d.service, 'mg_payment_failed', { p_reference: t.reference, p_status: t.status, p_raw: { id: t.id } });
+      return json({ result: 'status ' + t.status });
+    }
+    if (/^refund\.(processed|failed|pending|processing)$/.test(ev.event)) {
+      const st = ev.event === 'refund.processed' ? 'processed' : ev.event === 'refund.failed' ? 'failed' : 'processing';
+      return json({ result: await call(d.service, 'mg_refund_webhook', { p_tx_ref: ev.data?.transaction_reference, p_gateway_ref: String(ev.data?.id ?? ev.data?.refund_reference ?? ''), p_status: st }) });
+    }
+    return json({ result: 'ignored' });
+  } catch (e) { return fail(e); }   // non-200 → Paystack retries later
+}
+
+// refund: staff only (checked in SQL). Creates the refund record, then asks Paystack to refund.
+export const refund = (req: Request, d: Deps) => browser(req, d, async (u, b) => {
+  const id = await call(u.db, 'mg_refund_request', { p_payment: b.payment_id, p_amount_kobo: Math.round(Number(b.amount_kobo)), p_reason: String(b.reason || '') });
+  const [r] = await call(d.service, 'mg_refund_for_gateway', { p_refund: id });
+  if (r.gateway !== 'paystack') return { refund_id: id, status: 'processed' };
+  try {
+    const g = await PS.refund(d.fetch, d.env('PAYSTACK_SECRET_KEY'), r.reference, Number(r.amount_kobo), b.reason || '');
+    await call(d.service, 'mg_refund_update', { p_refund: id, p_status: g.status === 'processed' ? 'processed' : 'processing', p_gateway_ref: String(g.id ?? '') });
+    return { refund_id: id, status: g.status };
+  } catch (e) {
+    await call(d.service, 'mg_refund_update', { p_refund: id, p_status: 'failed', p_gateway_ref: null });
+    throw e;
+  }
+});
+
+// reconcile (cron, hourly): settle stale checkouts and import Paystack settlements for the last 7 days.
+export async function reconcile(req: Request, d: Deps, now = new Date()) {
+  if (!cron(req, d)) return json({ error: 'Forbidden' }, 403);
+  const key = d.env('PAYSTACK_SECRET_KEY'); const out = { checked: 0, confirmed: 0, settlements: 0, items: 0 };
+  for (const { reference } of (await call(d.service, 'mg_payments_pending', { p_older_min: 30 })) || []) {
+    out.checked++;
+    try {
+      const t = await PS.verify(d.fetch, key, reference);
+      if (t.status === 'success') { await call(d.service, 'mg_payment_verified', { p_reference: reference, p_amount_kobo: t.amount, p_paid_at: t.paid_at, p_channel: t.channel, p_raw: { id: t.id } }); out.confirmed++; }
+      else if (['failed', 'abandoned', 'reversed'].includes(t.status)) await call(d.service, 'mg_payment_failed', { p_reference: reference, p_status: t.status, p_raw: { id: t.id } });
+    } catch { /* try again next hour */ }
+  }
+  const from = new Date(now.getTime() - 7 * 864e5).toISOString().slice(0, 10), to = now.toISOString().slice(0, 10);
+  for (const s of (await PS.settlements(d.fetch, key, from, to)) || []) {
+    const tx = (await PS.settlementTransactions(d.fetch, key, s.id)) || [];
+    out.items += await call(d.service, 'mg_import_settlement', { p_gateway_id: String(s.id), p_settled_at: s.settlement_date || s.settled_by || null, p_total: s.total_amount ?? s.effective_amount ?? 0, p_fees: s.total_fees ?? 0,
+      p_items: tx.map((t: any) => ({ reference: t.reference, amount: t.amount, fees: t.fees ?? 0 })), p_raw: { status: s.status } });
+    out.settlements++;
+  }
+  return json(out);
+}
+
+// wa-send (cron, every minute): send queued WhatsApp templates and record the result.
+export async function waSend(req: Request, d: Deps) {
+  if (!cron(req, d)) return json({ error: 'Forbidden' }, 403);
+  const phoneId = d.env('WHATSAPP_PHONE_NUMBER_ID'), token = d.env('WHATSAPP_ACCESS_TOKEN');
+  if (!phoneId || !token) return json({ error: 'WhatsApp is not configured (WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_ACCESS_TOKEN)' }, 503);
+  const rows: WA.OutboxRow[] = (await call(d.service, 'mg_outbox_claim', { p_limit: 40 })) || [];
+  let sent = 0;
+  for (const r of rows) {
+    const res = await WA.send(d.fetch, phoneId, token, WA.templateMessage(r, d.env('WHATSAPP_LANG') || 'en'));
+    await call(d.service, 'mg_outbox_result', { p_id: r.id, p_ok: res.ok, p_wamid: res.wamid || null, p_error: res.error || null });
+    if (res.ok) sent++;
+  }
+  return json({ claimed: rows.length, sent });
+}
+
+// wa-webhook: Meta verification handshake, delivery receipts, quick-reply buttons and STOP.
+export async function waWebhook(req: Request, d: Deps) {
+  const url = new URL(req.url);
+  if (req.method === 'GET') {
+    const ok = url.searchParams.get('hub.mode') === 'subscribe' && !!d.env('WHATSAPP_VERIFY_TOKEN') && url.searchParams.get('hub.verify_token') === d.env('WHATSAPP_VERIFY_TOKEN');
+    return ok ? new Response(url.searchParams.get('hub.challenge') || '', { status: 200 }) : new Response('Forbidden', { status: 403 });
+  }
+  const raw = await req.text();
+  if (!(await WA.verifySignature(raw, req.headers.get('x-hub-signature-256'), d.env('WHATSAPP_APP_SECRET')))) return json({ error: 'Bad signature' }, 401);
+  const inb = WA.parseWebhook(JSON.parse(raw || '{}'));
+  const replies: string[] = [];
+  for (const s of inb.statuses) await call(d.service, 'mg_wa_status', { p_wamid: s.id, p_status: s.status, p_error: s.error || null });
+  for (const b of inb.buttons) {
+    const from = normalisePhone(b.from); if (!from) continue;
+    const res = await call(d.service, 'mg_wa_button', { p_from: from, p_payload: b.payload, p_wamid: b.id });
+    if (res !== 'duplicate' && res !== 'unknown sender') replies.push(res);
+    if (res !== 'duplicate' && res !== 'unknown sender' && d.env('WHATSAPP_ACCESS_TOKEN')) await WA.send(d.fetch, d.env('WHATSAPP_PHONE_NUMBER_ID'), d.env('WHATSAPP_ACCESS_TOKEN'), WA.textMessage(from, String(res)));
+  }
+  for (const t of inb.texts) {
+    const from = normalisePhone(t.from);
+    if (from && /^\s*(stop|unsubscribe)\s*$/i.test(t.body)) await call(d.service, 'mg_wa_optout', { p_phone: from, p_wamid: t.id });
+  }
+  return json({ statuses: inb.statuses.length, buttons: inb.buttons.length, replies });
+}
+
+// notify-cron (daily 07:00 Lagos): queue 30/7/0-day expiry reminders from the Document Registry.
+export async function notifyCron(req: Request, d: Deps) {
+  if (!cron(req, d)) return json({ error: 'Forbidden' }, 403);
+  return json({ queued: await call(d.service, 'mg_queue_expiry_reminders') });
+}
+
+// offline-auth: driver downloads the manifest and a signed 24–48 h offline grant; the app renews it automatically.
+export const offlineAuth = (req: Request, d: Deps) => browser(req, d, async (u) => {
+  const jwk = d.env('OFFLINE_SIGNING_JWK');
+  if (!jwk) throw Object.assign(new Error('Offline signing key not configured'), { status: 503 });
+  const manifest = await call(u.db, 'mg_driver_manifest');
+  const grant = OFF.grantFromManifest(u.id, manifest);
+  return { manifest, token: await OFF.sign(grant, JSON.parse(jwk)), expires_at: new Date(grant.exp * 1000).toISOString() };
+});
