@@ -7,7 +7,7 @@ const VERSION = '3.0';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
-  phone: '0803 251 6258', tel: '+2348032516258', email: 'robotikfix@gmail.com',
+  phone: '0803 251 6258', tel: '+2348032516258', email: String(CFG.email || ''),
   wa: String(CFG.whatsappNumber || '2348032516258').replace(/\D/g, '')
 };
 const KEY = 'robotik-mygarage-v3', LEGACY = 'robotik-mygarage-v1:guest', MAXV = 10;
@@ -440,7 +440,7 @@ function render() {
 /* ---------- welcome / onboarding ---------- */
 function renderWelcome(view) {
   const legacy = (() => { try { const d = JSON.parse(localStorage.getItem(LEGACY)); return d && Array.isArray(d.Vehicles) && d.Vehicles.length ? d : null; } catch (e) { return null; } })();
-  view.innerHTML = installBanner() + `<div class="hero"><h2>Welcome to MyGarage 👋</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
+  view.innerHTML = installBanner() + `<div class="card" style="text-align:center;padding:10px;background:#fff"><img src="logo.png" alt="Robotik Fix Automobile Services" style="max-width:220px;width:60%"></div><div class="hero"><h2>Welcome to MyGarage 👋</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
   <div class="card"><form id="wf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
   <label class="f">Phone (for Robotik Fix to reach you)<input name="phone" type="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
   <button class="btn or block">Add my first vehicle →</button></form></div>
@@ -637,8 +637,8 @@ function renderFix(view) {
   const sub = nav.sub || 'ask';
   const cloudDocs = S.cloudCache.reduce((n, r) => n + (r.mg_workshop_docs || []).length, 0);
   const pend = S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
-  view.innerHTML = `<div class="fixhero"><div class="row between"><div><small style="opacity:.85">Your workshop</small><h2>Robotik Fix</h2><div class="small" style="opacity:.9">${esc(WS.address)}</div></div><div style="font-size:34px">🛠</div></div>
-  <div class="row wrap" style="margin-top:12px"><a class="btn sm" style="background:rgba(255,255,255,.2)" href="tel:${WS.tel}">📞 Call</a><a class="btn sm wa" href="${waLink('Hello Robotik Fix, I am contacting you from MyGarage.')}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm" style="background:rgba(255,255,255,.2)" href="mailto:${WS.email}">✉️ Email</a><a class="btn sm" style="background:rgba(255,255,255,.2)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Robotik Fix ' + WS.address)}">📍 Map</a></div></div>
+  view.innerHTML = `<div class="fixhero"><div class="row between"><div><small style="opacity:.85">Your workshop</small><h2>Robotik Fix</h2><div class="small" style="opacity:.9">${esc(WS.address)}</div></div><img src="logo-tile.png" alt="" style="width:56px;height:56px;border-radius:14px;background:#fff;flex:none"></div>
+  <div class="row wrap" style="margin-top:12px"><a class="btn sm" style="background:rgba(255,255,255,.2)" href="tel:${WS.tel}">📞 Call</a><a class="btn sm wa" href="${waLink('Hello Robotik Fix, I am contacting you from MyGarage.')}" target="_blank" rel="noopener">WhatsApp</a>${WS.email ? `<a class="btn sm" style="background:rgba(255,255,255,.2)" href="mailto:${esc(WS.email)}">✉️ Email</a>` : ''}<a class="btn sm" style="background:rgba(255,255,255,.2)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Robotik Fix ' + WS.address)}">📍 Map</a></div></div>
   <div class="seg">${[['ask', '💬 Ask'], ['docs', `🧾 Documents${pend ? ' (' + pend + ')' : ''}`], ['requests', '📨 Requests'], ['account', cloudOn() ? (CLOUD.token ? '☁️ Connected' : '☁️ Sign in') : '☁️ Inbox']].map(([k, l]) => `<button data-t="${k}" class="${k === sub ? 'on' : ''}">${l}</button>`).join('')}</div><div id="fixbody"></div>`;
   $$('.seg button', view).forEach(b => b.onclick = () => go('fix', b.dataset.t));
   const body = $('#fixbody', view);
@@ -890,7 +890,7 @@ function moreSettings(el) {
   <div class="card"><h3 style="margin-top:0">🔔 Notifications</h3><p class="small muted">Status: ${'Notification' in window ? Notification.permission : 'not supported'}. Install MyGarage on your home screen (browser menu → Add to Home screen) for the best experience.</p><div class="grid2"><button class="btn" id="np">Turn on</button><button class="btn ghost" id="ics">📅 All to calendar</button></div></div>
   <div class="card"><h3 style="margin-top:0">💾 Backup</h3><p class="small muted">Your records live on this phone. Save a backup file regularly (e.g. to Google Drive or WhatsApp to yourself). Photos and attached files are not included.</p><div class="grid2"><button class="btn" id="bk">⬇️ Save backup</button><button class="btn ghost" id="rs">⬆️ Restore</button></div>
   ${(() => { try { return localStorage.getItem(LEGACY) ? '<button class="btn ghost block" id="lg" style="margin-top:8px">Import earlier MyGarage (v2) records</button>' : ''; } catch (e) { return ''; } })()}</div>
-  <div class="card"><h3 style="margin-top:0">About</h3><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)} · ${esc(WS.email)}</p>
+  <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" style="max-width:180px;width:55%"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
   <button class="btn ghost block" id="wipe" style="color:var(--red)">Erase all data on this phone</button></div>`;
   $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; save(); render(); toast('Settings saved'); };
   $('#np').onclick = askNotify;

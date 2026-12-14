@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f2d47">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Robotik MyGarage — My Vehicles</title>
 <style>
 :root{
@@ -21,7 +21,7 @@ html,body{margin:0}
 body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 header.top{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:10px 14px calc(10px);padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
-header.top .logo{width:36px;height:36px;border-radius:10px;background:var(--orange);display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+header.top .logo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;flex:none;overflow:hidden}header.top .logo img{width:100%;height:100%;object-fit:contain}
 header.top h1{font-size:16px;margin:0;line-height:1.1}
 header.top h1 small{display:block;font-weight:400;font-size:11.5px;opacity:.75}
 header.top .sp{flex:1}
@@ -144,7 +144,7 @@ table.rep td.n,table.rep th.n{text-align:right}
 </head>
 <body>
 <header class="top">
-  <div class="logo">RF</div>
+  <div class="logo"><img src="logo-tile.png" alt="Robotik Fix"></div>
   <h1>MyGarage<small>by Robotik Fix</small></h1>
   <div class="sp"></div>
   <select id="vsel" aria-label="Choose vehicle"></select>
