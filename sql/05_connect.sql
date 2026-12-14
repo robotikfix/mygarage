@@ -1,4 +1,4 @@
--- Robotik Connect, phase 1 — run in the SEPARATE MyGarage Supabase project, after cloud.sql
+-- 05 Robotik Connect (v3.9) — run in the SEPARATE MyGarage Supabase project, after 01_cloud.sql
 -- (needs public.mg_staff). Never run on the HQ, Fleet Cloud or Partner Cloud projects.
 begin;
 create table if not exists public.rc_requests(
@@ -17,7 +17,9 @@ create table if not exists public.rc_events(
   id bigint generated always as identity primary key,
   request_id uuid not null references public.rc_requests(id) on delete cascade,
   actor uuid not null default auth.uid() references auth.users(id),
-  status text not null, note text check (length(coalesce(note,'')) <= 2000), amount numeric(14,2),
+  status text not null check (status in ('Quoted','Paid','In progress','Ready','Delivered','Cancelled')),
+  note text check (length(coalesce(note,'')) <= 2000), amount numeric(14,2) check (amount >= 0),
+  payment_ref text check (length(coalesce(payment_ref,'')) <= 120),
   created_at timestamptz not null default now());
 alter table public.rc_requests enable row level security;
 alter table public.rc_events enable row level security;
@@ -33,10 +35,35 @@ create policy rc_ev_read on public.rc_events for select to authenticated
 create policy rc_ev_create on public.rc_events for insert to authenticated with check (actor = auth.uid() and (
   exists (select 1 from public.mg_staff where user_id = auth.uid())
   or (status = 'Cancelled' and exists (select 1 from public.rc_requests r where r.id = request_id and r.owner = auth.uid()))));
--- status/amount on the request follow the latest event (server-side, so clients cannot edit them directly)
+-- v3.9: strict status transitions. Owners may only cancel their own request while it is Requested or Quoted
+-- (any amount/payment reference they send is discarded). Staff must follow the sequence; Quoted needs an amount,
+-- Paid needs a payment reference. Customers can never set Paid/Ready/Delivered.
+create or replace function public.rc_check_event() returns trigger language plpgsql security definer set search_path = public as $$
+declare cur text; own uuid; staff boolean;
+begin
+  select status, owner into cur, own from public.rc_requests where id = new.request_id for update;
+  if cur is null then raise exception 'Unknown request'; end if;
+  staff := exists (select 1 from public.mg_staff where user_id = auth.uid());
+  new.actor := auth.uid();
+  if not staff then
+    if new.status <> 'Cancelled' or own <> auth.uid() or cur not in ('Requested','Quoted') then raise exception 'Not allowed'; end if;
+    new.amount := null; new.payment_ref := null;
+  else
+    if not ((cur, new.status) in (('Requested','Quoted'),('Quoted','Paid'),('Paid','In progress'),('In progress','Ready'),('Ready','Delivered'))
+            or (new.status = 'Cancelled' and cur not in ('Delivered','Cancelled'))) then
+      raise exception 'Invalid status change % -> %', cur, new.status; end if;
+    if new.status = 'Quoted' and new.amount is null then raise exception 'A quote needs an amount'; end if;
+    if new.status = 'Paid' and coalesce(btrim(new.payment_ref),'') = '' then raise exception 'Paid needs a payment reference'; end if;
+    if new.status not in ('Quoted','Paid') then new.amount := null; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists rc_check_event on public.rc_events;
+create trigger rc_check_event before insert on public.rc_events for each row execute function public.rc_check_event();
+-- status/amount on the request follow the latest (validated) event (server-side, so clients cannot edit them directly)
 create or replace function public.rc_apply_event() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  update public.rc_requests set status = new.status, amount = coalesce(new.amount, amount), updated_at = now() where id = new.request_id;
+  update public.rc_requests set status = new.status, amount = case when new.status in ('Quoted','Paid') then coalesce(new.amount, amount) else amount end, updated_at = now() where id = new.request_id;
   return new;
 end $$;
 drop trigger if exists rc_apply_event on public.rc_events;

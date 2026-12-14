@@ -83,7 +83,7 @@ function tileBadge(k) {
     if (k === 'compliance') return S.vehicles.reduce((n, v) => n + complianceRows(v).filter(r => r.state === 'bad').length, 0);
     if (k === 'checks') return S.vehicles.reduce((n, v) => n + checkProblems(lastCheck(v.id)).length, 0);
     if (k === 'incidents') return incOpen().length;
-    if (k === 'renew') return (S.renewals || []).filter(r => !['Ready', 'Delivered'].includes(r.status)).length;
+    if (k === 'renew') return (S.renewals || []).filter(r => r.status !== 'Cancelled' && !r.ownerDone && r.serverStatus !== 'Delivered').length;
     if (k === 'orders') return S.orders.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)).length;
     if (k === 'fix') return S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
     if (k === 'ddocs') return S.ddocs.filter(d => d.expiry && daysTo(d.expiry) < 0).length + S.drivers.filter(d => d.licenceExpiry && daysTo(d.licenceExpiry) < 0).length;
@@ -318,7 +318,7 @@ SVC.wallet = el => {
   const papers = WALLET_TYPES.map(t => [t, latestDoc(vid, t)]).filter(([t, d]) => d || ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'].includes(t));
   const others = S.docs.filter(d => d.vehicleId === vid && !WALLET_TYPES.some(t => d.type.startsWith(t)));
   const withCopy = papers.filter(p => p[1] && p[1].att);
-  el.innerHTML = `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-wv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+  el.innerHTML = driverWalletCard() + `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-wv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
   <div class="card" style="background:linear-gradient(135deg,#0f2d47,#174a72);color:#fff"><div class="row between"><div><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div></div><span class="plate" style="background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:2px 8px;font-weight:800">${esc(v.plate || '')}</span></div>
   <button class="btn or block" id="cp" style="margin-top:12px" ${withCopy.length ? '' : 'disabled'}>👮 Checkpoint mode${withCopy.length ? ` (${withCopy.length})` : ' — attach copies first'}</button></div>
   <div class="card list">${papers.map(([t, d]) => `<div class="item tap" data-wt="${t}">${thumbHTML(d && d.att, /Insurance/.test(t) ? '🛡️' : '📄')}<div class="grow"><div class="t">${esc(d ? d.type : t)}</div><div class="small muted">${d ? esc(d.ref || d.issuer || '') : 'Not added'}</div><div style="margin-top:3px">${d ? docChip(d.expiry) : chip('Add', 'grey')}${d && !d.att ? ' ' + chip('No copy', 'grey') : ''}</div></div></div>`).join('')}
@@ -326,6 +326,7 @@ SVC.wallet = el => {
   <button class="btn ghost block" id="wadd">＋ Add a paper</button>
   <p class="small muted">Copies stay on this phone. Carry originals — acceptance of digital copies is up to the officer.</p>`;
   $$('[data-wv]', el).forEach(b => b.onclick = () => { el._v = b.dataset.wv; SVC.wallet(el); });
+  wireDriverWallet(el);
   const openDoc = d => sheet(`<h2>${esc(d.type)}</h2><p>${docChip(d.expiry)}</p><p class="muted small">${esc([d.ref, d.issuer].filter(Boolean).join(' · '))}</p><div class="grid2">${d.att ? '<button class="btn" id="dv">👁 View</button><button class="btn ghost" id="ds">📤 Share</button>' : ''}<button class="btn ghost" id="de">✏️ Edit / attach</button><button class="btn or" id="dr">Renew</button></div>`, s => {
     if (d.att) { $('#dv', s).onclick = () => viewer([{ att: d.att, label: d.type, chip: docChip(d.expiry), sub: d.ref }], d.type); $('#ds', s).onclick = () => shareFile(d.att, d.type); }
     $('#de', s).onclick = () => openForm('doc', d);
@@ -710,12 +711,11 @@ function checkView(c) {
   });
 }
 
-/* ---------- owner ⇄ driver links (no server: data travels inside WhatsApp links) ---------- */
+/* ---------- owner ⇄ driver links (v3.9: per-driver secret, expiring invites, signed updates & receipts) ---------- */
 const APP_URL = () => location.origin + location.pathname.replace(/index\.html$/, '');
-const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
 const intl = ph => String(ph || '').replace(/\D/g, '').replace(/^0/, '234');
-const strip = r => { const o = Object.assign({}, r); delete o.att; delete o.photo; delete o.sent; if (o.pics) { o.picCount = o.pics.length; delete o.pics; } return o; };
+const strip = r => { const o = Object.assign({}, r); for (const k of ['att', 'photo', 'sent', 'dstate', 'openedAt', 'ackedAt', 'byDriver']) delete o[k]; if (o.pics) { o.picCount = o.pics.length; delete o.pics; } return o; };
+const INVITE_HOURS = 72;
 
 function shareApp() {
   const t = `I'm using Robotik MyGarage to manage my vehicles — fuel, trips, drivers, insurance & licence reminders, safety checks and Robotik Fix one tap away. It's free. Open it and tap "Install": ${APP_URL()}`;
@@ -726,86 +726,205 @@ function inviteDriver(d) {
   if (!S.profile.phone) { toast('Add your phone number first so your driver can send updates back'); return go('more', 'settings'); }
   const pick = vid => {
     const v = V(vid); if (!v) return toast('Choose a vehicle for this driver');
-    if (d.vehicleId !== vid) { d.vehicleId = vid; save(); }
+    if (d.vehicleId !== vid) d.vehicleId = vid;
+    if (!d.secret || d.revoked) { d.secret = SEC.newSecret(); d.kv = (d.kv || 0) + 1; delete d.revoked; d.seen = []; }
+    d.inviteId = uid().replace(/-/g, '').slice(0, 16); d.inviteExp = Date.now() + INVITE_HOURS * 3600e3;
     const docs = DOC_TYPES.map(t => latestDoc(v.id, t.split(' (')[0])).filter((x, i, a) => x && a.indexOf(x) === i).map(x => ({ id: x.id, type: x.type, expiry: x.expiry || '', issuer: x.issuer || '' }));
-    const code = b64e({ t: 'join', o: { n: S.profile.name, p: S.profile.phone }, d: { id: d.id, name: d.name, phone: d.phone || '', licenceExpiry: d.licenceExpiry || '' },
-      v: (({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }) => ({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }))(v), docs });
-    const link = APP_URL() + '#join=' + code;
-    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as the driver of our ${[v.make, v.model].filter(Boolean).join(' ') || v.name} (${v.plate || ''}) on Robotik MyGarage.\n\n1. Open this link on your phone:\n${link}\n2. Tap "Join as driver", then "Install".\n\nPlease do the Driver's Check every morning and log fuel and trips — the app sends them to me on WhatsApp.`;
-    closeSheet();
+    const code = SEC.b64e({ t: 'join', v: 2, iid: d.inviteId, exp: d.inviteExp, o: { n: S.profile.name, p: S.profile.phone },
+      d: { id: d.id, name: d.name, phone: d.phone || '', licenceExpiry: d.licenceExpiry || '', kv: d.kv, k: d.secret },
+      veh: (({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }) => ({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }))(v), docs });
+    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as the driver of our ${[v.make, v.model].filter(Boolean).join(' ') || v.name} (${v.plate || ''}) on Robotik MyGarage.\n\n1. Open this link on YOUR phone within ${INVITE_HOURS} hours (it is personal — don't forward it):\n${APP_URL()}#join=${code}\n2. Tap "Join as driver", then "Install".\n\nDo the Driver's Check every morning and log fuel and trips — the app sends them to me on WhatsApp.`;
+    save(); closeSheet();
     window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
     d.invited = today(); save(); render();
   };
   if (d.vehicleId && V(d.vehicleId)) return pick(d.vehicleId);
   sheet(`<h2>📲 Invite ${esc(d.name)}</h2><p class="muted">Which vehicle will ${esc(d.name.split(' ')[0])} drive?</p>${vehiclePicker(null, 'iv')}<button class="btn wa block" id="ivgo">Send invite on WhatsApp</button>`, el => $('#ivgo', el).onclick = () => pick($('#iv', el).value));
 }
+function revokeDriver(d) {
+  if (!confirm(`Revoke ${d.name}'s app access? Their old links, updates and wallet files will stop working. You can invite them again later.`)) return;
+  d.secret = null; d.revoked = true; d.kv = (d.kv || 0) + 1; delete d.inviteExp; save(); render(); toast('Access revoked');
+}
 function joinAsDriver(p) {
-  const v = p.v, mine = S.vehicles.filter(x => x.id !== v.id).length;
-  sheet(`<h2>👋 Welcome, ${esc(p.d.name.split(' ')[0])}</h2>
-  <p><b>${esc(p.o.n || 'The owner')}</b> has added you as the driver of:</p>
-  <div class="card" style="background:linear-gradient(135deg,#1F3864,#3653c9);color:#fff"><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><div style="margin-top:6px;font-weight:800">${esc(v.plate || '')}</div></div>
-  <p class="small muted">You can do daily driver's checks, log fuel, trips and expenses, and send them to ${esc(p.o.n || 'the owner')} on WhatsApp. ${mine ? 'Your own vehicles on this phone are kept.' : ''}</p>
+  const bad = m => sheet(`<h2>⚠️ Invite not valid</h2><p>${esc(m)}</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
+  if (!p || p.t !== 'join' || p.v !== 2 || !p.d || !p.veh) return bad('This invite is from an older version of the app. Ask the owner to send a new one.');
+  if (!(p.exp > Date.now())) return bad('This invite has expired. Ask the owner to send a new one from Drivers → Invite to app.');
+  const v = SEC.cleanRecord(p.veh), dId = String(p.d.id || ''), k = String(p.d.k || '');
+  if (!v || !SEC.ID_RE.test(dId) || !/^[\w-]{40,}$/.test(k)) return bad('This invite link is damaged. Ask the owner to send it again.');
+  const own = SEC.cleanObj(p.o || {}), dn = String(p.d.name || 'Driver').slice(0, 80);
+  if ((S.usedInvites || []).includes(p.iid)) return bad('This invite has already been used on this phone.');
+  const mine = S.vehicles.filter(x => x.id !== v.id).length;
+  sheet(`<h2>👋 Welcome, ${esc(dn.split(' ')[0])}</h2>
+  <p><b>${esc(own.n || 'The owner')}</b> (${esc(own.p || '')}) has added you as the driver of:</p>
+  <div class="card" style="background:linear-gradient(135deg,#1F3864,#3653c9);color:#fff"><b style="font-size:17px">${esc(v.name || '')}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><div style="margin-top:6px;font-weight:800">${esc(v.plate || '')}</div></div>
+  <p class="small muted">Only join if you know this owner and expected this invite. You can do driver's checks, log fuel, trips and accidents, and send them to ${esc(own.n || 'the owner')} on WhatsApp. ${mine ? 'Your own vehicles on this phone are kept.' : ''}</p>
   <button class="btn or block" id="jgo">Join as driver</button><button class="btn ghost block" id="jno" style="margin-top:8px">Not now</button>`, el => {
     $('#jno', el).onclick = closeSheet;
     $('#jgo', el).onclick = () => {
       if (S.vehicles.length >= MAXV && !V(v.id)) return toast(`This phone already has ${MAXV} vehicles`);
       const ex = V(v.id); if (ex) Object.assign(ex, v); else S.vehicles.push(Object.assign({ odoDate: today() }, v));
-      for (const x of p.docs || []) if (!S.docs.some(y => y.id === x.id)) S.docs.push(Object.assign({ vehicleId: v.id, fromOwner: true }, x));
-      if (!D(p.d.id)) S.drivers.push({ id: p.d.id, name: p.d.name, phone: p.d.phone, licenceExpiry: p.d.licenceExpiry, vehicleId: v.id });
-      S.profile.name = S.profile.name || p.d.name; S.profile.phone = S.profile.phone || p.d.phone;
-      S.owner = { name: p.o.n, phone: p.o.p }; S.me = { driverId: p.d.id, vehicleId: v.id }; S.ui.vehicle = v.id;
+      for (const x of (p.docs || []).map(r => SEC.cleanRecord(r)).filter(Boolean)) if (!S.docs.some(y => y.id === x.id)) S.docs.push(Object.assign(x, { vehicleId: v.id, fromOwner: true }));
+      if (!D(dId)) S.drivers.push({ id: dId, name: dn, phone: String(p.d.phone || '').slice(0, 30), licenceExpiry: /^\d{4}-\d{2}-\d{2}$/.test(p.d.licenceExpiry || '') ? p.d.licenceExpiry : '', vehicleId: v.id });
+      S.profile.name = S.profile.name || dn; S.profile.phone = S.profile.phone || String(p.d.phone || '').slice(0, 30);
+      S.owner = { name: String(own.n || '').slice(0, 80), phone: String(own.p || '').slice(0, 30) };
+      S.me = { driverId: dId, vehicleId: v.id, secret: k, kv: Number(p.d.kv) || 1, iid: p.iid };
+      S.usedInvites = (S.usedInvites || []).concat(p.iid).slice(-20); S.ui.vehicle = v.id;
       save(); closeSheet(); go('home'); toast('You are now set up as the driver 🚗');
     };
   });
 }
 const DRIVER_STORES = ['incidents', 'checks', 'fuel', 'trips', 'expenses', 'maint'];
-const unsentCount = () => S.owner ? DRIVER_STORES.reduce((n, k) => n + (S[k] || []).filter(r => r.byDriver && !r.sent).length, 0) : 0;
-function sendToOwner() {
-  if (!S.owner) return;
-  const pack = {}; let n = 0, lines = [];
-  for (const k of DRIVER_STORES) { const rs = (S[k] || []).filter(r => r.byDriver && !r.sent); if (rs.length) { pack[k] = rs.map(strip); n += rs.length; } }
-  if (!n) return toast('Nothing new to send');
+const driverRecs = () => S.owner ? DRIVER_STORES.flatMap(k => (S[k] || []).filter(r => r.byDriver && r.dstate !== 'acked').map(r => [k, r])) : [];
+const unsentCount = () => driverRecs().filter(([, r]) => !r.dstate || r.dstate === 'pending').length;
+const awaitingCount = () => driverRecs().filter(([, r]) => r.dstate === 'opened').length;
+async function sendToOwner() {
+  if (!S.owner || !S.me || !S.me.secret) return toast('Ask the owner for a new invite first');
+  const recs = driverRecs(); if (!recs.length) return toast('Everything has been received by the owner');
+  const pack = {}, lines = [];
+  for (const [k, r] of recs) (pack[k] = pack[k] || []).push(strip(r));
   const v = V(S.me.vehicleId) || {};
-  (pack.incidents || []).forEach(i => lines.push(`🚨 ${i.type} ${fdate(i.date)} ${i.time || ''} at ${i.location.split('\n')[0]} — injuries: ${i.injuries}, drivable: ${i.drivable}${i.picCount ? ', ' + i.picCount + ' photos (ask me to share)' : ''}\n   ${i.desc}`));
+  (pack.incidents || []).forEach(i => lines.push(`🚨 ${i.type} ${fdate(i.date)} ${i.time || ''} at ${String(i.location || '').split('\n')[0]} — injuries: ${i.injuries}, drivable: ${i.drivable}${i.picCount ? ', ' + i.picCount + ' photos (ask me to share)' : ''}\n   ${i.desc}`));
   (pack.checks || []).forEach(c => { const p = checkProblems(c); lines.push(`📋 Check ${fdate(c.date)}: ${p.length ? p.map(x => x.label + (x.s === 'missing' ? ' MISSING' : ' ⚠️')).join(', ') : 'all OK'}`); });
   (pack.fuel || []).forEach(f => lines.push(`⛽ Fuel ${fdate(f.date)}: ${num(f.litres)} L, ${money(f.cost)}${f.odo ? ', ' + km(f.odo) : ''}`));
   (pack.trips || []).forEach(t => lines.push(`🛣️ Trip ${fdate(t.date)}: ${(t.from ? t.from + ' → ' : '') + t.to}${t.endOdo && t.startOdo ? ', ' + km(t.endOdo - t.startOdo) : ''}`));
   (pack.expenses || []).forEach(e => lines.push(`💳 ${e.category} ${fdate(e.date)}: ${money(e.amount)}`));
   (pack.maint || []).forEach(m => lines.push(`🔧 ${m.title} ${fdate(m.date)}${m.cost ? ': ' + money(m.cost) : ''}`));
-  const link = APP_URL() + '#imp=' + b64e({ t: 'imp', from: S.me.driverId, by: S.profile.name, plate: v.plate || '', vid: S.me.vehicleId, r: pack });
-  const msg = `MyGarage update from ${S.profile.name || 'your driver'} — ${v.name || ''} ${v.plate || ''}\n${lines.join('\n')}\n\nTap to add to your MyGarage:\n${link}`;
+  const code = await SEC.signLink(S.me.secret, { t: 'imp', v: 2, from: S.me.driverId, kv: S.me.kv, ts: Date.now(), n: uid().replace(/-/g, ''), vid: S.me.vehicleId, plate: v.plate || '', by: S.profile.name, r: pack });
+  const msg = `MyGarage update from ${S.profile.name || 'your driver'} — ${v.name || ''} ${v.plate || ''}\n${lines.join('\n')}\n\nTap to add to your MyGarage:\n${APP_URL()}#imp=${code}`;
   window.open('https://wa.me/' + intl(S.owner.phone) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-  for (const k of DRIVER_STORES) (S[k] || []).forEach(r => { if (r.byDriver && !r.sent) r.sent = today(); });
-  save(); render();
+  for (const [, r] of recs) { r.dstate = 'opened'; r.openedAt = r.openedAt || today(); }
+  save(); render(); toast('Tap Send in WhatsApp. Items show “awaiting receipt” until the owner confirms.');
 }
-function importFromDriver(p) {
-  let vid = V(p.vid) ? p.vid : (S.vehicles.find(v => v.plate && p.plate && v.plate.replace(/\s/g, '').toLowerCase() === p.plate.replace(/\s/g, '').toLowerCase()) || {}).id;
-  if (!vid) return sheet(`<h2>⚠️ Vehicle not found</h2><p>This update is for <b>${esc(p.plate || 'a vehicle')}</b>, which is not on this phone. Open the link on the owner's phone.</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
-  let add = 0, dup = 0;
-  const label = { incidents: 'accident / incident reports', checks: "driver's checks", fuel: 'fuel', trips: 'trips', expenses: 'expenses', maint: 'maintenance' };
-  const summary = Object.entries(p.r || {}).map(([k, rs]) => `${rs.length} ${label[k] || k}`).join(', ');
-  sheet(`<h2>📥 Update from ${esc(p.by || 'your driver')}</h2><p>${esc(summary)} for <b>${esc(vname(vid))}</b>.</p><button class="btn or block" id="igo">Add to my records</button><button class="btn ghost block" id="ino" style="margin-top:8px">Ignore</button>`, el => {
+async function importFromDriver(code) {
+  const bad = m => sheet(`<h2>⚠️ Update not added</h2><p>${esc(m)}</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
+  let p;
+  try { p = await SEC.readSigned(code, x => { const d = D(x && x.from); return d && !d.revoked && d.secret && d.kv === x.kv ? d.secret : null; }); }
+  catch (e) { return bad(e.message); }
+  const d = D(p.from);
+  if (p.t !== 'imp' || p.v !== 2) return bad('Unrecognised update.');
+  if (!(Date.now() - p.ts < 30 * 864e5)) return bad('This update is more than 30 days old.');
+  const vid = d.vehicleId; if (!V(vid) || p.vid !== vid) return bad(`${d.name} is not assigned to that vehicle on this phone.`);
+  if ((d.seen || []).includes(p.n)) return sheet(`<h2>✅ Already added</h2><p>This update from ${esc(d.name)} was added before.</p><div class="grid2"><button class="btn ghost" id="ok">OK</button><button class="btn wa" id="rc">Re-send receipt</button></div>`, el => { $('#ok', el).onclick = closeSheet; $('#rc', el).onclick = () => { closeSheet(); sendReceipt(d, Object.values(p.r || {}).flat().map(r => r.id).filter(Boolean)); }; });
+  const incoming = []; const label = { incidents: 'accident / incident reports', checks: "driver's checks", fuel: 'fuel', trips: 'trips', expenses: 'expenses', maint: 'maintenance' };
+  for (const k of DRIVER_STORES) for (const r of (Array.isArray((p.r || {})[k]) ? p.r[k] : []).slice(0, 200)) { const c = SEC.cleanRecord(r); if (c) incoming.push([k, c]); }
+  if (!incoming.length) return bad('The update was empty.');
+  const summary = Object.entries(incoming.reduce((a, [k]) => (a[k] = (a[k] || 0) + 1, a), {})).map(([k, n]) => `${n} ${label[k]}`).join(', ');
+  sheet(`<h2>📥 Update from ${esc(d.name)}</h2><p>${esc(summary)} for <b>${esc(vname(vid))}</b>.</p><p class="small muted">✅ Security check passed: sent from ${esc(d.name)}'s linked phone.</p><button class="btn or block" id="igo">Add to my records</button><button class="btn ghost block" id="ino" style="margin-top:8px">Ignore</button>`, el => {
     $('#ino', el).onclick = closeSheet;
     $('#igo', el).onclick = () => {
-      for (const [k, rs] of Object.entries(p.r || {})) { if (!DRIVER_STORES.includes(k)) continue; S[k] = S[k] || [];
-        for (const r of rs) { if (S[k].some(x => x.id === r.id)) { dup++; continue; } const o = Object.assign({}, r, { vehicleId: vid, fromDriver: p.by || true }); delete o.byDriver; S[k].push(o); add++; bumpOdo(vid, k === 'trips' ? o.endOdo : o.odo, o.date); } }
-      const d = D(p.from); if (d) d.lastUpdate = today();
+      let add = 0, dup = 0; const ids = [];
+      for (const [k, r] of incoming) {
+        S[k] = S[k] || []; ids.push(r.id);
+        if (S[k].some(x => x.id === r.id)) { dup++; continue; }
+        const o = Object.assign(r, { vehicleId: vid, fromDriver: d.name }); if (['fuel', 'trips', 'checks', 'incidents'].includes(k)) o.driverId = d.id;
+        if (k === 'incidents') o.status = o.status && INC_STATUS.includes(o.status) ? o.status : 'Reported';
+        S[k].push(o); add++; bumpOdo(vid, k === 'trips' ? o.endOdo : o.odo, o.date);
+      }
+      d.seen = (d.seen || []).concat(p.n).slice(-200); d.lastUpdate = today();
       save(); closeSheet(); render(); toast(add ? `Added ${plural(add, 'record')}` + (dup ? ` (${dup} already here)` : '') : 'Already added before');
+      sheet(`<h2>📨 Confirm to ${esc(d.name)}?</h2><p>Send ${esc(d.name.split(' ')[0])} a receipt so their app knows the update arrived.</p><div class="grid2"><button class="btn ghost" id="rl">Later</button><button class="btn wa" id="rs">Send receipt</button></div>`, s => { $('#rl', s).onclick = closeSheet; $('#rs', s).onclick = () => { closeSheet(); sendReceipt(d, ids); }; });
     };
   });
 }
+async function sendReceipt(d, ids) {
+  if (!d.secret) return toast('Driver access was revoked');
+  const code = await SEC.signLink(d.secret, { t: 'ack', v: 2, did: d.id, kv: d.kv, ts: Date.now(), ids: ids.slice(0, 400) });
+  window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(`✅ I've received your MyGarage update (${ids.length} item${ids.length === 1 ? '' : 's'}). Tap to confirm on your phone:\n${APP_URL()}#ack=${code}`), '_blank', 'noopener');
+}
+async function readReceipt(code) {
+  try {
+    const p = await SEC.readSigned(code, x => S.me && x && x.did === S.me.driverId && x.kv === S.me.kv ? S.me.secret : null);
+    if (p.t !== 'ack') throw Error('Unrecognised receipt');
+    const ids = new Set(p.ids || []); let n = 0;
+    for (const k of DRIVER_STORES) (S[k] || []).forEach(r => { if (r.byDriver && ids.has(r.id) && r.dstate !== 'acked') { r.dstate = 'acked'; r.ackedAt = today(); n++; } });
+    save(); render(); toast(n ? `Owner confirmed ${plural(n, 'item')} ✅` : 'Already confirmed');
+  } catch (e) { sheet(`<h2>⚠️ Receipt not used</h2><p>${esc(e.message)}</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet); }
+}
 function handleLinkHash() {
-  const h = location.hash; if (!h) return;
-  const m = /^#(join|imp)=([\w-]+)/.exec(h); if (!m) return;
+  const m = /^#(join|imp|ack)=([\w.-]+)$/.exec(location.hash); if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);
-  let p; try { p = b64d(m[2]); } catch (e) { return toast('This link is damaged — ask for it to be sent again'); }
-  setTimeout(() => m[1] === 'join' ? joinAsDriver(p) : importFromDriver(p), 300);
+  setTimeout(() => {
+    if (m[1] === 'join') { let p; try { p = SEC.b64d(m[2]); } catch (e) { return toast('This link is damaged — ask for it to be sent again'); } joinAsDriver(p); }
+    else if (m[1] === 'imp') importFromDriver(m[2]); else readReceipt(m[2]);
+  }, 300);
 }
 function offerOwnerSend(what) {
   if (!S.owner) return;
-  sheet(`<h2>📤 Send to ${esc(S.owner.name || 'owner')}?</h2><p>${esc(what)} saved. Send it to ${esc(S.owner.name || 'the owner')} on WhatsApp now?</p><p class="small muted">${unsentCount()} update(s) waiting to be sent.</p><div class="grid2"><button class="btn ghost" id="ol">Later</button><button class="btn wa" id="os">Send now</button></div>`, el => {
+  sheet(`<h2>📤 Send to ${esc(S.owner.name || 'owner')}?</h2><p>${esc(what)} saved. Send it to ${esc(S.owner.name || 'the owner')} on WhatsApp now?</p><p class="small muted">${unsentCount()} waiting to send · ${awaitingCount()} awaiting the owner's receipt.</p><div class="grid2"><button class="btn ghost" id="ol">Later</button><button class="btn wa" id="os">Send now</button></div>`, el => {
     $('#ol', el).onclick = closeSheet; $('#os', el).onclick = () => { closeSheet(); sendToOwner(); };
   });
+}
+
+/* ---------- 03 encrypted driver document wallet ---------- */
+async function sendWallet(d) {
+  if (!d.secret || d.revoked) return toast('Invite the driver to the app first');
+  const v = V(d.vehicleId); if (!v) return toast('Assign a vehicle to this driver first');
+  const papers = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership', 'Hackney permit'].map(t => latestDoc(v.id, t)).filter(x => x && x.att);
+  const own = S.ddocs.filter(x => x.driverId === d.id && x.att);
+  const items = [...papers.map(x => ['doc', x, x.type]), ...own.map(x => ['dd', x, x.type])];
+  if (!items.length) return toast('Attach photos of the papers first (Vehicle Wallet / Driver Documents)');
+  sheet(`<h2>🔐 Wallet for ${esc(d.name)}</h2><p class="small muted">An encrypted file only ${esc(d.name.split(' ')[0])}'s linked phone can open. It stops opening after the time you choose; send a new one to renew.</p>
+  <div class="list">${items.map(([t, x, l], i) => `<label class="item"><input type="checkbox" class="wsel" value="${i}" checked style="width:20px;height:20px"><div class="grow"><div class="t">${esc(l)}</div><div class="small muted">${x.expiry ? 'expires ' + fdate(x.expiry) : ''}</div></div></label>`).join('')}</div>
+  <label class="f" style="margin-top:8px">Valid for<select id="wh"><option value="24">24 hours</option><option value="48" selected>48 hours</option></select></label>
+  <button class="btn or block" id="wgo">Create & share wallet file</button>`, el => {
+    $('#wgo', el).onclick = async () => {
+      const sel = $$('.wsel', el).filter(c => c.checked).map(c => items[+c.value]); if (!sel.length) return toast('Choose at least one paper');
+      $('#wgo', el).disabled = true; $('#wgo', el).textContent = 'Encrypting…';
+      try {
+        const docs = []; let size = 0;
+        for (const [, x, l] of sel) { const b = await FILES.get(x.att.id); if (!b) continue; size += b.size; if (size > 15e6) throw Error('Too many large files — choose fewer'); docs.push({ label: l, ref: x.ref || '', expiry: x.expiry || '', mime: b.type || x.att.type, data: await SEC.blobToB64(b) }); }
+        d.walletVer = (d.walletVer || 0) + 1; const hrs = +$('#wh', el).value;
+        const pack = { t: 'wallet', v: 1, ver: d.walletVer, did: d.id, kv: d.kv, plate: v.plate || '', vname: v.name, owner: S.profile.name, iat: Date.now(), exp: Date.now() + hrs * 3600e3, docs };
+        const e = await SEC.encJSON(await SEC.walletKey(d.secret, d.id, d.kv), pack);
+        const name = `MyGarage-wallet-${(v.plate || 'car').replace(/\W/g, '')}-v${d.walletVer}.json`;
+        const file = new File([JSON.stringify({ fmt: 'mgw1', did: d.id, kv: d.kv, ver: d.walletVer, iv: e.iv, ct: e.ct })], name, { type: 'application/json' });
+        d.walletSent = { ver: d.walletVer, exp: pack.exp, date: today() }; save();
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'MyGarage wallet', text: `Wallet for ${v.plate || v.name} — open it in MyGarage → Vehicle Wallet. Valid ${hrs} h.` });
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Saved — send this file to the driver on WhatsApp'); }
+        closeSheet(); render();
+      } catch (x) { if (x.name !== 'AbortError') toast(x.message || 'Could not create the wallet'); $('#wgo', el).disabled = false; $('#wgo', el).textContent = 'Create & share wallet file'; }
+    };
+  });
+}
+async function openWalletPack() {
+  const blob = await FILES.get('wallet-' + S.me.driverId); if (!blob) return null;
+  const f = JSON.parse(await blob.text());
+  const pack = await SEC.decJSON(await SEC.walletKey(S.me.secret, S.me.driverId, S.me.kv), f);
+  if (!(pack.exp > Date.now())) { await FILES.del('wallet-' + S.me.driverId); S.me.wallet = { expired: true, ver: pack.ver }; save(); return null; }
+  return pack;
+}
+function driverWalletCard() {
+  if (!S.me) return '';
+  const w = S.me.wallet, ok = w && !w.expired && w.exp > Date.now();
+  return `<div class="card" style="border:2px solid #0891b2"><b>🔐 Owner's document wallet</b><div class="small muted" style="margin:4px 0 8px">${ok ? `Version ${w.ver} · opens until ${new Date(w.exp).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : w && (w.expired || w.exp <= Date.now()) ? 'Expired — ask the owner to send a new wallet file.' : 'Ask the owner to send your wallet file on WhatsApp, then open it here.'}</div>
+  <div class="grid2">${ok ? '<button class="btn" id="wopen">👮 Show papers</button>' : ''}<label class="btn ghost" style="cursor:pointer">📂 Open wallet file<input type="file" id="wfile" accept=".json,application/json,text/plain,*/*" hidden></label></div></div>`;
+}
+function wireDriverWallet(el) {
+  if (!S.me) return;
+  const f = $('#wfile', el);
+  if (f) f.onchange = async () => {
+    try {
+      const text = await f.files[0].text(), o = JSON.parse(text);
+      if (o.fmt !== 'mgw1') throw Error('This is not a MyGarage wallet file');
+      if (o.did !== S.me.driverId) throw Error('This wallet was made for a different driver');
+      if (o.kv !== S.me.kv) throw Error('This wallet is from an old or revoked link — ask the owner for a new invite');
+      const pack = await SEC.decJSON(await SEC.walletKey(S.me.secret, S.me.driverId, S.me.kv), o).catch(() => { throw Error('This wallet failed its security check'); });
+      if (!(pack.exp > Date.now())) throw Error('This wallet file has expired — ask for a new one');
+      if (S.me.wallet && pack.ver < S.me.wallet.ver) throw Error('You already have a newer wallet (version ' + S.me.wallet.ver + ')');
+      await FILES.put('wallet-' + S.me.driverId, new Blob([text], { type: 'application/json' }));
+      S.me.wallet = { ver: pack.ver, exp: pack.exp, iat: pack.iat, count: pack.docs.length }; save(); render(); toast('Wallet saved — ' + plural(pack.docs.length, 'paper'));
+    } catch (e) { toast(e.message); }
+  };
+  if ($('#wopen', el)) $('#wopen', el).onclick = async () => {
+    try {
+      const pack = await openWalletPack(); if (!pack) { render(); return toast('Wallet expired — ask the owner for a new one'); }
+      const urls = pack.docs.map(x => /^image\//.test(x.mime) ? URL.createObjectURL(SEC.b64ToBlob(x.data, x.mime)) : '');
+      sheet(`<h2>👮 ${esc(pack.plate || pack.vname)}</h2><p class="small muted">From ${esc(pack.owner || 'owner')} · valid until ${new Date(pack.exp).toLocaleString('en-GB')}</p><div class="gallery">${pack.docs.map((x, i) => `<div><b>${esc(x.label)}</b> ${x.expiry ? docChip(x.expiry) : ''}${urls[i] ? `<img alt="${esc(x.label)}" src="${urls[i]}" style="margin-top:6px">` : `<div class="card" style="margin-top:6px"><button class="btn" data-pdf="${i}">Open ${esc(x.label)}</button></div>`}</div>`).join('')}</div><button class="btn ghost block" id="wc" style="margin-top:10px">Close</button>`, s => {
+        $$('[data-pdf]', s).forEach(b => b.onclick = () => { const x = pack.docs[+b.dataset.pdf], u = URL.createObjectURL(SEC.b64ToBlob(x.data, x.mime)); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); });
+        $('#wc', s).onclick = () => { urls.forEach(u => u && URL.revokeObjectURL(u)); closeSheet(); };
+      });
+    } catch (e) { toast('Could not open the wallet'); }
+  };
 }
 
 /* ---------- Renewals & Verify (Robotik Connect, phase 1) ---------- */
@@ -838,7 +957,7 @@ SVC.renew = el => {
   <label class="f">Notes<input id="rnote" placeholder="e.g. NIN-linked phone ready; car available for inspection on Saturday"></label>
   ${CONNECT.on() ? '<button class="btn or block" id="rsend">📨 Send renewal request</button>' : '<button class="btn wa block" id="rsend">Request renewal on WhatsApp</button>'}
   <p class="small muted">Government and insurer fees are passed through at cost; Robotik Fix's service charge is shown separately in the quote. Since Sept 2025 licence renewals need your Payer ID and NIN — have them ready.</p></div>
-  <h3>My renewal requests</h3><div class="card list">${S.renewals.filter(r => !curV() || r.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date)).map(r => { const i = RENEW_STAGES.indexOf(r.status); return `<div class="item tap" data-rn="${r.id}"><div class="ic">🔁</div><div class="grow"><div class="t">${esc(r.items.map(k => (RENEW_ITEMS.find(x => x[0] === k) || [, k])[1].split(' (')[0]).join(', '))}</div><div class="small muted">${esc(vname(r.vehicleId))} · ${fdate(r.date)}${r.amount ? ' · ' + money(r.amount) : ''}</div><div class="bar" style="margin-top:6px"><i style="width:${(i + 1) / RENEW_STAGES.length * 100}%;background:${r.status === 'Delivered' ? '#16884a' : '#f27a1a'}"></i></div><div class="small" style="margin-top:3px">${esc(r.status)}</div></div></div>`; }).join('') || empty('🔁', 'No renewal requests yet')}</div>
+  <div class="row between"><h3>My renewal requests</h3>${CONNECT.on() ? '<button class="btn ghost sm" id="rsync">⟳ Update</button>' : ''}</div><div class="card list">${S.renewals.filter(r => !curV() || r.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date)).map(r => { const ss = r.serverStatus, i = ss ? RENEW_STAGES.indexOf(ss) : -1; return `<div class="item tap" data-rn="${r.id}"><div class="ic">🔁</div><div class="grow"><div class="t">${esc((r.items || []).map(k => (RENEW_ITEMS.find(x => x[0] === k) || [, k])[1].split(' (')[0]).join(', '))}</div><div class="small muted">${esc(vname(r.vehicleId))} · ${fdate(r.date)} · via ${esc(r.via || 'WhatsApp')}</div>${ss ? `<div class="bar" style="margin-top:6px"><i style="width:${(i + 1) / RENEW_STAGES.length * 100}%;background:${ss === 'Delivered' ? '#16884a' : '#f27a1a'}"></i></div><div class="small" style="margin-top:3px">${chip('Robotik Fix: ' + ss, ss === 'Delivered' ? 'green' : 'blue')}${r.serverAmount ? ' · ' + money(r.serverAmount) : ''}</div>` : `<div class="small" style="margin-top:3px">${r.status === 'Cancelled' ? chip('Cancelled', 'grey') : r.ownerDone ? chip('Papers received (your record)', 'green') : chip('Awaiting confirmation from Robotik Fix', 'amber')}</div>`}</div></div>`; }).join('') || empty('🔁', 'No renewal requests yet')}</div>
   <h3>Verify papers yourself</h3><div class="card"><p class="small muted">Free official checks. Your plate (${esc(v.plate || 'not set')}) is copied so you can paste it.</p>
   <div class="grid2"><a class="btn" data-ver="https://askniid.org/" href="#">🛡️ Insurance on NIID</a><a class="btn" data-ver="https://verify.autoreg.ng/" href="#">🪪 Plate on AutoReg</a></div>
   <div class="grid2" style="margin-top:8px"><a class="btn ghost" data-ver="https://portal.autoreg.ng/" href="#">Renew myself on AutoReg</a><a class="btn ghost" href="tel:*565*11%23">📞 USSD *565*11#</a></div>
@@ -857,18 +976,19 @@ SVC.renew = el => {
       S.renewals.push(req); save(); SVC.renew(el);
     } catch (e) { toast(e.message); }
   };
+  if ($('#rsync', el)) $('#rsync', el).onclick = async () => { try { const d = await CONNECT.call('/v1/renewals'); for (const x of d.requests || []) { const r = S.renewals.find(y => y.remoteId === x.id); if (r && RENEW_STAGES.concat('Cancelled').includes(x.status)) { r.serverStatus = x.status; r.serverAmount = x.amount; } } save(); SVC.renew(el); toast('Updated from Robotik Fix'); } catch (e) { toast(e.message); } };
   $$('[data-rn]', el).forEach(r => r.onclick = () => {
-    const q = S.renewals.find(x => x.id === r.dataset.rn), i = RENEW_STAGES.indexOf(q.status), next = RENEW_STAGES[i + 1];
-    sheet(`<h2>🔁 Renewal · ${esc(vname(q.vehicleId))}</h2><p class="muted">${fdate(q.date)} · ${esc(q.delivery || '')}</p>
-    <div class="list">${RENEW_STAGES.map((s, j) => `<div class="item"><div class="ic" style="background:${j <= i ? 'var(--greenbg)' : 'var(--line)'}">${j <= i ? '✅' : '○'}</div><div class="grow"><div class="t" style="font-weight:${j === i ? 800 : 500}">${s}</div></div></div>`).join('')}</div>
-    <label class="f" style="margin-top:10px">Quoted / paid amount (₦)<input id="ra" type="number" value="${esc(q.amount || '')}"></label>
-    <div class="grid2">${next ? `<button class="btn" id="rnx">Mark ${next.toLowerCase()}</button>` : ''}<button class="btn wa" id="rwa">Ask Robotik Fix</button>
-    ${['Ready', 'Delivered'].includes(q.status) ? '<button class="btn or" id="rpap">Save new papers</button>' : ''}<button class="btn ghost" id="rdl" style="color:var(--red)">Delete</button></div>`, s => {
-      const keep = () => { q.amount = num($('#ra', s).value) || q.amount; };
-      if ($('#rnx', s)) $('#rnx', s).onclick = () => { keep(); q.status = next; save(); closeSheet(); render(); toast('Marked ' + next.toLowerCase()); };
-      $('#rwa', s).onclick = () => window.open(waLink(`Hello Robotik Fix, any update on my renewal (${q.items.join(', ')}) for ${vehicleLine(V(q.vehicleId), true)}? Status in my app: ${q.status}.`), '_blank', 'noopener');
-      if ($('#rpap', s)) $('#rpap', s).onclick = () => { keep(); save(); closeSheet(); const t = RENEW_ITEMS.find(x => x[0] === q.items[0])[2] || 'Other'; openForm('doc', null, { vehicleId: q.vehicleId, type: DOC_TYPES.find(x => x.startsWith(t.split(' (')[0])) || 'Other', issuer: /Insurance/.test(t) ? '' : 'AutoReg / Lagos MVAA', issueDate: today(), expiry: addMonths(today(), 12), cost: q.amount }); };
-      $('#rdl', s).onclick = () => { if (!confirm('Delete this renewal request?')) return; S.renewals = S.renewals.filter(x => x.id !== q.id); save(); closeSheet(); render(); };
+    const q = S.renewals.find(x => x.id === r.dataset.rn);
+    sheet(`<h2>🔁 Renewal · ${esc(vname(q.vehicleId))}</h2><p class="muted">${fdate(q.date)} · ${esc(q.delivery || '')} · via ${esc(q.via || 'WhatsApp')}</p>
+    <div class="card" style="background:var(--bg)"><b>Status from Robotik Fix</b><div style="margin-top:4px">${q.serverStatus ? chip(q.serverStatus, 'blue') + (q.serverAmount ? ' · ' + money(q.serverAmount) : '') : '<span class="small muted">Not confirmed yet. Payment and delivery status can only be confirmed by Robotik Fix through the workshop system.</span>'}</div></div>
+    <label class="f" style="margin-top:10px">Your notes (e.g. price Robotik Fix quoted on WhatsApp)<textarea id="rmn" placeholder="Not a confirmed status">${esc(q.myNote || '')}</textarea></label>
+    <div class="grid2"><button class="btn ghost" id="rsn">Save note</button><button class="btn wa" id="rwa">Ask Robotik Fix</button>
+    ${q.status !== 'Cancelled' && !q.ownerDone ? '<button class="btn or" id="rpap">I have the new papers</button><button class="btn ghost" id="rcx">Cancel request</button>' : ''}<button class="btn ghost" id="rdl" style="color:var(--red)">Delete</button></div>`, s => {
+      $('#rsn', s).onclick = () => { q.myNote = $('#rmn', s).value.trim().slice(0, 1000); save(); closeSheet(); render(); toast('Note saved'); };
+      $('#rwa', s).onclick = () => window.open(waLink(`Hello Robotik Fix, any update on my renewal (${(q.items || []).join(', ')}) for ${vehicleLine(V(q.vehicleId), true)}? Sent ${fdate(q.date)}.`), '_blank', 'noopener');
+      if ($('#rpap', s)) $('#rpap', s).onclick = () => { q.ownerDone = today(); save(); closeSheet(); const t = (RENEW_ITEMS.find(x => x[0] === (q.items || [])[0]) || [])[2] || 'Other'; openForm('doc', null, { vehicleId: q.vehicleId, type: DOC_TYPES.find(x => x.startsWith(t.split(' (')[0])) || 'Other', issuer: /Insurance/.test(t) ? '' : 'AutoReg / Lagos MVAA', issueDate: today(), expiry: addMonths(today(), 12) }); };
+      if ($('#rcx', s)) $('#rcx', s).onclick = async () => { if (!confirm('Cancel this renewal request?')) return; if (q.remoteId && CONNECT.on()) { try { await CONNECT.call('/v1/renewals/' + q.remoteId + '/status', 'POST', { status: 'Cancelled' }); } catch (e) { return toast(e.message); } } q.status = 'Cancelled'; save(); closeSheet(); render(); if (!q.remoteId) window.open(waLink(`Hello Robotik Fix, please cancel my renewal request of ${fdate(q.date)} for ${vehicleLine(V(q.vehicleId), true)}.`), '_blank', 'noopener'); };
+      $('#rdl', s).onclick = () => { if (!confirm('Delete this renewal request from your phone?')) return; S.renewals = S.renewals.filter(x => x.id !== q.id); save(); closeSheet(); render(); };
     });
   });
 };
@@ -939,7 +1059,7 @@ function incidentForm(rec, pre) {
         witness: { name: f.wName.value.trim(), phone: f.wPhone.value.trim() }, pics
       });
       if (isNew) { o.id = uid(); o.created = new Date().toISOString(); o.status = 'Reported'; o.reporter = S.profile.name || ''; if (S.owner) o.byDriver = true; (S.incidents = S.incidents || []).push(o); }
-      else if (o.byDriver && o.sent) o.sent = '';
+      else if (o.byDriver) { o.dstate = 'pending'; }
       save(); closeSheet(); go('svc', 'incidents', o.id);
       toast('Report saved');
       if (S.owner && o.byDriver) setTimeout(() => offerOwnerSend('Accident / incident report'), 400);
@@ -1003,7 +1123,108 @@ SVC.incidents = el => {
   el.innerHTML = `<button class="btn red block" id="inew" style="font-size:16px;padding:14px">🚨 Report an accident or incident</button>
   <div style="margin-top:12px">${incCard()}</div>
   <div class="grid3"><div class="kpi"><span>Open</span><b>${rows.filter(i => i.status !== 'Closed').length}</b></div><div class="kpi"><span>This year</span><b>${yr.length}</b></div><div class="kpi"><span>Repair cost (yr)</span><b>${money(yr.reduce((s, i) => s + num(i.cost || i.estimate), 0))}</b></div></div>
-  <h3>Reports</h3><div class="card list">${rows.map(i => `<div class="item tap" data-inc="${i.id}"><div class="ic" style="background:${i.status === 'Closed' ? 'var(--greenbg)' : 'var(--redbg)'}">${i.status === 'Closed' ? '✅' : '🚨'}</div><div class="grow"><div class="t">${esc(i.type)}</div><div class="small muted">${esc(vname(i.vehicleId))} · ${fdate(i.date)} · ${esc(i.location.split('\n')[0].slice(0, 40))}</div><div class="small">${chip(i.status, i.status === 'Closed' ? 'green' : 'red')} ${i.injuries !== 'None' ? chip('Injuries: ' + i.injuries, 'amber') : ''} ${i.fromDriver ? chip('From driver', 'blue') : ''} ${i.byDriver && !i.sent ? chip('Not sent to owner', 'amber') : ''}</div></div></div>`).join('') || empty('🛡️', 'No accidents or incidents recorded. Drive safe!')}</div>`;
+  <h3>Reports</h3><div class="card list">${rows.map(i => `<div class="item tap" data-inc="${i.id}"><div class="ic" style="background:${i.status === 'Closed' ? 'var(--greenbg)' : 'var(--redbg)'}">${i.status === 'Closed' ? '✅' : '🚨'}</div><div class="grow"><div class="t">${esc(i.type)}</div><div class="small muted">${esc(vname(i.vehicleId))} · ${fdate(i.date)} · ${esc(i.location.split('\n')[0].slice(0, 40))}</div><div class="small">${chip(i.status, i.status === 'Closed' ? 'green' : 'red')} ${i.injuries !== 'None' ? chip('Injuries: ' + i.injuries, 'amber') : ''} ${i.fromDriver ? chip('From driver', 'blue') : ''} ${i.byDriver ? (i.dstate === 'acked' ? chip('Owner received', 'green') : i.dstate === 'opened' ? chip('Awaiting owner receipt', 'amber') : chip('Not sent to owner', 'amber')) : ''}</div></div></div>`).join('') || empty('🛡️', 'No accidents or incidents recorded. Drive safe!')}</div>`;
   $('#inew', el).onclick = () => incidentForm();
   $$('[data-inc]', el).forEach(r => r.onclick = () => go('svc', 'incidents', r.dataset.inc));
 };
+
+/* ---------- 01 lock screen, profiles, PIN ---------- */
+function renderLock(view) {
+  const p = SEC.active(), others = SEC.profiles().filter(x => x.id !== p.id);
+  const tries = +(localStorage.getItem('mg3-tries:' + p.id) || 0), waitUntil = +(localStorage.getItem('mg3-wait:' + p.id) || 0);
+  view.innerHTML = `<div style="max-width:380px;margin:30px auto;text-align:center"><img src="logo-tile.png" alt="" style="width:76px;height:76px;border-radius:20px;background:#fff;box-shadow:0 10px 24px -12px rgba(45,40,120,.6)">
+  <h2 style="margin-top:14px">🔒 ${esc(p.name)}</h2><p class="muted small">This profile is locked and its records are encrypted on this phone.</p>
+  <form id="lk" class="card" style="text-align:left"><label class="f">PIN<input id="lpin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" style="font-size:22px;letter-spacing:6px;text-align:center"></label>
+  <button class="btn or block" id="lgo">Unlock</button><p id="lmsg" class="small" style="color:var(--red);min-height:1em"></p></form>
+  ${others.length ? `<div class="card" style="text-align:left"><b>Switch profile</b>${others.map(o => `<button class="btn ghost block" data-sw="${o.id}" style="margin-top:8px">${o.lock ? '🔒 ' : '👤 '}${esc(o.name)}</button>`).join('')}</div>` : ''}
+  <button class="btn ghost block" id="lnew">＋ New profile on this phone</button>
+  <button class="btn ghost block" id="lforgot" style="margin-top:8px;color:var(--red)">Forgot PIN — erase this profile</button></div>`;
+  const msg = $('#lmsg', view);
+  if (waitUntil > Date.now()) msg.textContent = `Too many wrong tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} s.`;
+  $('#lk', view).onsubmit = async e => {
+    e.preventDefault(); if (+(localStorage.getItem('mg3-wait:' + p.id) || 0) > Date.now()) return;
+    $('#lgo', view).disabled = true; $('#lgo', view).textContent = 'Checking…';
+    const data = await SEC.unlock($('#lpin', view).value).catch(() => null);
+    if (!data && SEC.st.locked) {
+      const t = (+(localStorage.getItem('mg3-tries:' + p.id) || 0)) + 1; localStorage.setItem('mg3-tries:' + p.id, t);
+      if (t >= 5) localStorage.setItem('mg3-wait:' + p.id, Date.now() + Math.min(300, 30 * 2 ** (t - 5)) * 1000);
+      $('#lgo', view).disabled = false; $('#lgo', view).textContent = 'Unlock'; msg.textContent = 'Wrong PIN' + (t >= 5 ? ' — please wait before trying again' : ''); return;
+    }
+    localStorage.removeItem('mg3-tries:' + p.id); localStorage.removeItem('mg3-wait:' + p.id);
+    S = normalize(data); render(); handleLinkHash(); setTimeout(() => { popupReminders(false); deviceNotify(); }, 600);
+  };
+  $$('[data-sw]', view).forEach(b => b.onclick = () => SEC.setActive(b.dataset.sw));
+  $('#lnew', view).onclick = () => newProfile();
+  $('#lforgot', view).onclick = async () => { if (prompt(`Type ERASE to permanently delete "${p.name}" and all its records and photos on this phone`) !== 'ERASE') return; await SEC.eraseProfile(p.id); location.reload(); };
+}
+function newProfile() {
+  sheet(`<h2>👤 New profile</h2><p class="small muted">Each profile keeps its own vehicles, records and photos. Use one per person sharing this phone.</p><form id="np"><label class="f">Name<input name="n" maxlength="40" placeholder="e.g. Tunde's cars" required></label><button class="btn or block">Create and switch</button></form>`, el => {
+    $('#np', el).onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return; const ps = SEC.profiles(); const id = 'p' + uid().replace(/-/g, '').slice(0, 10); ps.push({ id, name: n.slice(0, 40), created: new Date().toISOString() }); SEC.saveProfiles(ps); SEC.setActive(id); };
+  });
+}
+function securityCardHTML() {
+  const p = SEC.active(), ps = SEC.profiles();
+  return `<div class="card"><h3 style="margin-top:0">🔐 Security & profiles</h3>
+  <p class="small">Profile: <b>${esc(p.name)}</b> ${p.lock ? chip('PIN on · encrypted', 'green') : chip('No PIN', 'amber')}${p.cloudUid ? ' ' + chip('Linked to cloud account', 'blue') : ''}</p>
+  <div class="grid2">${p.lock ? '<button class="btn" id="spin">Change PIN</button><button class="btn ghost" id="slock">🔒 Lock now</button><button class="btn ghost" id="sunpin">Remove PIN</button>' : '<button class="btn or" id="spin">Set a PIN (encrypts this profile)</button>'}<button class="btn ghost" id="sren">Rename profile</button></div>
+  <div style="margin-top:10px"><b class="small">Profiles on this phone</b>${ps.map(x => `<div class="row between" style="margin-top:6px"><span>${x.lock ? '🔒' : '👤'} ${esc(x.name)}${x.id === p.id ? ' <span class="small muted">(this one)</span>' : ''}</span>${x.id === p.id ? '' : `<button class="btn ghost sm" data-swp="${x.id}">Switch</button>`}</div>`).join('')}<button class="btn ghost block" id="sadd" style="margin-top:8px">＋ Add profile</button></div></div>
+  <div class="card"><h3 style="margin-top:0">💾 Backup</h3><p class="small muted">The full backup is one encrypted file with your records <b>and</b> photos, receipts and PDFs. Keep it somewhere safe (Google Drive, email to yourself). You need the backup password to restore it.${S.settings.lastFullBackup ? ' Last full backup: ' + fdate(S.settings.lastFullBackup) + '.' : ''}</p>
+  <div class="grid2"><button class="btn or" id="sfull">🔐 Full backup</button><button class="btn ghost" id="srest">⬆️ Restore</button></div>
+  <button class="btn ghost block" id="squick" style="margin-top:8px">Records only (no photos, not encrypted)</button>
+  ${(() => { try { return localStorage.getItem(LEGACY) && !S.settings.legacyImported ? '<button class="btn ghost block" id="slg" style="margin-top:8px">Import earlier MyGarage (v2) records</button>' : ''; } catch (e) { return ''; } })()}</div>
+  <div class="card"><h3 style="margin-top:0">🗑️ Erase</h3><p class="small muted">Erasing removes records, photos, files, wallet and saved sign-in from this phone. It cannot be undone.</p>
+  <div class="grid2"><button class="btn ghost" id="serase" style="color:var(--red)">Erase this profile</button><button class="btn red" id="sall">Erase everything</button></div></div>`;
+}
+function pinSheet(title, after) {
+  sheet(`<h2>${title}</h2><p class="small muted">6–12 digits. If you forget it, this profile can only be erased — make a full backup first.</p><form id="ps"><label class="f">New PIN<input name="a" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><label class="f">Repeat PIN<input name="b" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><button class="btn or block">Save PIN</button></form>`, el => {
+    $('#ps', el).onsubmit = async e => { e.preventDefault(); const a = e.target.a.value, b = e.target.b.value; if (!/^\d{6,12}$/.test(a)) return toast('Use 6 to 12 digits'); if (/^(\d)\1+$/.test(a) || '01234567890123'.includes(a) || '98765432109876'.includes(a)) return toast('Too easy to guess'); if (a !== b) return toast('PINs do not match');
+      e.target.querySelector('button').disabled = true; e.target.querySelector('button').textContent = 'Encrypting…';
+      try { await SEC.setPin(a, S); closeSheet(); toast('PIN set — this profile is now encrypted'); after && after(); render(); } catch (x) { toast('Could not set PIN'); e.target.querySelector('button').disabled = false; } };
+  });
+}
+function passSheet(title, confirm2, cb) {
+  sheet(`<h2>${title}</h2><form id="pw"><label class="f">Backup password (at least 10 characters)<input name="a" type="password" autocomplete="new-password"></label>${confirm2 ? '<label class="f">Repeat password<input name="b" type="password" autocomplete="new-password"></label>' : ''}<button class="btn or block">Continue</button><p class="small muted" id="pwm"></p></form>`, el => {
+    $('#pw', el).onsubmit = async e => { e.preventDefault(); const a = e.target.a.value; if (a.length < 10) return toast('At least 10 characters'); if (confirm2 && a !== e.target.b.value) return toast('Passwords do not match');
+      const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Working…'; try { await cb(a, $('#pwm', el)); } catch (x) { toast(x.message || 'Failed'); } btn.disabled = false; btn.textContent = 'Continue'; };
+  });
+}
+function attIds(o, out = new Set()) {
+  if (Array.isArray(o)) o.forEach(x => attIds(x, out));
+  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if ((k === 'att' || k === 'photo') && v && v.id) out.add(v.id); else if (k === 'pics' && Array.isArray(v)) v.forEach(x => x && x.id && out.add(x.id)); else if (typeof v === 'object') attIds(v, out); }
+  return out;
+}
+function fullBackup() {
+  passSheet('🔐 Full encrypted backup', true, async (pass, m) => {
+    const ids = [...attIds(coreData())]; if (S.me) ids.push('wallet-' + S.me.driverId);
+    const files = {}; let i = 0, bytes = 0;
+    for (const id of ids) { m.textContent = `Packing files ${++i}/${ids.length}…`; const b = await FILES.get(id).catch(() => null); if (b) { bytes += b.size; files[id] = { type: b.type, b64: await SEC.blobToB64(b) }; } }
+    m.textContent = 'Encrypting…';
+    const env = await SEC.encryptWithPass(pass, { fmt: 'mgfull1', saved: new Date().toISOString(), data: coreData(), files });
+    download(`mygarage-full-backup-${today()}.mgbak`, JSON.stringify(Object.assign({ fmt: 'mgfull1', app: 'Robotik MyGarage', v: VERSION }, env)), 'application/octet-stream');
+    S.settings.lastFullBackup = today(); save(); closeSheet(); render(); toast(`Backup saved: ${Object.keys(files).length} files, ${(bytes / 1048576).toFixed(1)} MB`);
+  });
+}
+function restoreFull(env) {
+  passSheet('⬆️ Restore full backup', false, async (pass, m) => {
+    let payload; try { payload = await SEC.decryptWithPass(pass, env); } catch (e) { throw Error('Wrong password or damaged file'); }
+    if (S.vehicles.length && !confirm('Replace the records on this phone with this backup?')) return;
+    const data = SEC.cleanData(payload.data); let n = 0;
+    for (const [id, f] of Object.entries(payload.files || {})) { if (!SEC.ID_RE.test(id) || !f || typeof f.b64 !== 'string') continue; m.textContent = `Restoring files ${++n}…`; await FILES.put(id, SEC.b64ToBlob(f.b64, /^[\w.+-]+\/[\w.+-]+$/.test(f.type || '') ? f.type : 'application/octet-stream')); }
+    applyData(Object.assign({}, payload.data, data)); save(); closeSheet(); nav.page = 'home'; render(); toast(`Restored with ${plural(n, 'file')}`);
+  });
+}
+function wireSecurityCard(el) {
+  const p = SEC.active();
+  $('#spin', el).onclick = () => pinSheet(p.lock ? 'Change PIN' : '🔐 Set a PIN', null);
+  if ($('#slock', el)) $('#slock', el).onclick = () => { try { sessionStorage.removeItem('mg3-session'); } catch (e) { } location.reload(); };
+  if ($('#sunpin', el)) $('#sunpin', el).onclick = async () => { if (!confirm('Remove the PIN? Records and photos on this phone will no longer be encrypted.')) return; await SEC.removePin(S); toast('PIN removed'); render(); };
+  $('#sren', el).onclick = () => { const n = prompt('Profile name', p.name); if (!n) return; const ps = SEC.profiles(); ps.find(x => x.id === p.id).name = n.trim().slice(0, 40); SEC.saveProfiles(ps); render(); };
+  $$('[data-swp]', el).forEach(b => b.onclick = () => SEC.setActive(b.dataset.swp));
+  $('#sadd', el).onclick = () => newProfile();
+  $('#sfull', el).onclick = fullBackup;
+  $('#srest', el).onclick = restoreBackup;
+  $('#squick', el).onclick = () => download('mygarage-records-' + today() + '.json', JSON.stringify({ format: 'mygarage-v3', saved: new Date().toISOString(), data: coreData() }, null, 1), 'application/json');
+  if ($('#slg', el)) $('#slg', el).onclick = () => { try { importLegacy(JSON.parse(localStorage.getItem(LEGACY))); } catch (e) { toast('Could not read earlier records'); } };
+  $('#serase', el).onclick = async () => { if (prompt(`Type ERASE to delete the profile "${p.name}", its records, photos and files from this phone`) !== 'ERASE') return; signOut(); await SEC.eraseProfile(p.id); location.reload(); };
+  $('#sall', el).onclick = async () => { if (prompt('Type ERASE ALL to delete every MyGarage profile, record, photo, file and cached app data on this phone') !== 'ERASE ALL') return; signOut(); await SEC.eraseEverything(); location.reload(); };
+}

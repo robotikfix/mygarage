@@ -55,8 +55,8 @@ Deno.serve(async (req) => {
     // POST /v1/renewals/{id}/status — staff move a request along (RLS enforces staff-only, owner may cancel)
     const m = path.match(/^\/v1\/renewals\/([0-9a-f-]{36})\/status$/);
     if (req.method === 'POST' && m) {
-      const { error } = await db.from('rc_events').insert({ request_id: m[1], status: String(body.status), note: body.note ? String(body.note).slice(0, 2000) : null, amount: body.amount ?? null });
-      if (error) return reply({ error: 'Not allowed or invalid status' }, 403); return reply({ ok: true });
+      const { error } = await db.from('rc_events').insert({ request_id: m[1], status: String(body.status), note: body.note ? String(body.note).slice(0, 2000) : null, amount: typeof body.amount === 'number' ? body.amount : null, payment_ref: body.payment_ref ? String(body.payment_ref).slice(0, 120) : null });
+      if (error) return reply({ error: error.message.includes('payment') || error.message.includes('Invalid status') || error.message.includes('quote') ? error.message : 'Not allowed' }, 403); return reply({ ok: true });
     }
     // POST /v1/verify/insurance  and  /v1/verify/plate — links now, API when a partner is live
     if (req.method === 'POST' && (path === '/v1/verify/insurance' || path === '/v1/verify/plate')) {

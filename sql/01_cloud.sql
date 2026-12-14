@@ -1,0 +1,16 @@
+begin;
+do $$ begin if to_regclass('public.rf_db_identity') is not null or to_regclass('public.rf_records') is not null or to_regclass('public.fc_fleets') is not null then raise exception 'Use a separate MyGarage project'; end if; end $$;
+create table public.mg_garages(owner uuid primary key references auth.users(id) on delete cascade, records jsonb not null check(jsonb_typeof(records)='object' and jsonb_typeof(records->'Vehicles')='array' and jsonb_array_length(records->'Vehicles')<=10), revision integer not null default 1);
+create table public.mg_staff(user_id uuid primary key references auth.users(id) on delete cascade);
+create table public.mg_requests(id uuid primary key default gen_random_uuid(), owner uuid not null default auth.uid() references auth.users(id) on delete cascade, vehicle text not null, kind text not null, subject text not null, details text not null, created_at timestamptz not null default now());
+create table public.mg_messages(id uuid primary key default gen_random_uuid(), request_id uuid not null references public.mg_requests(id) on delete cascade, sender uuid not null default auth.uid() references auth.users(id), kind text not null check(kind in ('Reply','Job card','Quotation','Invoice','Report','Repair status','Approval','Rejection')), body text not null, created_at timestamptz not null default now());
+alter table public.mg_garages enable row level security; alter table public.mg_staff enable row level security; alter table public.mg_requests enable row level security; alter table public.mg_messages enable row level security;
+revoke all on public.mg_garages,public.mg_staff,public.mg_requests,public.mg_messages from public,anon,authenticated;
+grant select,insert,update on public.mg_garages to authenticated; grant select on public.mg_staff to authenticated; grant select,insert on public.mg_requests,public.mg_messages to authenticated;
+create policy garage_own on public.mg_garages for all to authenticated using(owner=auth.uid()) with check(owner=auth.uid());
+create policy staff_self on public.mg_staff for select to authenticated using(user_id=auth.uid());
+create policy request_read on public.mg_requests for select to authenticated using(owner=auth.uid() or exists(select 1 from public.mg_staff where user_id=auth.uid()));
+create policy request_create on public.mg_requests for insert to authenticated with check(owner=auth.uid());
+create policy message_read on public.mg_messages for select to authenticated using(exists(select 1 from public.mg_requests r where r.id=request_id));
+create policy message_create on public.mg_messages for insert to authenticated with check(sender=auth.uid() and exists(select 1 from public.mg_requests r where r.id=request_id and ((r.owner=auth.uid() and kind in ('Reply','Approval','Rejection')) or (exists(select 1 from public.mg_staff where user_id=auth.uid()) and kind in ('Reply','Job card','Quotation','Invoice','Report','Repair status')))));
+commit;

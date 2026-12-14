@@ -1,0 +1,12 @@
+begin;
+do $$ begin if to_regclass('public.mg_garages') is null or to_regclass('public.rf_records') is not null then raise exception 'MyGarage database only'; end if; end $$;
+create table public.mg_partners(id uuid primary key default gen_random_uuid(), name text not null, area text not null, address text not null, phone text not null, services text not null, verified boolean not null default false);
+alter table public.mg_partners enable row level security;
+revoke all on public.mg_partners from public,anon,authenticated;
+grant select on public.mg_partners to authenticated;
+create policy partner_read on public.mg_partners for select to authenticated using(verified);
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('mg-private','mg-private',false,5242880,array['application/pdf','image/jpeg','image/png','image/webp']);
+create policy mg_file_read on storage.objects for select to authenticated using(bucket_id='mg-private' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy mg_file_insert on storage.objects for insert to authenticated with check(bucket_id='mg-private' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy mg_file_delete on storage.objects for delete to authenticated using(bucket_id='mg-private' and (storage.foldername(name))[1]=auth.uid()::text);
+commit;
