@@ -5,22 +5,68 @@
    vehicle intelligence, vehicle passport, women's auto care) and directories (garage finder).
    Loaded before app.js; uses app.js helpers only inside functions (called after boot). */
 
+const P3 = { orange: ['#ffc56b', '#ff6a2b'], blue: ['#7cb4ff', '#2f5bea'], green: ['#58e6a9', '#0a9a64'], purple: ['#c4a2ff', '#7c3aed'], pink: ['#ff9fcf', '#e0337d'], amber: ['#ffe07a', '#f08c00'],
+  cyan: ['#7eeefc', '#0891b2'], red: ['#ff8f8f', '#e11d48'], teal: ['#5eead4', '#0f766e'], indigo: ['#a5b4ff', '#4f46e5'], violet: ['#e0a8ff', '#9333ea'], slate: ['#b8c4d6', '#475569'],
+  navy: ['#7d9de0', '#1F3864'], lime: ['#c7f36b', '#4d9a06'], yellow: ['#ffe97a', '#d99a00'] };
+const G3 = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  car: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>',
+  driver: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10h6M14.5 10h6M12 14.5V21"/>',
+  fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M7 7h5v4H7z"/>',
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  bell: '<path d="M18 16V11a6 6 0 0 0-12 0v5l-2 2h16z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+  tyre: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/>',
+  box: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  idcard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16a3 3 0 0 1 6 0M14 10h5M14 14h4"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
+  check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2M9 7h6M9 11h4"/>',
+  heart: '<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.6l-1-1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',
+  pin: '<path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M4.2 6l2.1 2.1M17.7 15.9l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18l2.1-2.1M17.7 8.1L19.8 6"/>',
+  book2: '<path d="M3 6h18M3 12h18M3 18h12"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  fuelpump: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13"/><path d="M7 7h5v4H7z"/>',
+  hospital: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/>',
+  police: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8l1.2 2.5 2.8.3-2 2 .5 2.7L12 14.2 9.5 15.5l.5-2.7-2-2 2.8-.3z"/>',
+  parking: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  wash: '<path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/>',
+  atm: '<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/>',
+  towing: '<path d="M2 17h11V9H6l-4 4z"/><path d="M13 13h4l4-6M21 7v4"/><circle cx="6" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/>'
+};
+function badge3d(glyph, pal, cls) {
+  const [a, b] = P3[pal] || P3.navy, g = G3[glyph] || G3.sparkle;
+  return `<span class="rf3d ${cls || ''}" style="--a:${a};--b:${b}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`;
+}
 const TILE_GROUPS = [
   ['My vehicles', [
-    ['vehicles', '🚘', 'Vehicles', '#3159c9'], ['drivers', '👤', 'Drivers', '#087f62'], ['fuel', '⛽', 'Fuel', '#b95012'],
-    ['trips', '🗺️', 'Trips', '#087e9a'], ['maint', '🔧', 'Maintenance', '#6240aa'], ['docs', '🛡️', 'Insurance & Licences', '#be3348'],
-    ['expenses', '💳', 'Expenses', '#a36a00'], ['reminders', '🔔', 'Reminders', '#7950d9'], ['reports', '📊', 'Reports', '#1d4f86']]],
+    ['vehicles', 'car', 'Vehicles', 'blue'], ['drivers', 'driver', 'Drivers', 'violet'], ['fuel', 'fuel', 'Fuel', 'amber'],
+    ['trips', 'route', 'Trips', 'cyan'], ['maint', 'wrench', 'Maintenance', 'indigo'], ['docs', 'shield', 'Insurance & Licences', 'green'],
+    ['expenses', 'card', 'Expenses', 'lime'], ['reminders', 'bell', 'Reminders', 'pink'], ['reports', 'chart', 'Reports', 'purple']]],
   ['Robotik Fix', [
-    ['fix', '🛠️', 'Ask Robotik Fix', '#e8670c'], ['roadside', '🚨', 'Roadside Assist', '#c0263d'], ['parts', '🛒', 'Parts Connect', '#3159c9'],
-    ['tyres', '🛞', 'Tyre Connect', '#b95012'], ['orders', '📦', 'Supplier Orders', '#087e9a'], ['hub', '🌐', 'Service Hub', '#087f62']]],
+    ['fix', 'send', 'Ask Robotik Fix', 'orange'], ['roadside', 'alert', 'Roadside Assist', 'red'], ['parts', 'cart', 'Parts Connect', 'blue'],
+    ['tyres', 'tyre', 'Tyre Connect', 'slate'], ['orders', 'box', 'Supplier Orders', 'amber'], ['hub', 'globe', 'Service Hub', 'teal']]],
   ['Document wallets', [
-    ['wallet', '🪪', 'Vehicle Wallet', '#087e9a'], ['ddocs', '🔐', 'Driver Documents', '#3159c9'], ['glovebox', '📁', 'Glovebox', '#a36a00'],
-    ['compliance', '✅', 'Compliance Centre', '#6240aa']]],
+    ['wallet', 'idcard', 'Vehicle Wallet', 'cyan'], ['ddocs', 'lock', 'Driver Documents', 'indigo'], ['glovebox', 'folder', 'Glovebox', 'yellow'],
+    ['compliance', 'check', 'Compliance Centre', 'green']]],
   ['Smart tools', [
-    ['scan', '📷', 'SmartScan', '#7950d9'], ['intel', '📈', 'Vehicle Intelligence', '#087e9a'], ['passport', '📖', 'Vehicle Passport', '#3159c9'],
-    ['women', '👩', "Women's Auto Care", '#ac315a']]],
+    ['scan', 'camera', 'SmartScan', 'purple'], ['intel', 'pulse', 'Vehicle Intelligence', 'teal'], ['passport', 'book', 'Vehicle Passport', 'navy'],
+    ['women', 'heart', "Women's Auto Care", 'pink']]],
   ['Directories & info', [
-    ['finder', '📍', 'Garage Finder', '#087f62'], ['info', '🧭', 'Road & Trip Info', '#1d4f86'], ['settings', '⚙️', 'Settings & Backup', '#52617d']]]
+    ['finder', 'pin', 'Garage Finder', 'red'], ['info', 'compass', 'Road & Trip Info', 'blue'], ['settings', 'gear', 'Settings & Backup', 'slate']]]
 ];
 const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
 const HOME_TILES = ['fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers', 'reports'];
@@ -38,12 +84,13 @@ function tileBadge(k) {
   } catch (e) { }
   return 0;
 }
+let tileIdx = 0;
 function tileHTML(k) {
-  const [key, ic, label, c] = TILE[k]; const n = tileBadge(key);
-  return `<button class="tile" data-tile="${key}" style="--c:${c};--d:${shade(c)}"><b>${ic}</b><span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
+  const [key, gl, label, pal] = TILE[k]; const n = tileBadge(key);
+  return `<button class="tile" data-tile="${key}" style="--glow:${P3[pal][1]};--i:${tileIdx++ % 12}">${badge3d(gl, pal, 'big')}<span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
 }
-const homeTiles = () => `<div class="tiles">${HOME_TILES.map(tileHTML).join('')}</div>`;
-const allTiles = () => TILE_GROUPS.map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="tiles">${items.map(t => tileHTML(t[0])).join('')}</div>`).join('');
+const homeTiles = () => (tileIdx = 0, '') + `<div class="tiles">${HOME_TILES.map(tileHTML).join('')}</div>`;
+const allTiles = () => (tileIdx = 0, '') + TILE_GROUPS.map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="tiles">${items.map(t => tileHTML(t[0])).join('')}</div>`).join('');
 function wireTiles(root) {
   $$('.tile', root).forEach(t => {
     t.onclick = () => openTile(t.dataset.tile);
@@ -81,7 +128,7 @@ function renderSvc(view) {
   const k = nav.sub, t = TILE[k];
   if (!t || !SVC[k]) return go('more');
   view.innerHTML = `<button class="btn ghost sm noprint" id="sback">← All services</button>
-  <div class="svchead" style="--c:${t[3]};--d:${shade(t[3])}"><b class="i">${t[1]}</b><div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
+  <div class="svchead" style="--a:${P3[t[3]][0]};--b:${P3[t[3]][1]}">${badge3d(t[1], t[3], 'big')}<div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
   $('#sback').onclick = () => go('more');
   SVC[k]($('#sb'));
 }
@@ -550,7 +597,7 @@ SVC.finder = el => {
   const q = s => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s);
   el.innerHTML = `<div class="card"><div class="row"><img src="logo-tile.png" alt="" style="width:52px;height:52px;border-radius:12px;background:#fff"><div class="grow"><b>Robotik Fix Automobile Services</b><div class="small muted">${esc(WS.address)}</div></div></div>
   <div class="grid3" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('Robotik Fix ' + WS.address)}">🧭 Directions</a><a class="btn ghost sm" href="tel:${WS.tel}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, I want to bring my car in.')}">WhatsApp</a></div></div>
-  <h3>Find near me</h3><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['⛽', 'Fuel station', '#b95012'], ['🛞', 'Vulcanizer', '#3159c9'], ['🚿', 'Car wash', '#087e9a'], ['🚛', 'Towing', '#c0263d'], ['🏥', 'Hospital', '#be3348'], ['👮', 'Police station', '#1d4f86'], ['🅿️', 'Parking', '#087f62'], ['🏧', 'ATM', '#6240aa']].map(([i, l, c]) => `<a class="tile" style="--c:${c};--d:${shade(c)};text-decoration:none" target="_blank" rel="noopener" href="${q(l + ' near me')}"><b>${i}</b><span>${l}</span></a>`).join('')}</div>
+  <h3>Find near me</h3><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['fuelpump', 'Fuel station', 'amber'], ['tyre', 'Vulcanizer', 'slate'], ['wash', 'Car wash', 'cyan'], ['towing', 'Towing', 'red'], ['hospital', 'Hospital', 'pink'], ['police', 'Police station', 'navy'], ['parking', 'Parking', 'blue'], ['atm', 'ATM', 'green']].map(([g, l, c], i) => `<a class="tile" style="--glow:${P3[c][1]};--i:${i}" target="_blank" rel="noopener" href="${q(l + ' near me')}">${badge3d(g, c, 'big')}<span>${l}</span></a>`).join('')}</div>
   <div class="row between"><h3>My garages & contacts</h3><button class="btn or sm" id="fadd">＋ Add</button></div>
   <div class="card list">${S.garages.length ? S.garages.map(g => `<div class="item"><div class="ic">📍</div><div class="grow tap" data-ge="${g.id}"><div class="t">${esc(g.name)} <span class="small" style="color:#c77700">${esc(g.rating || '')}</span></div><div class="small muted">${esc([g.area, g.services].filter(Boolean).join(' · '))}</div></div>${g.phone ? `<a class="btn ghost sm" href="tel:${esc(g.phone)}">📞</a>` : ''}</div>`).join('') : empty('📍', 'Save mechanics, panel beaters, electricians and tow trucks you trust')}</div>
   ${CLOUD.token ? '<h3>Robotik partner garages</h3><div class="card" id="fpart"><p class="small muted">Loading…</p></div>' : ''}`;
