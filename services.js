@@ -358,48 +358,116 @@ SVC.compliance = el => {
 };
 
 /* smart tools */
-async function shrinkImage(file, max = 1600) {
+let OCR_WORKER = null;
+function loadScript(src) { return new Promise((res, rej) => { if ([...document.scripts].some(s => s.src.endsWith(src))) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(Error('Could not load the reader — check your internet')); document.head.appendChild(s); }); }
+async function ocrRead(blob, onProgress) {
+  await loadScript('ocr/tesseract.min.js');
+  if (!OCR_WORKER) OCR_WORKER = await Tesseract.createWorker('eng', 1, {
+    workerPath: new URL('ocr/worker.min.js', location.href).href, corePath: new URL('ocr/', location.href).href,
+    langPath: new URL('ocr/lang', location.href).href, gzip: true,
+    logger: m => onProgress && onProgress(m)
+  });
+  const { data } = await OCR_WORKER.recognize(blob);
+  return data.text || '';
+}
+async function shrinkBlob(file, max = 1600, gray) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
     const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', .82);
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d'); if (gray) x.filter = 'grayscale(1) contrast(1.3)'; x.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
   } finally { URL.revokeObjectURL(url); }
+}
+const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DEC: 12 };
+function parseScan(text) {
+  const T = text.toUpperCase().replace(/[|]/g, ' '), lines = T.split(/\n+/).map(l => l.trim()).filter(Boolean), out = {};
+  const n = s => parseFloat(String(s).replace(/[, ]/g, ''));
+  const mkDate = (d, m, y) => { y = +y; if (y < 100) y += 2000; d = +d; m = +m; if (m > 12 && d <= 12) [d, m] = [m, d]; if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y > 1990 && y < 2100)) return ''; return y + '-' + pad(m) + '-' + pad(d); };
+  const dates = [];
+  for (const l of lines) {
+    let m; const re1 = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/g, re2 = /\b(\d{1,2})(?:ST|ND|RD|TH)?[\s\-]*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*[\s,\-]*(\d{2,4})\b/g, re3 = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+    while ((m = re1.exec(l))) { const d = mkDate(m[1], m[2], m[3]); if (d) dates.push([d, l]); }
+    while ((m = re2.exec(l))) { const d = mkDate(m[1], MONTHS[m[2]], m[3]); if (d) dates.push([d, l]); }
+    while ((m = re3.exec(l))) { const d = mkDate(m[3], m[2], m[1]); if (d) dates.push([d, l]); }
+  }
+  const exp = dates.find(([d, l]) => /EXPIR|VALID|TILL|UNTIL|TO:|END/.test(l));
+  if (exp) out.expiry = exp[0];
+  const issue = dates.find(([d, l]) => !exp || d !== exp[0]);
+  if (issue) out.date = issue[0]; else if (dates[0]) out.date = dates[0][0];
+  if (out.expiry && out.date === out.expiry) delete out.date;
+  const money = l => (l.match(/(?:₦|NGN|N)?\s?\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d+\.\d{2}\b|\b\d{3,7}\b/g) || []).map(n).filter(x => x > 0 && x < 1e8);
+  let total = 0;
+  for (const l of lines) if (/TOTAL|AMOUNT|AMT|GRAND|NET|PAID|SUM|NGN|₦/.test(l) && !/SUB ?TOTAL|VAT|TAX|LITRE|LTR|PRICE|RATE|CHANGE/.test(l)) total = Math.max(total, ...money(l), 0);
+  if (!total) total = Math.max(0, ...lines.filter(l => !/PHONE|TEL|ODO|KM|INVOICE NO|RECEIPT NO|DATE/.test(l)).flatMap(money).filter(x => x >= 100));
+  if (total) out.amount = total;
+  for (const l of lines) { const m = /(\d+(?:[.,]\d+)?)\s*(?:L|LT|LTR|LTRS|LITRES?|LITERS?)\b/.exec(l) || (/(QTY|QUANTITY|VOLUME|VOL)/.test(l) && /(\d+[.,]\d+)/.exec(l)); if (m) { const v = n(m[1].replace(',', '.')); if (v > 0 && v < 500) { out.litres = v; break; } } }
+  for (const l of lines) if (/PRICE|RATE|UNIT|P\/L|PER L/.test(l)) { const v = money(l).filter(x => x >= 100 && x < 5000)[0]; if (v) { out.price = v; break; } }
+  if (!out.litres && out.price && out.amount) out.litres = Math.round(out.amount / out.price * 100) / 100;
+  for (const l of lines) { const m = /(ODO|ODOMETER|MILEAGE|KM READING|KMS?)\D{0,6}(\d[\d,]{2,8})/.exec(l); if (m && !/NEXT/.test(l)) { out.odo = n(m[2]); break; } }
+  for (const l of lines) { const m = /NEXT.*?(\d[\d,]{3,8})\s*KM/.exec(l); if (m) { out.nextKm = n(m[1]); break; } }
+  for (const l of lines) { const m = /(POLICY|CERT(?:IFICATE)?|INVOICE|RECEIPT|REF(?:ERENCE)?|JOB ?CARD|QUOTE|QUOTATION|INV|QT|JC)\s*(?:NO|NUMBER|#)?\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\/\-]{3,})/.exec(l); if (m && /\d/.test(m[2])) { out.ref = m[2]; break; } }
+  const st = lines.slice(0, 4).find(l => /[A-Z]{3,}/.test(l) && !/\d{3,}/.test(l)); if (st) out.merchant = st.replace(/[^A-Z0-9 &.'-]/g, '').trim().slice(0, 40);
+  if (/INSURANCE|ASSURANCE|POLICY/.test(T)) out.docType = /COMPREHENSIVE/.test(T) ? 'Insurance (Comprehensive)' : 'Insurance (Third party)';
+  else if (/ROADWORTH/.test(T)) out.docType = 'Roadworthiness certificate';
+  else if (/PROOF OF OWNERSHIP/.test(T)) out.docType = 'Proof of ownership';
+  else if (/VEHICLE LICEN[CS]E|MOTOR VEHICLE LICEN/.test(T)) out.docType = 'Vehicle licence';
+  else if (/HACKNEY/.test(T)) out.docType = 'Hackney permit';
+  if (/QUOTATION|QUOTE/.test(T)) out.fixKind = 'Quotation'; else if (/JOB CARD/.test(T)) out.fixKind = 'Job card'; else if (/INVOICE/.test(T)) out.fixKind = 'Invoice';
+  if (/PMS|PETROL|DIESEL|AGO|FUEL|PUMP|LITRE|LTR/.test(T)) out.looksFuel = true;
+  return out;
 }
 SVC.scan = el => {
   const canAI = cloudOn() && CLOUD.token;
-  el.innerHTML = `<div class="card"><label class="f">1. Take a photo or choose a file<input type="file" id="sf" accept="image/*,application/pdf" capture="environment"></label><div id="sprev"></div>
-  <label class="f">2. What is it?<select id="st"><option value="fuel">⛽ Fuel receipt</option><option value="maint">🔧 Service / repair invoice</option><option value="doc">📄 Insurance / licence paper</option><option value="expense">💳 Other receipt (toll, parking…)</option><option value="fixdoc">🧾 Robotik Fix job card / quotation / invoice</option><option value="glove">📁 Glovebox (manual, warranty, photo)</option></select></label>
+  el.innerHTML = `<div class="card"><label class="f">1. Take a photo or choose a picture<input type="file" id="sf" accept="image/*,application/pdf"></label><div id="sprev"></div>
+  <label class="f">2. What is it?<select id="st"><option value="auto">✨ Detect for me</option><option value="fuel">⛽ Fuel receipt</option><option value="maint">🔧 Service / repair invoice</option><option value="doc">📄 Insurance / licence paper</option><option value="expense">💳 Other receipt (toll, parking…)</option><option value="fixdoc">🧾 Robotik Fix job card / quotation / invoice</option><option value="glove">📁 Glovebox (manual, warranty, photo)</option></select></label>
   ${vehiclePicker()}
-  ${canAI ? '<label class="chk"><input type="checkbox" id="sai"> Read it for me with AI (sends the photo to the AI service)</label>' : ''}
-  <button class="btn or block" id="sgo">3. Fill in details →</button><p id="sst" class="small muted"></p></div>
-  <div class="card small muted">The photo is attached to the record and stays on this phone. ${canAI ? 'AI reading is optional — always check the figures before saving.' : 'You type the key figures; MyGarage keeps the photo with the record.'}</div>`;
-  $('#sf', el).onchange = async () => { const f = $('#sf', el).files[0]; $('#sprev', el).innerHTML = f ? (f.type.startsWith('image/') ? `<img alt="" src="${URL.createObjectURL(f)}" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--bg);margin-bottom:10px">` : `<p>📄 ${esc(f.name)}</p>`) : ''; };
+  <label class="chk"><input type="checkbox" id="socr" checked> Read the text for me (on this phone)</label>
+  ${canAI ? '<label class="chk"><input type="checkbox" id="sai"> Use online AI instead (sends the photo to the AI service)</label>' : ''}
+  <button class="btn or block" id="sgo">3. Scan & fill in →</button>
+  <div class="bar" id="spbar" style="margin-top:10px;display:none"><i style="width:0%"></i></div><p id="sst" class="small muted"></p><div id="stext"></div></div>
+  <div class="card small muted">Tips: lay the paper flat in good light, fill the screen with it, and hold the phone steady. The first scan downloads the reader (about 11 MB) — after that it works offline. Always check the figures before you save.</div>`;
+  const st = $('#sst', el), bar = $('#spbar', el);
+  $('#sf', el).onchange = () => { const f = $('#sf', el).files[0]; $('#stext', el).innerHTML = ''; st.textContent = ''; $('#sprev', el).innerHTML = f ? (f.type.startsWith('image/') ? `<img alt="" src="${URL.createObjectURL(f)}" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--bg);margin-bottom:10px">` : `<p>📄 ${esc(f.name)} — PDFs are attached but not read; take a photo of the page to read it.</p>`) : ''; };
   $('#sgo', el).onclick = async () => {
-    const f = $('#sf', el).files[0]; if (!f) return toast('Take a photo or choose a file first');
-    if (f.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
-    const type = $('#st', el).value, vid = $('#vp', el).value, id = uid(), st = $('#sst', el);
-    try { await FILES.put(id, f); } catch (e) { return toast('Could not store the file'); }
-    const preset = { vehicleId: vid, att: { id, name: f.name || 'scan.jpg', type: f.type, size: f.size } };
-    if (type === 'glove') Object.assign(preset, { title: 'Scan ' + fdate(today()), category: 'Receipt' });
-    if (type === 'fixdoc') Object.assign(preset, { kind: 'Invoice' });
-    if (canAI && $('#sai', el) && $('#sai', el).checked && f.type.startsWith('image/')) {
-      st.textContent = 'Reading the document…';
-      try {
-        const image = await shrinkImage(f);
+    const btn = $('#sgo', el), f = $('#sf', el).files[0]; if (!f) return toast('Take a photo or choose a picture first');
+    const isImg = (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name || '');
+    if (!isImg && f.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
+    btn.disabled = true; st.textContent = 'Saving the photo…';
+    let type = $('#st', el).value; const vid = $('#vp', el).value, id = uid();
+    let keep = f; if (isImg) { try { keep = await shrinkBlob(f, 1800) || f; } catch (e) { keep = f; } }
+    try { await FILES.put(id, keep); } catch (e) { btn.disabled = false; st.textContent = ''; return toast('Could not store the photo on this phone'); }
+    const preset = { vehicleId: vid, att: { id, name: (f.name || 'scan').replace(/\.\w+$/, '') + (isImg ? '.jpg' : ''), type: isImg ? 'image/jpeg' : f.type, size: keep.size } };
+    let p = {};
+    try {
+      if (canAI && $('#sai', el) && $('#sai', el).checked && isImg) {
+        st.textContent = 'Reading with online AI…';
+        const image = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(keep); });
         const r = await fetch(CFG.url.replace(/\/$/, '') + '/functions/v1/smartscan', { method: 'POST', headers: { Authorization: 'Bearer ' + CLOUD.token, apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ image, text: '' }) });
         const d = await r.json(); if (!r.ok) throw Error(d.error || 'AI unavailable');
-        const x = d.fields || {}, n = v => (v === undefined || v === null || v === '' ? undefined : v);
-        const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : undefined;
-        if (type === 'fuel') Object.assign(preset, { date: ok(x.date), litres: n(x.litres), cost: n(x.cost), odo: n(x.odo), full: x.fill ? x.fill === 'Full' : undefined });
-        if (type === 'maint' || type === 'fixdoc') Object.assign(preset, type === 'maint' ? { date: ok(x.date), title: n(x.name), cost: n(x.cost), nextDate: ok(x.due), nextKm: n(x.dueKm) } : { date: ok(x.date), amount: n(x.cost), details: n(x.name), ref: n(x.reference) });
-        if (type === 'doc') Object.assign(preset, { ref: n(x.reference), expiry: ok(x.expiry), issueDate: ok(x.date), cost: n(x.cost) });
-        if (type === 'expense') Object.assign(preset, { date: ok(x.date), amount: n(x.cost), notes: n(x.name) });
-        for (const k of Object.keys(preset)) if (preset[k] === undefined) delete preset[k];
-        st.textContent = d.summary ? 'AI: ' + String(d.summary).slice(0, 200) : 'Done — check every field.';
-      } catch (e) { st.textContent = 'AI reading failed (' + e.message + '). Fill in the details yourself.'; }
-    }
+        const x = d.fields || {}; p = { date: x.date, amount: x.cost, litres: x.litres, odo: x.odo, expiry: x.expiry, ref: x.reference, merchant: x.name, nextKm: x.dueKm };
+        st.textContent = d.summary ? 'AI: ' + String(d.summary).slice(0, 200) : 'Read — check every field.';
+      } else if ($('#socr', el).checked && isImg) {
+        bar.style.display = 'block'; st.textContent = 'Getting the reader ready…';
+        const g = await shrinkBlob(f, 2000, true);
+        const text = await ocrRead(g, m => { if (m.status === 'recognizing text') { st.textContent = 'Reading… ' + Math.round(m.progress * 100) + '%'; $('i', bar).style.width = Math.round(m.progress * 100) + '%'; } else if (/load|initiali/.test(m.status)) st.textContent = 'Getting the reader ready (first time only)…'; });
+        p = parseScan(text);
+        const found = [p.date && 'date ' + fdate(p.date), p.amount && money(p.amount), p.litres && p.litres + ' L', p.expiry && 'expiry ' + fdate(p.expiry), p.ref && 'ref ' + p.ref].filter(Boolean);
+        st.textContent = found.length ? 'Found: ' + found.join(' · ') + '. Check before saving.' : 'Could not pick out the figures — please type them in. Try a sharper, flatter photo next time.';
+        $('#stext', el).innerHTML = text.trim() ? `<details style="margin-top:6px"><summary class="small">Text read from the photo</summary><pre class="small" style="white-space:pre-wrap;background:var(--bg);padding:8px;border-radius:8px;max-height:200px;overflow:auto">${esc(text.trim())}</pre></details>` : '';
+      }
+    } catch (e) { st.textContent = 'Reading failed (' + e.message + '). Please type the details in.'; }
+    bar.style.display = 'none'; btn.disabled = false;
+    if (type === 'auto') type = p.docType || p.expiry ? 'doc' : p.fixKind ? 'fixdoc' : p.looksFuel || p.litres ? 'fuel' : p.amount ? 'expense' : 'glove';
+    const dt = p.date && p.date <= today() ? p.date : undefined;
+    if (type === 'fuel') Object.assign(preset, { date: dt, litres: p.litres, cost: p.amount, odo: p.odo, station: p.merchant });
+    if (type === 'maint') Object.assign(preset, { date: dt, cost: p.amount, odo: p.odo, nextKm: p.nextKm, workshop: p.merchant, title: p.merchant ? 'Service at ' + p.merchant : undefined });
+    if (type === 'doc') Object.assign(preset, { type: p.docType, ref: p.ref, issuer: p.merchant, issueDate: dt, expiry: p.expiry, cost: p.amount });
+    if (type === 'expense') Object.assign(preset, { date: dt, amount: p.amount, notes: p.merchant });
+    if (type === 'fixdoc') Object.assign(preset, { kind: p.fixKind || 'Invoice', ref: p.ref, date: dt, amount: p.amount });
+    if (type === 'glove') Object.assign(preset, { title: p.merchant || 'Scan ' + fdate(today()), category: 'Receipt', date: dt });
+    for (const k of Object.keys(preset)) if (preset[k] === undefined || preset[k] === '' || preset[k] === null) delete preset[k];
     openForm(type, null, preset);
   };
 };
