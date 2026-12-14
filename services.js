@@ -661,7 +661,7 @@ function checkForm(pre) {
   ${itemsFor().map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="list">${items.map(([k, l]) => row(k, l)).join('')}</div>`).join('')}
   <label class="f" style="margin-top:12px">Fire extinguisher expiry date (on its label)<input name="extExpiry" type="date" value="${esc(prev && prev.extExpiry || '')}"></label>
   <label class="f">Other notes<textarea name="notes" placeholder="Anything else the owner should know"></textarea></label>
-  <label class="chk"><input type="checkbox" name="share" ${S.drivers.length ? 'checked' : ''}> Send the result to the owner / Robotik Fix on WhatsApp after saving</label>
+  ${S.owner ? '' : `<label class="chk"><input type="checkbox" name="share" ${S.drivers.length ? 'checked' : ''}> Send the result on WhatsApp after saving</label>`}
   <div class="row"><button type="button" class="btn ghost grow" id="cx">Cancel</button><button class="btn or grow">Save check</button></div></form>`, el => {
     const paint = k => $$(`[data-k="${k}"]`, el).forEach(b => { const on = b.dataset.s === st[k], c = b.style.borderColor; b.style.background = on ? c : 'transparent'; b.style.color = on ? '#fff' : c; });
     $$('[data-k]', el).forEach(b => b.onclick = () => { st[b.dataset.k] = b.dataset.s; paint(b.dataset.k); $(`[data-note="${b.dataset.k}"]`, el).style.display = b.dataset.s === 'ok' ? 'none' : 'block'; });
@@ -672,10 +672,11 @@ function checkForm(pre) {
       e.preventDefault();
       const items = {}; for (const k of Object.keys(st)) items[k] = { s: st[k], n: ($(`[data-note="${k}"]`, el).value || '').trim() };
       const now = new Date(), c = { id: uid(), vehicleId: f.vehicleId.value, driverId: f.driverId.value, date: today(), time: pad(now.getHours()) + ':' + pad(now.getMinutes()), odo: f.odo.value === '' ? '' : num(f.odo.value), items, extExpiry: f.extExpiry.value, notes: f.notes.value.trim() };
+      if (S.owner) c.byDriver = true;
       (S.checks = S.checks || []).push(c); bumpOdo(c.vehicleId, c.odo, c.date); save(); closeSheet();
       const p = checkProblems(c); toast(p.length ? `Saved — ${p.length} issue(s) found` : 'Saved — all OK ✅');
-      if (f.share.checked) shareCheck(c);
       go('svc', 'checks');
+      if (S.owner) offerOwnerSend("Driver's check"); else if (f.share && f.share.checked) shareCheck(c);
     };
   });
 }
@@ -700,5 +701,102 @@ function checkView(c) {
   ${c.notes ? `<p><b>Notes:</b> ${esc(c.notes)}</p>` : ''}<div class="grid2" style="margin-top:10px"><button class="btn wa" id="vs">📤 Send result</button><button class="btn ghost" id="vd" style="color:var(--red)">Delete</button></div>`, el => {
     $('#vs', el).onclick = () => shareCheck(c);
     $('#vd', el).onclick = () => { if (!confirm('Delete this check?')) return; S.checks = S.checks.filter(x => x.id !== c.id); save(); closeSheet(); render(); };
+  });
+}
+
+/* ---------- owner ⇄ driver links (no server: data travels inside WhatsApp links) ---------- */
+const APP_URL = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+const intl = ph => String(ph || '').replace(/\D/g, '').replace(/^0/, '234');
+const strip = r => { const o = Object.assign({}, r); delete o.att; delete o.photo; delete o.sent; return o; };
+
+function shareApp() {
+  const t = `I'm using Robotik MyGarage to manage my vehicles — fuel, trips, drivers, insurance & licence reminders, safety checks and Robotik Fix one tap away. It's free. Open it and tap "Install": ${APP_URL()}`;
+  if (navigator.share) navigator.share({ title: 'Robotik MyGarage', text: t }).catch(() => { });
+  else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+}
+function inviteDriver(d) {
+  if (!S.profile.phone) { toast('Add your phone number first so your driver can send updates back'); return go('more', 'settings'); }
+  const pick = vid => {
+    const v = V(vid); if (!v) return toast('Choose a vehicle for this driver');
+    if (d.vehicleId !== vid) { d.vehicleId = vid; save(); }
+    const docs = DOC_TYPES.map(t => latestDoc(v.id, t.split(' (')[0])).filter((x, i, a) => x && a.indexOf(x) === i).map(x => ({ id: x.id, type: x.type, expiry: x.expiry || '', issuer: x.issuer || '' }));
+    const code = b64e({ t: 'join', o: { n: S.profile.name, p: S.profile.phone }, d: { id: d.id, name: d.name, phone: d.phone || '', licenceExpiry: d.licenceExpiry || '' },
+      v: (({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }) => ({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }))(v), docs });
+    const link = APP_URL() + '#join=' + code;
+    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as the driver of our ${[v.make, v.model].filter(Boolean).join(' ') || v.name} (${v.plate || ''}) on Robotik MyGarage.\n\n1. Open this link on your phone:\n${link}\n2. Tap "Join as driver", then "Install".\n\nPlease do the Driver's Check every morning and log fuel and trips — the app sends them to me on WhatsApp.`;
+    closeSheet();
+    window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    d.invited = today(); save(); render();
+  };
+  if (d.vehicleId && V(d.vehicleId)) return pick(d.vehicleId);
+  sheet(`<h2>📲 Invite ${esc(d.name)}</h2><p class="muted">Which vehicle will ${esc(d.name.split(' ')[0])} drive?</p>${vehiclePicker(null, 'iv')}<button class="btn wa block" id="ivgo">Send invite on WhatsApp</button>`, el => $('#ivgo', el).onclick = () => pick($('#iv', el).value));
+}
+function joinAsDriver(p) {
+  const v = p.v, mine = S.vehicles.filter(x => x.id !== v.id).length;
+  sheet(`<h2>👋 Welcome, ${esc(p.d.name.split(' ')[0])}</h2>
+  <p><b>${esc(p.o.n || 'The owner')}</b> has added you as the driver of:</p>
+  <div class="card" style="background:linear-gradient(135deg,#1F3864,#3653c9);color:#fff"><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><div style="margin-top:6px;font-weight:800">${esc(v.plate || '')}</div></div>
+  <p class="small muted">You can do daily driver's checks, log fuel, trips and expenses, and send them to ${esc(p.o.n || 'the owner')} on WhatsApp. ${mine ? 'Your own vehicles on this phone are kept.' : ''}</p>
+  <button class="btn or block" id="jgo">Join as driver</button><button class="btn ghost block" id="jno" style="margin-top:8px">Not now</button>`, el => {
+    $('#jno', el).onclick = closeSheet;
+    $('#jgo', el).onclick = () => {
+      if (S.vehicles.length >= MAXV && !V(v.id)) return toast(`This phone already has ${MAXV} vehicles`);
+      const ex = V(v.id); if (ex) Object.assign(ex, v); else S.vehicles.push(Object.assign({ odoDate: today() }, v));
+      for (const x of p.docs || []) if (!S.docs.some(y => y.id === x.id)) S.docs.push(Object.assign({ vehicleId: v.id, fromOwner: true }, x));
+      if (!D(p.d.id)) S.drivers.push({ id: p.d.id, name: p.d.name, phone: p.d.phone, licenceExpiry: p.d.licenceExpiry, vehicleId: v.id });
+      S.profile.name = S.profile.name || p.d.name; S.profile.phone = S.profile.phone || p.d.phone;
+      S.owner = { name: p.o.n, phone: p.o.p }; S.me = { driverId: p.d.id, vehicleId: v.id }; S.ui.vehicle = v.id;
+      save(); closeSheet(); go('home'); toast('You are now set up as the driver 🚗');
+    };
+  });
+}
+const DRIVER_STORES = ['checks', 'fuel', 'trips', 'expenses', 'maint'];
+const unsentCount = () => S.owner ? DRIVER_STORES.reduce((n, k) => n + (S[k] || []).filter(r => r.byDriver && !r.sent).length, 0) : 0;
+function sendToOwner() {
+  if (!S.owner) return;
+  const pack = {}; let n = 0, lines = [];
+  for (const k of DRIVER_STORES) { const rs = (S[k] || []).filter(r => r.byDriver && !r.sent); if (rs.length) { pack[k] = rs.map(strip); n += rs.length; } }
+  if (!n) return toast('Nothing new to send');
+  const v = V(S.me.vehicleId) || {};
+  (pack.checks || []).forEach(c => { const p = checkProblems(c); lines.push(`📋 Check ${fdate(c.date)}: ${p.length ? p.map(x => x.label + (x.s === 'missing' ? ' MISSING' : ' ⚠️')).join(', ') : 'all OK'}`); });
+  (pack.fuel || []).forEach(f => lines.push(`⛽ Fuel ${fdate(f.date)}: ${num(f.litres)} L, ${money(f.cost)}${f.odo ? ', ' + km(f.odo) : ''}`));
+  (pack.trips || []).forEach(t => lines.push(`🛣️ Trip ${fdate(t.date)}: ${(t.from ? t.from + ' → ' : '') + t.to}${t.endOdo && t.startOdo ? ', ' + km(t.endOdo - t.startOdo) : ''}`));
+  (pack.expenses || []).forEach(e => lines.push(`💳 ${e.category} ${fdate(e.date)}: ${money(e.amount)}`));
+  (pack.maint || []).forEach(m => lines.push(`🔧 ${m.title} ${fdate(m.date)}${m.cost ? ': ' + money(m.cost) : ''}`));
+  const link = APP_URL() + '#imp=' + b64e({ t: 'imp', from: S.me.driverId, by: S.profile.name, plate: v.plate || '', vid: S.me.vehicleId, r: pack });
+  const msg = `MyGarage update from ${S.profile.name || 'your driver'} — ${v.name || ''} ${v.plate || ''}\n${lines.join('\n')}\n\nTap to add to your MyGarage:\n${link}`;
+  window.open('https://wa.me/' + intl(S.owner.phone) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  for (const k of DRIVER_STORES) (S[k] || []).forEach(r => { if (r.byDriver && !r.sent) r.sent = today(); });
+  save(); render();
+}
+function importFromDriver(p) {
+  let vid = V(p.vid) ? p.vid : (S.vehicles.find(v => v.plate && p.plate && v.plate.replace(/\s/g, '').toLowerCase() === p.plate.replace(/\s/g, '').toLowerCase()) || {}).id;
+  if (!vid) return sheet(`<h2>⚠️ Vehicle not found</h2><p>This update is for <b>${esc(p.plate || 'a vehicle')}</b>, which is not on this phone. Open the link on the owner's phone.</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
+  let add = 0, dup = 0;
+  const label = { checks: "driver's checks", fuel: 'fuel', trips: 'trips', expenses: 'expenses', maint: 'maintenance' };
+  const summary = Object.entries(p.r || {}).map(([k, rs]) => `${rs.length} ${label[k] || k}`).join(', ');
+  sheet(`<h2>📥 Update from ${esc(p.by || 'your driver')}</h2><p>${esc(summary)} for <b>${esc(vname(vid))}</b>.</p><button class="btn or block" id="igo">Add to my records</button><button class="btn ghost block" id="ino" style="margin-top:8px">Ignore</button>`, el => {
+    $('#ino', el).onclick = closeSheet;
+    $('#igo', el).onclick = () => {
+      for (const [k, rs] of Object.entries(p.r || {})) { if (!DRIVER_STORES.includes(k)) continue; S[k] = S[k] || [];
+        for (const r of rs) { if (S[k].some(x => x.id === r.id)) { dup++; continue; } const o = Object.assign({}, r, { vehicleId: vid, fromDriver: p.by || true }); delete o.byDriver; S[k].push(o); add++; bumpOdo(vid, k === 'trips' ? o.endOdo : o.odo, o.date); } }
+      const d = D(p.from); if (d) d.lastUpdate = today();
+      save(); closeSheet(); render(); toast(add ? `Added ${plural(add, 'record')}` + (dup ? ` (${dup} already here)` : '') : 'Already added before');
+    };
+  });
+}
+function handleLinkHash() {
+  const h = location.hash; if (!h) return;
+  const m = /^#(join|imp)=([\w-]+)/.exec(h); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let p; try { p = b64d(m[2]); } catch (e) { return toast('This link is damaged — ask for it to be sent again'); }
+  setTimeout(() => m[1] === 'join' ? joinAsDriver(p) : importFromDriver(p), 300);
+}
+function offerOwnerSend(what) {
+  if (!S.owner) return;
+  sheet(`<h2>📤 Send to ${esc(S.owner.name || 'owner')}?</h2><p>${esc(what)} saved. Send it to ${esc(S.owner.name || 'the owner')} on WhatsApp now?</p><p class="small muted">${unsentCount()} update(s) waiting to be sent.</p><div class="grid2"><button class="btn ghost" id="ol">Later</button><button class="btn wa" id="os">Send now</button></div>`, el => {
+    $('#ol', el).onclick = closeSheet; $('#os', el).onclick = () => { closeSheet(); sendToOwner(); };
   });
 }

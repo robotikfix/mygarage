@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.5';
+const VERSION = '3.6';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -232,8 +232,10 @@ function openForm(type, rec, preset) {
       const arr = S[sc.store]; const i = arr.findIndex(r => r.id === out.id);
       if (i >= 0) arr[i] = out; else arr.push(out);
       bumpOdo(out.vehicleId, type === 'trip' ? out.endOdo : out.odo, out.date);
+      if (S.owner && isNew && ['fuel', 'trip', 'expense', 'maint'].includes(type)) { out.byDriver = true; if (!out.driverId && type !== 'expense' && type !== 'maint') out.driverId = S.me.driverId; }
       if (type === 'fixdoc' && isNew && !out.status) out.status = out.kind === 'Quotation' ? 'Awaiting decision' : out.kind === 'Invoice' ? 'Unpaid' : 'Received';
       save(); closeSheet(); render(); toast(`${sc.title} saved`);
+      if (out.byDriver && isNew) setTimeout(() => offerOwnerSend(sc.title), 400);
       if (type === 'vehicle' && isNew && S.vehicles.length === 1) setTimeout(() => toast('Next: add your insurance and vehicle licence papers'), 2700);
     };
   });
@@ -519,11 +521,12 @@ function renderHome(view) {
   <div class="small" style="opacity:.85">${urgent ? `⚠️ ${plural(urgent, 'thing')} need${urgent === 1 ? 's' : ''} attention` : '✅ Everything is up to date'}</div></div>
   <div class="stats"><div><b>${money(sp.total)}</b><span>Spent this month</span></div><div><b>${money(sp.fuel)}</b><span>Fuel this month</span></div><div><b>${S.drivers.length}</b><span>Drivers</span></div></div></div>
   ${rem.length ? `<div class="row between"><h3 style="margin:4px 0 8px">Reminders</h3><button class="btn ghost sm" id="allrem">See all</button></div><div class="applets" id="applets">${rem.slice(0, 10).map(appletHTML).join('')}</div>` : ''}
-  <div class="row between"><h3 style="margin:4px 0 8px">Services</h3><button class="btn ghost sm" id="alls">All ${tileCount()} ›</button></div>${homeTiles()}
+  ${S.owner ? `<div class="card" style="border:2px solid #0a9a64"><div class="row"><div style="font-size:26px">🧑‍✈️</div><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' update(s) not sent yet' : 'All updates sent'}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() ? '' : 'disabled'}>📤 Send</button></div></div>` : ''}
+  <h3 style="margin:4px 0 2px">All services <span class="small muted">(${tileCount()})</span></h3>${allTiles()}
   <h3>Your vehicles</h3><div class="vcards">${vs.map(vehicleCard).join('')}${!vid && S.vehicles.length < MAXV ? `<div class="vcard" id="addv" style="display:grid;place-items:center;text-align:center;flex-basis:150px"><div><b style="font-size:28px">＋</b><div class="small muted">Add vehicle<br>${S.vehicles.length}/${MAXV}</div></div></div>` : ''}</div>
   <h3>Recent activity</h3><div class="card list" id="recent">${recentHTML(vid, 6) || empty('📒', 'No records yet. Tap + to log fuel, a trip or a service.')}</div>`;
   wireApplets(view, rem.slice(0, 10));
-  wireTiles(view); $('#alls', view).onclick = () => go('more');
+  wireTiles(view); if ($('#sendown', view)) $('#sendown', view).onclick = sendToOwner;
   $$('.vcard[data-v]', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
   if ($('#addv')) $('#addv').onclick = () => openForm('vehicle');
   if ($('#allrem')) $('#allrem').onclick = () => popupReminders(true);
@@ -830,10 +833,11 @@ function moreDrivers(el) {
     const dd = d.licenceExpiry ? daysTo(d.licenceExpiry) : null;
     return `<div class="card"><div class="row"><div class="vimg">🧑‍✈️</div><div class="grow"><b>${esc(d.name)}</b><div class="small muted">${d.vehicleId ? '🚗 ' + esc(vname(d.vehicleId)) : 'No vehicle assigned'}</div><div class="small">Licence: ${dd == null ? chip('Not set', 'grey') : dd < 0 ? chip('Expired', 'red') : dd <= 30 ? chip(dd + ' days left', 'amber') : chip('Valid to ' + fdate(d.licenceExpiry), 'green')}</div></div></div>
     <div class="grid3" style="margin-top:10px"><div class="kpi"><span>Trips</span><b>${trips.length}</b></div><div class="kpi"><span>Distance</span><b>${km(dist)}</b></div><div class="kpi"><span>Fuel bought</span><b>${money(fuel)}</b></div></div>
-    <div class="row wrap" style="margin-top:10px">${d.phone ? `<a class="btn ghost sm" href="tel:${esc(d.phone)}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/${esc(d.phone.replace(/\D/g, '').replace(/^0/, '234'))}">WhatsApp</a>` : ''}<button class="btn ghost sm" data-ed="${d.id}">✏️ Edit</button></div></div>`;
+    <div class="row wrap" style="margin-top:10px">${d.phone ? `<a class="btn ghost sm" href="tel:${esc(d.phone)}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/${esc(d.phone.replace(/\D/g, '').replace(/^0/, '234'))}">WhatsApp</a>` : ''}<button class="btn ghost sm" data-ed="${d.id}">✏️ Edit</button><button class="btn or sm" data-inv="${d.id}">📲 ${d.invited ? 'Re-send invite' : 'Invite to app'}</button></div>${d.lastUpdate ? `<div class="small muted" style="margin-top:6px">Last update received ${fdate(d.lastUpdate)}</div>` : d.invited ? `<div class="small muted" style="margin-top:6px">Invited ${fdate(d.invited)}</div>` : ''}</div>`;
   }).join('') : `<div class="card">${empty('🧑‍✈️', 'No drivers yet. Add the people who drive your vehicles to track trips, fuel and licence expiry.')}</div>`}`;
   $('#addd').onclick = () => openForm('driver', null, { vehicleId: curV() });
   $$('[data-ed]', el).forEach(b => b.onclick = () => openForm('driver', D(b.dataset.ed)));
+  $$('[data-inv]', el).forEach(b => b.onclick = () => inviteDriver(D(b.dataset.inv)));
 }
 function moreReminders(el) {
   const all = reminders(true).filter(r => !curV() || r.vehicleId === curV() || !r.vehicleId);
@@ -923,13 +927,15 @@ function moreSettings(el) {
   <div class="card"><form id="sf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}"></label><label class="f">Phone<input name="phone" type="tel" value="${esc(S.profile.phone)}"></label>
   <div class="grid2"><label class="f">Remind me (days before)<input name="rd" type="number" value="${esc(S.settings.remindDays)}"></label><label class="f">and (km before service)<input name="rk" type="number" value="${esc(S.settings.remindKm)}"></label></div>
   <label class="chk"><input type="checkbox" name="dark" ${S.settings.theme === 'dark' ? 'checked' : ''}> Dark mode</label><button class="btn or block">Save settings</button></form></div>
+  <div class="card"><h3 style="margin-top:0">🤝 Share MyGarage</h3><p class="small muted">Send the app to friends, family or other car owners. Each person's records stay on their own phone.</p><button class="btn wa block" id="shapp">Share the app</button>${S.owner ? `<button class="btn ghost block" id="leave" style="margin-top:8px">Stop being ${esc(S.owner.name || 'the owner')}'s driver</button>` : ''}</div>
   <div class="card"><h3 style="margin-top:0">🔔 Notifications</h3><p class="small muted">Status: ${'Notification' in window ? Notification.permission : 'not supported'}. Install MyGarage on your home screen (browser menu → Add to Home screen) for the best experience.</p><div class="grid2"><button class="btn" id="np">Turn on</button><button class="btn ghost" id="ics">📅 All to calendar</button></div></div>
   <div class="card"><h3 style="margin-top:0">💾 Backup</h3><p class="small muted">Your records live on this phone. Save a backup file regularly (e.g. to Google Drive or WhatsApp to yourself). Photos and attached files are not included.</p><div class="grid2"><button class="btn" id="bk">⬇️ Save backup</button><button class="btn ghost" id="rs">⬆️ Restore</button></div>
   ${(() => { try { return localStorage.getItem(LEGACY) ? '<button class="btn ghost block" id="lg" style="margin-top:8px">Import earlier MyGarage (v2) records</button>' : ''; } catch (e) { return ''; } })()}</div>
   <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" style="max-width:180px;width:55%"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
   <button class="btn ghost block" id="wipe" style="color:var(--red)">Erase all data on this phone</button></div>`;
   $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; save(); render(); toast('Settings saved'); };
-  $('#np').onclick = askNotify;
+  $('#np').onclick = askNotify; $('#shapp').onclick = shareApp;
+  if ($('#leave')) $('#leave').onclick = () => { if (!confirm('Stop sending updates to the owner? Your records stay on this phone.')) return; delete S.owner; delete S.me; save(); render(); toast('Driver link removed'); };
   $('#ics').onclick = () => downloadICS(reminders(true).filter(r => r.due));
   $('#bk').onclick = () => download('mygarage-backup-' + today() + '.json', JSON.stringify({ format: 'mygarage-v3', saved: new Date().toISOString(), data: coreData() }, null, 1), 'application/json');
   $('#rs').onclick = restoreBackup;
@@ -969,7 +975,8 @@ $('#fab').onclick = () => {
 $('#vsel').onchange = e => { S.ui.vehicle = e.target.value; save(); if (nav.page === 'vehicles' && e.target.value) nav.detail = e.target.value; render(); };
 $('#bell').onclick = () => popupReminders(true);
 render();
-if (S.vehicles.length) setTimeout(() => { popupReminders(false); deviceNotify(); }, 600);
+handleLinkHash(); window.addEventListener('hashchange', handleLinkHash);
+if (S.vehicles.length && !/^#(join|imp)=/.test(location.hash)) setTimeout(() => { if (!$('#scrim')) { popupReminders(false); deviceNotify(); } }, 900);
 if (CLOUD.token) syncCloud(true);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.vehicles.length) { render(); deviceNotify(); } });
