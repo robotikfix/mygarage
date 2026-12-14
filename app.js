@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.6';
+const VERSION = '3.7';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -35,7 +35,7 @@ const inDays = n => n < 0 ? plural(-n, 'day') + ' overdue' : n === 0 ? 'Due toda
 const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
-  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [],
+  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [],
   rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
@@ -368,6 +368,7 @@ function remWhen(r) {
 function remAction(r) {
   closeSheet();
   switch (r.act) {
+    case 'renewfix': go('svc', 'renew'); break;
     case 'renew': { const d = S.docs.find(x => x.id === r.ref); openForm('doc', null, { vehicleId: r.vehicleId, type: d.type, issuer: d.issuer, issueDate: today(), expiry: addMonths(d.expiry > today() ? d.expiry : today(), 12) }); break; }
     case 'adddoc': openForm('doc', null, { vehicleId: r.vehicleId, type: DOC_TYPES.find(t => t.startsWith(r.preset)) }); break;
     case 'service': { const v = V(r.vehicleId); openForm('maint', null, { vehicleId: r.vehicleId, kind: MAINT_KINDS[0], title: 'Oil & filter service', odo: v.odo }); break; }
@@ -399,7 +400,7 @@ function wireApplets(root, list) {
   $$('[data-rs]', root).forEach(b => b.onclick = () => { closeSheet(); remSnooze(list[b.dataset.rs], list[b.dataset.rs].level === 'info' ? 7 : 3); });
   $$('[data-rd]', root).forEach(b => b.onclick = () => { closeSheet(); remDone(list[b.dataset.rd]); });
   $$('[data-rc]', root).forEach(b => b.onclick = () => downloadICS([list[b.dataset.rc]]));
-  $$('[data-rf]', root).forEach(b => b.onclick = () => { const r = list[b.dataset.rf]; closeSheet(); askFix(r.vehicleId, r.act === 'renew' ? 'Question' : 'Book a service', r.title + ' — ' + remWhen(r)); });
+  $$('[data-rf]', root).forEach(b => b.onclick = () => { const r = list[b.dataset.rf]; closeSheet(); if (r.act === 'renew') { S.ui.vehicle = S.ui.vehicle; return go('svc', 'renew'); } askFix(r.vehicleId, 'Book a service', r.title + ' — ' + remWhen(r)); });
 }
 function downloadICS(items) {
   items = items.filter(r => r.due);

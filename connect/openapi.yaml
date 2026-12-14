@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info: { title: Robotik Connect API, version: 0.1.0, description: "One API for MyGarage papers: renewals, verification and (later) insurance quotes. Partners plug in as adapters." }
+servers: [{ url: "https://<your-mygarage-project>.supabase.co/functions/v1/robotik-connect" }]
+security: [{ bearer: [] }]
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer, description: "MyGarage user's Supabase access token; plus apikey header (publishable key)" } }
+  schemas:
+    Vehicle: { type: object, properties: { name: {type: string}, make: {type: string}, model: {type: string}, year: {type: integer}, plate: {type: string} } }
+    RenewalIn: { type: object, required: [vehicle, items], properties: { vehicle: { $ref: '#/components/schemas/Vehicle' }, items: { type: array, items: { type: string, enum: [vlicence, roadworthy, tpins, compins, hackney, pofo, changeown, dlicence] } }, delivery: {type: string}, needed_by: {type: string, format: date}, notes: {type: string} } }
+    Status: { type: string, enum: [Requested, Quoted, Paid, In progress, Ready, Delivered, Cancelled] }
+paths:
+  /v1/providers: { get: { summary: List adapters and whether each is live, responses: { '200': { description: OK } } } }
+  /v1/renewals:
+    get: { summary: My renewal requests with status history, responses: { '200': { description: OK } } }
+    post: { summary: Ask Robotik Fix to renew papers, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RenewalIn' } } } }, responses: { '201': { description: Created } } }
+  /v1/renewals/{id}/status:
+    post: { summary: Staff update (owner may only cancel), parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }], requestBody: { content: { application/json: { schema: { type: object, properties: { status: { $ref: '#/components/schemas/Status' }, note: {type: string}, amount: {type: number} } } } } }, responses: { '200': { description: OK }, '403': { description: Not allowed } } }
+  /v1/verify/insurance: { post: { summary: How to verify a motor policy (NIID link / USSD until an API is agreed), responses: { '200': { description: OK } } } }
+  /v1/verify/plate: { post: { summary: How to verify a plate (AutoReg link until a partner API is live), responses: { '200': { description: OK } } } }
+  /v1/quotes/motor: { post: { summary: Motor insurance quotes from live partner adapters, requestBody: { content: { application/json: { schema: { type: object, properties: { vehicle: { $ref: '#/components/schemas/Vehicle' }, cover: { type: string, enum: [third_party, comprehensive] }, value: {type: number} } } } } }, responses: { '200': { description: Quotes }, '501': { description: No partner connected yet } } } }

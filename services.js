@@ -29,6 +29,7 @@ const G3 = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
   clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11l1.5 1.5L13 9.5M8.5 16.5l1.5 1.5 3-3"/>',
+  renew: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
   check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
@@ -59,7 +60,7 @@ const TILE_GROUPS = [
     ['expenses', 'card', 'Expenses', 'lime'], ['reminders', 'bell', 'Reminders', 'pink'], ['reports', 'chart', 'Reports', 'purple']]],
   ['Robotik Fix', [
     ['fix', 'send', 'Ask Robotik Fix', 'orange'], ['roadside', 'alert', 'Roadside Assist', 'red'], ['parts', 'cart', 'Parts Connect', 'blue'],
-    ['tyres', 'tyre', 'Tyre Connect', 'slate'], ['orders', 'box', 'Supplier Orders', 'amber'], ['hub', 'globe', 'Service Hub', 'teal']]],
+    ['renew', 'renew', 'Renewals & Verify', 'orange'], ['tyres', 'tyre', 'Tyre Connect', 'slate'], ['orders', 'box', 'Supplier Orders', 'amber'], ['hub', 'globe', 'Service Hub', 'teal']]],
   ['Document wallets', [
     ['wallet', 'idcard', 'Vehicle Wallet', 'cyan'], ['ddocs', 'lock', 'Driver Documents', 'indigo'], ['glovebox', 'folder', 'Glovebox', 'yellow'],
     ['compliance', 'check', 'Compliance Centre', 'green']]],
@@ -80,6 +81,7 @@ function tileBadge(k) {
     if (k === 'docs' || k === 'wallet') return S.docs.filter(d => d.expiry && daysTo(d.expiry) < 0).length;
     if (k === 'compliance') return S.vehicles.reduce((n, v) => n + complianceRows(v).filter(r => r.state === 'bad').length, 0);
     if (k === 'checks') return S.vehicles.reduce((n, v) => n + checkProblems(lastCheck(v.id)).length, 0);
+    if (k === 'renew') return (S.renewals || []).filter(r => !['Ready', 'Delivered'].includes(r.status)).length;
     if (k === 'orders') return S.orders.filter(o => !['Received', 'Fitted', 'Cancelled'].includes(o.status)).length;
     if (k === 'fix') return S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
     if (k === 'ddocs') return S.ddocs.filter(d => d.expiry && daysTo(d.expiry) < 0).length + S.drivers.filter(d => d.licenceExpiry && daysTo(d.licenceExpiry) < 0).length;
@@ -125,6 +127,7 @@ const SVC_INTRO = {
   passport: 'A clean service history to share or print.',
   women: 'Practical car care and safety for every driver.',
   finder: 'Robotik Fix, nearby help and your trusted garages.',
+  renew: 'Vehicle licence, roadworthiness and insurance — renewed for you, verified in one tap.',
   checks: 'Jack, spanner, extinguisher, spare tyre and more — checked before every trip.'
 };
 function renderSvc(view) {
@@ -403,11 +406,11 @@ SVC.compliance = el => {
     const col = pct === 100 ? '#16884a' : pct >= 60 ? '#c77700' : '#d93636';
     return `<div class="card"><div class="row"><div class="ring" style="--p:${pct};--c:${col}"><span>${pct}%</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">${esc(v.plate || '')}</div><div class="small" style="color:${col};font-weight:700">${pct === 100 ? 'Road-legal on record ✅' : `${need.length - ok} item${need.length - ok === 1 ? '' : 's'} to sort out`}</div></div></div>
     <div class="list" style="margin-top:6px">${rows.map((r, i) => `<div class="item"><div class="ic" style="background:${{ ok: 'var(--greenbg)', warn: 'var(--amberbg)', bad: 'var(--redbg)', opt: 'var(--line)' }[r.state]}">${{ ok: '✅', warn: '⏳', bad: '❌', opt: '➖' }[r.state]}</div><div class="grow"><div class="t">${esc(r.label)}</div><div class="small muted">${esc(r.text)}</div></div>${r.state !== 'ok' && r.state !== 'opt' ? `<div class="row" style="gap:4px"><button class="btn sm" data-cf="${v.id}|${i}">Fix</button><button class="btn ghost sm" data-ch="${v.id}|${i}" title="Ask Robotik Fix to help">🛠</button></div>` : ''}</div>`).join('')}</div></div>`;
-  }).join('') + `<p class="small muted">Based on what you have recorded. Renewal portals are in Service Hub.</p><button class="btn ghost block" id="tohub">🌐 Open Service Hub</button>`;
+  }).join('') + `<p class="small muted">Based on what you have recorded. Renew or verify papers in Renewals & Verify.</p><button class="btn ghost block" id="tohub">🔁 Renew or verify papers</button>`;
   const get = s => { const [vid, i] = s.split('|'); return [V(vid), complianceRows(V(vid))[+i]]; };
   $$('[data-cf]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.cf); if (r.driver) return openForm('driver', r.driver); if (r.kit) return checkForm({ vehicleId: v.id }); const d = r.d; openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(t => t.startsWith(r.label)) || 'Other', issuer: d ? d.issuer : '', issueDate: today(), expiry: '' }); });
   $$('[data-ch]', el).forEach(b => b.onclick = () => { const [v, r] = get(b.dataset.ch); sendToFix('Renewal help: ' + r.label, v.id, [`Status: ${r.text}`, 'Please help me renew this.']); });
-  $('#tohub', el).onclick = () => go('svc', 'hub');
+  $('#tohub', el).onclick = () => go('svc', 'renew');
 };
 
 /* smart tools */
@@ -800,3 +803,68 @@ function offerOwnerSend(what) {
     $('#ol', el).onclick = closeSheet; $('#os', el).onclick = () => { closeSheet(); sendToOwner(); };
   });
 }
+
+/* ---------- Renewals & Verify (Robotik Connect, phase 1) ---------- */
+const RENEW_ITEMS = [
+  ['vlicence', 'Vehicle licence', 'Vehicle licence'], ['roadworthy', 'Roadworthiness (with inspection booking)', 'Roadworthiness'],
+  ['tpins', 'Third-party insurance', 'Insurance (Third party)'], ['compins', 'Comprehensive insurance quote', 'Insurance (Comprehensive)'],
+  ['hackney', 'Hackney permit', 'Hackney permit'], ['pofo', 'Proof of ownership (replacement)', 'Proof of ownership'],
+  ['changeown', 'Change of ownership', ''], ['dlicence', "Driver's licence renewal", '']];
+const RENEW_STAGES = ['Requested', 'Quoted', 'Paid', 'In progress', 'Ready', 'Delivered'];
+const CONNECT = {
+  on: () => !!(CFG.connectUrl && CLOUD.token),
+  async call(path, method = 'GET', body) {
+    const r = await fetch(CFG.connectUrl.replace(/\/$/, '') + path, { method, headers: { Authorization: 'Bearer ' + CLOUD.token, apikey: CFG.key, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'Robotik Connect unavailable (' + r.status + ')'); return d;
+  }
+};
+function renewDue(vid, docType) {
+  if (!docType) return null;
+  const d = latestDoc(vid, docType.split(' (')[0] === 'Insurance' ? docType : docType.split(' (')[0]);
+  return d ? d.expiry : null;
+}
+SVC.renew = el => {
+  S.renewals = S.renewals || [];
+  const vid = el._v || curV() || S.vehicles[0].id, v = V(vid);
+  const fee = k => CFG.renewFees && CFG.renewFees[k] ? money(CFG.renewFees[k]) : '';
+  el.innerHTML = `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-rv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+  <div class="card"><h3 style="margin-top:0">🔁 Renew with Robotik Fix</h3><p class="small muted">Pick what ${esc(v.name)} needs. Robotik Fix renews it on the official portals (AutoReg, insurers, VIS) and saves the new papers in your Vehicle Wallet.</p>
+  <div class="list">${RENEW_ITEMS.map(([k, l, t]) => { const ex = renewDue(vid, t), d = ex ? daysTo(ex) : null, pre = d !== null && d <= 30; return `<label class="item" style="cursor:pointer"><input type="checkbox" class="rni" value="${k}" ${pre ? 'checked' : ''} style="width:22px;height:22px;margin-top:8px"><div class="grow"><div class="t">${esc(l)}</div><div class="small muted">${t ? (ex ? docChip(ex) : chip('Not on file', 'grey')) : ''} ${fee(k) ? '· from ' + fee(k) : ''}</div></div></label>`; }).join('')}</div>
+  <div class="grid2" style="margin-top:8px"><label class="f">Collect papers<select id="rdel"><option>Pick up at Robotik Fix</option><option>Deliver to me (Lekki–Ajah)</option><option>Send soft copies only</option></select></label><label class="f">Needed by<input id="rby" type="date" value="${addDays(today(), 7)}"></label></div>
+  <label class="f">Notes<input id="rnote" placeholder="e.g. NIN-linked phone ready; car available for inspection on Saturday"></label>
+  ${CONNECT.on() ? '<button class="btn or block" id="rsend">📨 Send renewal request</button>' : '<button class="btn wa block" id="rsend">Request renewal on WhatsApp</button>'}
+  <p class="small muted">Government and insurer fees are passed through at cost; Robotik Fix's service charge is shown separately in the quote. Since Sept 2025 licence renewals need your Payer ID and NIN — have them ready.</p></div>
+  <h3>My renewal requests</h3><div class="card list">${S.renewals.filter(r => !curV() || r.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date)).map(r => { const i = RENEW_STAGES.indexOf(r.status); return `<div class="item tap" data-rn="${r.id}"><div class="ic">🔁</div><div class="grow"><div class="t">${esc(r.items.map(k => (RENEW_ITEMS.find(x => x[0] === k) || [, k])[1].split(' (')[0]).join(', '))}</div><div class="small muted">${esc(vname(r.vehicleId))} · ${fdate(r.date)}${r.amount ? ' · ' + money(r.amount) : ''}</div><div class="bar" style="margin-top:6px"><i style="width:${(i + 1) / RENEW_STAGES.length * 100}%;background:${r.status === 'Delivered' ? '#16884a' : '#f27a1a'}"></i></div><div class="small" style="margin-top:3px">${esc(r.status)}</div></div></div>`; }).join('') || empty('🔁', 'No renewal requests yet')}</div>
+  <h3>Verify papers yourself</h3><div class="card"><p class="small muted">Free official checks. Your plate (${esc(v.plate || 'not set')}) is copied so you can paste it.</p>
+  <div class="grid2"><a class="btn" data-ver="https://askniid.org/" href="#">🛡️ Insurance on NIID</a><a class="btn" data-ver="https://verify.autoreg.ng/" href="#">🪪 Plate on AutoReg</a></div>
+  <div class="grid2" style="margin-top:8px"><a class="btn ghost" data-ver="https://portal.autoreg.ng/" href="#">Renew myself on AutoReg</a><a class="btn ghost" href="tel:*565*11%23">📞 USSD *565*11#</a></div>
+  <p class="small muted">A motor policy that is not on NIID should be treated as fake. After checking, record the result under Insurance & Licences.</p></div>
+  <h3>Insurance quotes</h3><div class="card"><p class="small">Compare motor insurance from several insurers in the app — <b>coming soon</b> through Robotik Connect partners.</p><button class="btn ghost block" id="rq">Ask Robotik Fix for an insurance quote now</button></div>`;
+  $$('[data-rv]', el).forEach(b => b.onclick = () => { el._v = b.dataset.rv; SVC.renew(el); });
+  $$('[data-ver]', el).forEach(a => a.onclick = async e => { e.preventDefault(); try { if (v.plate) await navigator.clipboard.writeText(v.plate.replace(/\s/g, '')); } catch (x) { } toast(v.plate ? 'Plate copied — paste it on the site' : 'Opening…'); window.open(a.dataset.ver, '_blank', 'noopener'); });
+  $('#rq', el).onclick = () => askFix(vid, 'Quotation request', `Motor insurance quote please (third-party / comprehensive) for ${vehicleLine(v, true)}. Estimated value: ₦`);
+  $('#rsend', el).onclick = async () => {
+    const items = $$('.rni', el).filter(c => c.checked).map(c => c.value); if (!items.length) return toast('Tick at least one item');
+    const lab = items.map(k => RENEW_ITEMS.find(x => x[0] === k)[1]), req = { id: uid(), vehicleId: vid, items, delivery: $('#rdel', el).value, neededBy: $('#rby', el).value, notes: $('#rnote', el).value.trim(), date: today(), status: 'Requested' };
+    const lines = ['Please renew:', ...lab.map(l => '• ' + l + (RENEW_ITEMS.find(x => x[1] === l)[2] && renewDue(vid, RENEW_ITEMS.find(x => x[1] === l)[2]) ? ' (expires ' + fdate(renewDue(vid, RENEW_ITEMS.find(x => x[1] === l)[2])) + ')' : '')), `Collect: ${req.delivery}`, `Needed by: ${fdate(req.neededBy)}`, req.notes && 'Notes: ' + req.notes];
+    try {
+      if (CONNECT.on()) { const d = await CONNECT.call('/v1/renewals', 'POST', { vehicle: { name: v.name, make: v.make, model: v.model, year: v.year, plate: v.plate }, items, delivery: req.delivery, needed_by: req.neededBy, notes: req.notes }); req.remoteId = d.id; req.via = 'Robotik Connect'; toast('Renewal request sent'); }
+      else { sendToFix('Renewal request', vid, lines); req.via = 'WhatsApp'; }
+      S.renewals.push(req); save(); SVC.renew(el);
+    } catch (e) { toast(e.message); }
+  };
+  $$('[data-rn]', el).forEach(r => r.onclick = () => {
+    const q = S.renewals.find(x => x.id === r.dataset.rn), i = RENEW_STAGES.indexOf(q.status), next = RENEW_STAGES[i + 1];
+    sheet(`<h2>🔁 Renewal · ${esc(vname(q.vehicleId))}</h2><p class="muted">${fdate(q.date)} · ${esc(q.delivery || '')}</p>
+    <div class="list">${RENEW_STAGES.map((s, j) => `<div class="item"><div class="ic" style="background:${j <= i ? 'var(--greenbg)' : 'var(--line)'}">${j <= i ? '✅' : '○'}</div><div class="grow"><div class="t" style="font-weight:${j === i ? 800 : 500}">${s}</div></div></div>`).join('')}</div>
+    <label class="f" style="margin-top:10px">Quoted / paid amount (₦)<input id="ra" type="number" value="${esc(q.amount || '')}"></label>
+    <div class="grid2">${next ? `<button class="btn" id="rnx">Mark ${next.toLowerCase()}</button>` : ''}<button class="btn wa" id="rwa">Ask Robotik Fix</button>
+    ${['Ready', 'Delivered'].includes(q.status) ? '<button class="btn or" id="rpap">Save new papers</button>' : ''}<button class="btn ghost" id="rdl" style="color:var(--red)">Delete</button></div>`, s => {
+      const keep = () => { q.amount = num($('#ra', s).value) || q.amount; };
+      if ($('#rnx', s)) $('#rnx', s).onclick = () => { keep(); q.status = next; save(); closeSheet(); render(); toast('Marked ' + next.toLowerCase()); };
+      $('#rwa', s).onclick = () => window.open(waLink(`Hello Robotik Fix, any update on my renewal (${q.items.join(', ')}) for ${vehicleLine(V(q.vehicleId), true)}? Status in my app: ${q.status}.`), '_blank', 'noopener');
+      if ($('#rpap', s)) $('#rpap', s).onclick = () => { keep(); save(); closeSheet(); const t = RENEW_ITEMS.find(x => x[0] === q.items[0])[2] || 'Other'; openForm('doc', null, { vehicleId: q.vehicleId, type: DOC_TYPES.find(x => x.startsWith(t.split(' (')[0])) || 'Other', issuer: /Insurance/.test(t) ? '' : 'AutoReg / Lagos MVAA', issueDate: today(), expiry: addMonths(today(), 12), cost: q.amount }); };
+      $('#rdl', s).onclick = () => { if (!confirm('Delete this renewal request?')) return; S.renewals = S.renewals.filter(x => x.id !== q.id); save(); closeSheet(); render(); };
+    });
+  });
+};
