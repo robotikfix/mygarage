@@ -24,6 +24,7 @@ const TILE_GROUPS = [
 ];
 const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
 const HOME_TILES = ['fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers', 'reports'];
+const shade = (hex, f = .62) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 const tileCount = () => Object.keys(TILE).length;
 
 function tileBadge(k) {
@@ -39,7 +40,7 @@ function tileBadge(k) {
 }
 function tileHTML(k) {
   const [key, ic, label, c] = TILE[k]; const n = tileBadge(key);
-  return `<button class="tile" data-tile="${key}" style="--c:${c}"><b>${ic}</b><span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
+  return `<button class="tile" data-tile="${key}" style="--c:${c};--d:${shade(c)}"><b>${ic}</b><span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
 }
 const homeTiles = () => `<div class="tiles">${HOME_TILES.map(tileHTML).join('')}</div>`;
 const allTiles = () => TILE_GROUPS.map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="tiles">${items.map(t => tileHTML(t[0])).join('')}</div>`).join('');
@@ -80,7 +81,7 @@ function renderSvc(view) {
   const k = nav.sub, t = TILE[k];
   if (!t || !SVC[k]) return go('more');
   view.innerHTML = `<button class="btn ghost sm noprint" id="sback">← All services</button>
-  <div class="svchead" style="--c:${t[3]}"><b class="i">${t[1]}</b><div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
+  <div class="svchead" style="--c:${t[3]};--d:${shade(t[3])}"><b class="i">${t[1]}</b><div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
   $('#sback').onclick = () => go('more');
   SVC[k]($('#sb'));
 }
@@ -481,7 +482,7 @@ SVC.finder = el => {
   const q = s => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s);
   el.innerHTML = `<div class="card"><div class="row"><img src="logo-tile.png" alt="" style="width:52px;height:52px;border-radius:12px;background:#fff"><div class="grow"><b>Robotik Fix Automobile Services</b><div class="small muted">${esc(WS.address)}</div></div></div>
   <div class="grid3" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('Robotik Fix ' + WS.address)}">🧭 Directions</a><a class="btn ghost sm" href="tel:${WS.tel}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, I want to bring my car in.')}">WhatsApp</a></div></div>
-  <h3>Find near me</h3><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['⛽', 'Fuel station', '#b95012'], ['🛞', 'Vulcanizer', '#3159c9'], ['🚿', 'Car wash', '#087e9a'], ['🚛', 'Towing', '#c0263d'], ['🏥', 'Hospital', '#be3348'], ['👮', 'Police station', '#1d4f86'], ['🅿️', 'Parking', '#087f62'], ['🏧', 'ATM', '#6240aa']].map(([i, l, c]) => `<a class="tile" style="--c:${c};text-decoration:none" target="_blank" rel="noopener" href="${q(l + ' near me')}"><b>${i}</b><span>${l}</span></a>`).join('')}</div>
+  <h3>Find near me</h3><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['⛽', 'Fuel station', '#b95012'], ['🛞', 'Vulcanizer', '#3159c9'], ['🚿', 'Car wash', '#087e9a'], ['🚛', 'Towing', '#c0263d'], ['🏥', 'Hospital', '#be3348'], ['👮', 'Police station', '#1d4f86'], ['🅿️', 'Parking', '#087f62'], ['🏧', 'ATM', '#6240aa']].map(([i, l, c]) => `<a class="tile" style="--c:${c};--d:${shade(c)};text-decoration:none" target="_blank" rel="noopener" href="${q(l + ' near me')}"><b>${i}</b><span>${l}</span></a>`).join('')}</div>
   <div class="row between"><h3>My garages & contacts</h3><button class="btn or sm" id="fadd">＋ Add</button></div>
   <div class="card list">${S.garages.length ? S.garages.map(g => `<div class="item"><div class="ic">📍</div><div class="grow tap" data-ge="${g.id}"><div class="t">${esc(g.name)} <span class="small" style="color:#c77700">${esc(g.rating || '')}</span></div><div class="small muted">${esc([g.area, g.services].filter(Boolean).join(' · '))}</div></div>${g.phone ? `<a class="btn ghost sm" href="tel:${esc(g.phone)}">📞</a>` : ''}</div>`).join('') : empty('📍', 'Save mechanics, panel beaters, electricians and tow trucks you trust')}</div>
   ${CLOUD.token ? '<h3>Robotik partner garages</h3><div class="card" id="fpart"><p class="small muted">Loading…</p></div>' : ''}`;

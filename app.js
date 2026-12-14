@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false }, window.MG_CONFIG || {});
-const VERSION = '3.1';
+const VERSION = '3.2';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -441,7 +441,8 @@ const nav = { page: 'home', sub: '', detail: null };
 const TABS = [['home', '🏠', 'Home'], ['vehicles', '🚗', 'Vehicles'], ['fix', '🛠', 'Robotik Fix'], ['records', '📒', 'Records'], ['more', '🧩', 'Services']];
 function go(page, sub, detail) { nav.page = page; nav.sub = sub || ''; nav.detail = detail || null; render(); window.scrollTo(0, 0); }
 function renderNav() {
-  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button data-p="${k}" class="${nav.page === k ? 'on' : ''} ${k === 'fix' ? 'fix' : ''}"><b>${i}</b>${l}</button>`).join('');
+  const NAVC = { home: '#087f62', vehicles: '#3159c9', fix: '#f27a1a', records: '#a36a00', more: '#7950d9' };
+  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button data-p="${k}" style="--c:${NAVC[k]};--d:${shade(NAVC[k])}" class="${nav.page === k ? 'on' : ''} ${k === 'fix' ? 'fix' : ''}"><b>${i}</b>${l}</button>`).join('');
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
   $$('#nav button').forEach(b => { if (b.dataset.p === 'more' && nav.page === 'svc') b.classList.add('on'); });
   const vs = $('#vsel');
