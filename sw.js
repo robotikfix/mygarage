@@ -1,4 +1,4 @@
-const C = 'mygarage-v3.0';
+const C = 'mygarage-v3.0.1';
 const FILES = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mygarage-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
