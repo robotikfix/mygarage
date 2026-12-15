@@ -331,7 +331,7 @@ const MGC = (() => {
   }
 
   /* ---------- the Cloud service page ---------- */
-  const TABS = [['acct', '☁️ Backup & alerts'], ['reg', '📚 Registry'], ['drv', '🧑‍✈️ Drivers'], ['del', '🚚 Delivery'], ['book', '📅 Bookings & pay'], ['care', '🛟 Complaints'], ['priv', '🛡 Privacy']];
+  const TABS = [['acct', 'Backup & alerts'], ['reg', 'Registry'], ['drv', 'Drivers'], ['del', 'Delivery'], ['book', 'Bookings & pay'], ['care', 'Complaints'], ['priv', 'Privacy']];
   function page(el) {
     if (!cloudOn()) { el.innerHTML = `<div class="card"><h3 style="margin-top:0">Cloud not set up on this copy</h3><p>Everything works offline on this phone. Automatic cloud backup, the Document Registry, secure driver links, delivery tracking and bookings start when Robotik Fix switches on the MyGarage cloud.</p><a class="btn wa block" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, please connect my MyGarage to the cloud.')}">Ask Robotik Fix</a></div>`; return; }
     if (!CLOUD.token) { el.innerHTML = `<div class="card"><p>Sign in first.</p><button class="btn or block" id="si">Sign in</button></div>`; $('#si', el).onclick = () => go('fix', 'account'); return; }

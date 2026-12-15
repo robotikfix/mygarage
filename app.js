@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '4.4';
+const VERSION = '5.0';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -389,7 +389,7 @@ function remDone(r) { S.rem[r.key] = { done: true, sig: r.sig }; save(); render(
 function appletHTML(r, i) {
   const v = V(r.vehicleId);
   return `<div class="applet ${r.level === 'ok' ? 'info' : r.level}">
-    <div class="row between"><span class="ic">${r.icon}</span>${r.level === 'overdue' ? chip('OVERDUE', 'red') : r.level === 'soon' ? chip('DUE SOON', 'amber') : ''}</div>
+    <div class="row between"><span class="rf3d">${EMO[r.icon] ? ico(EMO[r.icon]) : ico('bell')}</span>${r.level === 'overdue' ? chip('OVERDUE', 'red') : r.level === 'soon' ? chip('DUE SOON', 'amber') : ''}</div>
     <b>${esc(r.title)}</b><div class="when">${esc(remWhen(r))}</div>
     <div class="veh">${v ? esc(v.name + ' · ' + (v.plate || '')) : ''}${r.due ? ' · ' + fdate(r.due) : ''}</div>
     <div class="acts"><button data-ra="${i}">${{ renew: 'Renew', adddoc: 'Add', service: 'Log service', maint: 'Log it', odo: 'Update', driver: 'Update', ddoc: 'Update', check: 'Start', checks: 'Open', incident: 'Open', backup: 'Back up', fixdoc: 'Open', cloud: 'Open' }[r.act] || 'Open'}</button>
@@ -424,11 +424,11 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function popupReminders(force) {
-  const list = reminders().filter(r => r.level !== 'info');
+  const list = reminders().filter(r => r.level === 'overdue');   // v5: the automatic daily pop-up is only for overdue items; the rest wait behind the bell
   if (!force && (!list.length || S.settings.lastPopup === today())) return;
   S.settings.lastPopup = today(); save();
   const all = force ? reminders() : list;
-  sheet(`<h2>🔔 ${force ? 'Reminders' : 'Today for your vehicles'}</h2>
+  sheet(`<h2>${force ? 'Reminders' : 'Today for your vehicles'}</h2>
     ${all.length ? `<div class="applets" style="flex-direction:column;overflow:visible;margin:0;padding:0">${all.map((r, i) => appletHTML(r, i).replace('class="applet', 'style="flex:none;min-height:0" class="applet')).join('')}</div>` : empty('✅', 'All caught up. Nothing due.')}
     <div class="row" style="margin-top:12px"><button class="btn ghost grow" id="pclose">Close</button>${all.some(r => r.due) ? '<button class="btn grow" id="pics">📅 Add all to calendar</button>' : ''}</div>`, el => {
     wireApplets(el, all);
@@ -454,19 +454,19 @@ function odoPrompt(vid) {
 
 /* ---------- navigation ---------- */
 const nav = { page: 'home', sub: '', detail: null };
-const TABS = [['home', '🏠', 'Home'], ['vehicles', '🚗', 'Vehicles'], ['fix', '🛠', 'Robotik Fix'], ['records', '📒', 'Records'], ['more', '🧩', 'Services']];
+const TABS = [['home', 'home', 'Home'], ['vehicles', 'car', 'Vehicles'], ['more', 'grid', 'Services'], ['account', 'person', 'Account']];
+const tabOf = p => p === 'vehicles' || p === 'home' || p === 'account' ? p : p === 'more' && ['settings', 'reports', 'reminders'].includes(nav.sub) ? 'account' : 'more';
 try { const n = JSON.parse(sessionStorage.getItem('mg3-nav') || 'null'); if (n && n.page) Object.assign(nav, n); } catch (e) { }
 function go(page, sub, detail) { nav.page = page; nav.sub = sub || ''; nav.detail = detail || null; try { sessionStorage.setItem('mg3-nav', JSON.stringify({ page: nav.page, sub: nav.sub, detail: nav.detail })); } catch (e) { } render(); window.scrollTo(0, 0); }
 function renderNav() {
-  const NAVG = { home: ['home', 'orange'], vehicles: ['car', 'blue'], fix: ['send', 'orange'], records: ['book2', 'green'], more: ['grid', 'purple'] };
-  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button data-p="${k}" style="--tb:${P3[NAVG[k][1]][1]}" class="${nav.page === k || (k === 'more' && nav.page === 'svc') ? 'on' : ''} ${k === 'fix' ? 'fix' : ''}">${badge3d(NAVG[k][0], NAVG[k][1])}${l}</button>`).join('');
+  const on = tabOf(nav.page);
+  $('#nav').innerHTML = TABS.map(([k, g, l]) => `<button data-p="${k}" class="${on === k ? 'on' : ''}" ${on === k ? 'aria-current="page"' : ''}>${ico(g)}${l}</button>`).join('');
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
-  $$('#nav button').forEach(b => { if (b.dataset.p === 'more' && nav.page === 'svc') b.classList.add('on'); });
   const vs = $('#vsel');
   vs.innerHTML = `<option value="">All vehicles (${S.vehicles.length})</option>` + S.vehicles.map(v => `<option value="${v.id}" ${v.id === curV() ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
   vs.value = curV();
   const n = reminders().filter(r => r.level !== 'info').length;
-  $('#belldot').hidden = !n; $('#belldot').textContent = n;
+  $('#belldot').hidden = !n; $('#belldot').textContent = n > 9 ? '9+' : n; $('#bell').setAttribute('aria-label', n ? `${n > 9 ? '9+' : n} reminders and tips` : 'Reminders and tips');
 }
 function render() {
   document.body.classList.toggle('dark', S.settings.theme === 'dark');
@@ -474,8 +474,8 @@ function render() {
   if (SEC.st.locked) { $('#fab').hidden = true; $('#nav').innerHTML = ''; return renderLock(view); }
   renderNav();
   if (!S.vehicles.length) { $('#fab').hidden = true; return renderWelcome(view); }
-  $('#fab').hidden = nav.page === 'fix' || nav.page === 'svc' || nav.page === 'more' && !['drivers'].includes(nav.sub);
-  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc }[nav.page];
+  $('#fab').hidden = !['vehicles', 'records'].includes(nav.page) && !(nav.page === 'more' && nav.sub === 'drivers');
+  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc, account: renderAccount }[nav.page] || renderHome;
   fn(view);
   view.insertAdjacentHTML('beforeend', `<div class="foot">Robotik MyGarage v${VERSION} · Powered by Robotik Fix · ${esc(WS.phone)}</div>`);
 }
@@ -483,7 +483,7 @@ function render() {
 /* ---------- welcome / onboarding ---------- */
 function renderWelcome(view) {
   const legacy = (() => { try { const d = JSON.parse(localStorage.getItem(LEGACY)); return d && Array.isArray(d.Vehicles) && d.Vehicles.length ? d : null; } catch (e) { return null; } })();
-  view.innerHTML = installBanner() + `<div class="card" style="text-align:center;padding:10px;background:#fff"><img src="logo.png" alt="Robotik Fix Automobile Services" style="max-width:220px;width:60%"></div><div class="hero"><h2>Welcome to MyGarage 👋</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
+  view.innerHTML = installBanner() + `<div class="card" style="text-align:center;padding:10px;background:#fff"><img src="logo.png" alt="Robotik Fix Automobile Services" width="480" height="398" style="max-width:220px;width:60%;height:auto"></div><div class="hero"><h2>Welcome to MyGarage</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
   <div class="card"><form id="wf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
   <label class="f">Phone (for Robotik Fix to reach you)<input name="phone" type="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
   <button class="btn or block">Add my first vehicle →</button></form></div>
@@ -514,38 +514,64 @@ function importLegacy(L) {
   save(); render(); toast('Earlier MyGarage records imported');
 }
 
-/* ---------- HOME ---------- */
+/* ---------- HOME (v5: vehicle-first) ---------- */
+const ico = g => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G3[g] || G3.sparkle}</svg>`;
+function vHealth(v) {
+  let s = 100;
+  const pen = d => !d || !d.expiry ? 0 : daysTo(d.expiry) < 0 ? 25 : daysTo(d.expiry) <= 30 ? 8 : 0;
+  s -= pen(latestDoc(v.id, 'Insurance')) + pen(latestDoc(v.id, 'Vehicle licence')) + pen(latestDoc(v.id, 'Roadworthiness'));
+  const ns = nextService(v);
+  if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; s -= kl < 0 || dl < 0 ? 20 : kl <= 1000 || dl <= 30 ? 8 : 0; }
+  try { s -= Math.min(20, checkProblems(lastCheck(v.id)).length * 5); } catch (e) { }
+  try { s -= incOpen().filter(i => i.vehicleId === v.id).length * 10; } catch (e) { }
+  return Math.max(0, Math.min(100, Math.round(s)));
+}
+function vHeroHTML(v, i, n) {
+  const h = vHealth(v), hc = h >= 75 ? '#3dd68c' : h >= 50 ? '#ffb066' : '#ff8f8f';
+  const ns = nextService(v), ins = latestDoc(v.id, 'Insurance'), eco = fuelEconomy(v.id);
+  let svc = 'Not set', sc = '';
+  if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; svc = kl < 0 || dl < 0 ? 'Overdue' : kl < 1e9 ? km(kl) : inDays(dl); sc = kl < 0 || dl < 0 ? 'bad' : kl <= 1000 || dl <= 30 ? 'warn' : ''; }
+  const id = ins && ins.expiry ? daysTo(ins.expiry) : null;
+  const insT = id == null ? (ins ? 'On file' : 'Add') : id < 0 ? 'Expired' : id <= 60 ? plural(id, 'day') : 'Valid', insC = id == null ? '' : id < 0 ? 'bad' : id <= 30 ? 'warn' : '';
+  return `<button class="vhero" data-v="${v.id}" type="button"><div class="row between" style="align-items:flex-start"><div class="grow" style="display:flex;flex-direction:column;gap:3px"><span class="lbl">${n > 1 ? `Vehicle ${i + 1} of ${n}` : 'Your vehicle'}</span><span class="nm">${esc(v.name)}</span><span class="pl">${esc(v.plate || [v.year, v.make, v.model].filter(Boolean).join(' '))}</span></div>
+  <div class="hs" style="background:conic-gradient(${hc} 0 ${h}%,rgba(255,255,255,.14) ${h}% 100%)" role="img" aria-label="Health ${h} out of 100"><span>${h}<small>HEALTH</small></span></div></div>
+  <div class="st"><div><span>Next service</span><b class="${sc}">${esc(svc)}</b></div><div><span>Insurance</span><b class="${insC}">${esc(insT)}</b></div><div><span>${eco ? 'Fuel economy' : 'Odometer'}</span><b>${eco ? eco.toFixed(1) + ' km/L' : km(v.odo)}</b></div></div></button>`;
+}
 function renderHome(view) {
   const vid = curV(), vs = vid ? [V(vid)] : S.vehicles;
-  const m0 = today().slice(0, 8) + '01';
-  const sp = spend(r => (!vid || r.vehicleId === vid) && r.date >= m0);
   const rem = reminders().filter(r => !vid || r.vehicleId === vid || !r.vehicleId);
-  const urgent = rem.filter(r => r.level !== 'info').length;
+  const urgent = rem.filter(r => r.level === 'overdue' || r.level === 'soon');
   const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const top = urgent[0];
+  const attn = top ? `<button class="attn ${top.level === 'overdue' ? 'bad' : ''}" id="allrem" type="button"><span class="rf3d ${top.level === 'overdue' ? 't-red' : ''}">${ico('alert')}</span><span class="grow"><b>${esc(top.title)} · ${esc(remWhen(top))}</b><span>${urgent.length > 1 ? '+' + plural(urgent.length - 1, 'more thing') + ' need attention' : esc(vname(top.vehicleId) === 'Unknown vehicle' ? 'Tap to see what to do' : vname(top.vehicleId))}</span></span><span class="go">View</span></button>`
+    : `<button class="attn ok" id="allrem" type="button"><span class="rf3d">${ico('check')}</span><span class="grow"><b>Everything is up to date</b><span>${rem.length ? plural(rem.length, 'upcoming reminder') : 'No reminders due'}</span></span><span class="go">Reminders</span></button>`;
+  const QA = [['fuel', 'fuel', 'Log fuel'], ['book', 'wrench', 'Book service'], ['check', 'clip', 'Daily check'], ['sos', 'alert', 'Emergency']];
   view.innerHTML = installBanner() + `
-  <div class="hero"><div style="position:relative;z-index:1"><small style="opacity:.8">${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small>
-  <h2>${vid ? esc(V(vid).name) : plural(S.vehicles.length, 'vehicle') + ' in your garage'}</h2>
-  <div class="small" style="opacity:.85">${urgent ? `⚠️ ${plural(urgent, 'thing')} need${urgent === 1 ? 's' : ''} attention` : '✅ Everything is up to date'}</div></div>
-  <div class="stats"><div><b>${money(sp.total)}</b><span>Spent this month</span></div><div><b>${money(sp.fuel)}</b><span>Fuel this month</span></div><div><b>${S.drivers.length}</b><span>Drivers</span></div></div></div>
-  ${rem.length ? `<div class="row between"><h3 style="margin:4px 0 8px">Reminders</h3><button class="btn ghost sm" id="allrem">See all</button></div><div class="applets" id="applets">${rem.slice(0, 10).map(appletHTML).join('')}</div>` : ''}
-  ${S.owner ? `<div class="card" style="border:2px solid #0a9a64"><div class="row"><div style="font-size:26px">🧑‍✈️</div><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>📤 ${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}
-  <h3 style="margin:4px 0 2px">All services <span class="small muted">(${tileCount()})</span></h3>${allTiles()}
-  <h3>Your vehicles</h3><div class="vcards">${vs.map(vehicleCard).join('')}${!vid && S.vehicles.length < MAXV ? `<div class="vcard" id="addv" style="display:grid;place-items:center;text-align:center;flex-basis:150px"><div><b style="font-size:28px">＋</b><div class="small muted">Add vehicle<br>${S.vehicles.length}/${MAXV}</div></div></div>` : ''}</div>
-  <h3>Recent activity</h3><div class="card list" id="recent">${recentHTML(vid, 6) || empty('📒', 'No records yet. Tap + to log fuel, a trip or a service.')}</div>`;
-  wireApplets(view, rem.slice(0, 10));
-  wireTiles(view); if ($('#sendown', view)) $('#sendown', view).onclick = sendToOwner;
-  $$('.vcard[data-v]', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
-  if ($('#addv')) $('#addv').onclick = () => openForm('vehicle');
-  if ($('#allrem')) $('#allrem').onclick = () => popupReminders(true);
+  <div class="hello"><small>${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small></div>
+  <div class="vstrip ${vs.length > 1 ? 'multi' : ''}" id="vstrip">${vs.map((v, i) => vHeroHTML(v, i, vs.length)).join('')}</div>
+  ${vs.length > 1 ? `<div class="dots" id="vdots">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+  ${attn}
+  <div class="qa">${QA.map(([k, g, l]) => `<button data-qa="${k}" type="button">${badge3d(g, '', '')}${l}</button>`).join('')}</div>
+  ${S.owner ? `<div class="card" style="margin-top:14px"><div class="row"><span class="rf3d">${ico('driver')}</span><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}
+  <div class="sechead"><h2>Recent</h2><button class="link" id="allrec" type="button">See all</button></div>
+  <div class="card list" id="recent" style="padding:2px 14px">${recentHTML(vid, 3) || empty('📒', 'No records yet. Tap Log fuel or Book service to start.')}</div>
+  ${!vid && S.vehicles.length < MAXV ? `<button class="btn ghost block" id="addv" style="margin-top:12px">＋ Add a vehicle <span class="muted small">(${S.vehicles.length}/${MAXV})</span></button>` : ''}`;
+  $$('.vhero', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
+  const strip = $('#vstrip', view), dots = $$('#vdots i', view);
+  if (strip && dots.length) strip.onscroll = () => { const i = Math.round(strip.scrollLeft / (strip.firstElementChild.offsetWidth + 10)); dots.forEach((d, j) => d.classList.toggle('on', i === j)); };
+  $$('[data-qa]', view).forEach(b => b.onclick = () => ({ fuel: () => openForm('fuel', null, { vehicleId: vid || (S.vehicles[0] || {}).id }), book: () => askFix(vid, 'Book a service'), check: () => go('svc', 'checks'), sos: () => go('svc', 'roadside') })[b.dataset.qa]());
+  if ($('#sendown', view)) $('#sendown', view).onclick = sendToOwner;
+  if ($('#addv', view)) $('#addv', view).onclick = () => openForm('vehicle');
+  $('#allrem', view).onclick = () => popupReminders(true);
+  $('#allrec', view).onclick = () => go('records');
   wireRecent(view); wireInstall(view);
-  fillPhotos(view);
 }
 function vehicleCard(v) {
   const ins = latestDoc(v.id, 'Insurance'), lic = latestDoc(v.id, 'Vehicle licence'), ns = nextService(v);
   const st = d => !d || !d.expiry ? chip('Not set', 'grey') : daysTo(d.expiry) < 0 ? chip('Expired', 'red') : daysTo(d.expiry) <= 30 ? chip(daysTo(d.expiry) + 'd left', 'amber') : chip('Valid', 'green');
   let svc = chip('Not set', 'grey');
   if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; svc = kl < 0 || dl < 0 ? chip('Overdue', 'red') : kl <= 1000 || dl <= 30 ? chip('Due soon', 'amber') : chip(kl < 1e9 ? km(kl) : inDays(dl), 'green'); }
-  return `<div class="vcard" data-v="${v.id}"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}">🚗</div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><span class="plate">${esc(v.plate || '—')}</span></div></div>
+  return `<div class="vcard" data-v="${v.id}"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}">${ico('car')}</div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><span class="plate">${esc(v.plate || '—')}</span></div></div>
   <div class="small" style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center"><span class="muted">Odometer</span><b>${km(v.odo)}</b><span class="muted">Insurance</span><span>${st(ins)}</span><span class="muted">Licence</span><span>${st(lic)}</span><span class="muted">Service</span><span>${svc}</span></div></div>`;
 }
 async function fillPhotos(root) {
@@ -553,6 +579,8 @@ async function fillPhotos(root) {
 }
 
 /* ---------- record items ---------- */
+const EMO = { '⛽': 'fuel', '🛣️': 'route', '🔧': 'wrench', '🛡️': 'shield', '📄': 'folder', '💳': 'card', '🧾': 'book', '➕': 'sparkle', '💾': 'lock', '📁': 'folder', '📋': 'clip', '📍': 'pin', '📦': 'box', '🔐': 'lock', '🚗': 'car', '🚨': 'alert', '🛢️': 'wrench', '🧑‍✈️': 'driver', '🧮': 'chart', '🧯': 'alert', '🧰': 'wrench', '🪪': 'idcard' };
+const icoE = e => EMO[e] ? ico(EMO[e]) : e;
 const TYPE_OF = { fuel: 'fuel', trips: 'trip', maint: 'maint', docs: 'doc', expenses: 'expense', fixdocs: 'fixdoc' };
 function itemHTML(store, r) {
   const v = V(r.vehicleId), vn = v && !curV() ? ' · ' + esc(v.name) : '';
@@ -567,7 +595,7 @@ function itemHTML(store, r) {
   }
 }
 function listHTML(store, rows) {
-  return rows.map(r => { const [ic, t, sub, amt] = itemHTML(store, r); return `<div class="item tap" data-s="${store}" data-id="${r.id}"><div class="ic">${ic}</div><div class="grow"><div class="t">${t}</div><div class="small muted">${sub}</div></div><div class="amt">${amt}</div></div>`; }).join('');
+  return rows.map(r => { const [ic, t, sub, amt] = itemHTML(store, r); return `<div class="item tap" data-s="${store}" data-id="${r.id}"><div class="ic">${icoE(ic)}</div><div class="grow"><div class="t">${t}</div><div class="small muted">${sub}</div></div><div class="amt">${amt}</div></div>`; }).join('');
 }
 function recentHTML(vid, n) {
   const all = [];
@@ -595,8 +623,8 @@ function renderVehicle(view) {
   const papers = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'].map(t => { const d = latestDoc(v.id, t); const dd = d && d.expiry ? daysTo(d.expiry) : null; return `<div class="kpi tap" data-paper="${t}"><span>${t}</span><b style="font-size:13.5px">${!d ? chip('Add', 'grey') : dd == null ? chip('On file', 'blue') : dd < 0 ? chip('Expired', 'red') : dd <= 30 ? chip(dd + ' days', 'amber') : chip('to ' + fdate(d.expiry), 'green')}</b></div>`; }).join('');
   const ns = nextService(v), drivers = S.drivers.filter(d => d.vehicleId === v.id);
   view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Vehicles</button>
-  <div class="card" style="margin-top:10px"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}" style="width:68px;height:68px">🚗</div><div class="grow"><h2 style="margin:0">${esc(v.name)}</h2><div class="muted small">${esc([v.year, v.make, v.model, v.colour].filter(Boolean).join(' · '))}</div><span class="plate" style="display:inline-block;background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12.5px">${esc(v.plate || '')}</span></div></div>
-  <div class="row wrap noprint" style="margin-top:12px"><button class="btn sm" id="odo">🧮 ${km(v.odo)}</button><button class="btn ghost sm" id="edit">✏️ Edit</button><button class="btn ghost sm" id="hist">🖨 History</button><button class="btn or sm" id="ask">🛠 Ask Robotik Fix</button></div></div>
+  <div class="card" style="margin-top:10px"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}" style="width:68px;height:68px">${ico('car')}</div><div class="grow"><h2 style="margin:0">${esc(v.name)}</h2><div class="muted small">${esc([v.year, v.make, v.model, v.colour].filter(Boolean).join(' · '))}</div><span class="plate" style="display:inline-block;background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12.5px">${esc(v.plate || '')}</span></div></div>
+  <div class="row wrap noprint" style="margin-top:12px"><button class="btn ghost sm" id="odo">${km(v.odo)} · Update</button><button class="btn ghost sm" id="edit">Edit</button><button class="btn ghost sm" id="hist">History</button><button class="btn or sm" id="ask">Book or ask Robotik Fix</button></div></div>
   <h3>Papers</h3><div class="grid2">${papers}</div>
   <h3>This year</h3><div class="grid4"><div class="kpi"><span>Total spend</span><b>${money(sp.total)}</b></div><div class="kpi"><span>Distance</span><b>${km(dist)}</b></div><div class="kpi"><span>Cost per km</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Fuel economy</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div></div>
   <h3>Service</h3><div class="card">${ns ? `<div class="row between"><div><b>Next routine service</b><div class="small muted">Last: ${fdate(ns.last.date)}${ns.last.odo ? ' at ' + km(ns.last.odo) : ''}</div></div><div style="text-align:right">${ns.dueKm ? `<div>${km(ns.dueKm)}</div>` : ''}${ns.dueDate ? `<div class="small muted">${fdate(ns.dueDate)}</div>` : ''}</div></div>${ns.dueKm && num(v.serviceKm) ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, Math.max(0, 100 - (ns.dueKm - num(v.odo)) / num(v.serviceKm) * 100))}%"></i></div>` : ''}` : `<span class="muted">No service recorded. </span><a href="#" id="logsvc">Log last service</a>`}<div class="small muted" style="margin-top:6px">Schedule: every ${km(v.serviceKm || 0)} or ${esc(v.serviceMonths || '—')} months${v.tyreSize ? ' · Tyres ' + esc(v.tyreSize) : ''}</div></div>
@@ -615,7 +643,7 @@ function renderVehicle(view) {
 }
 
 /* ---------- RECORDS ---------- */
-const REC_TABS = [['maint', '🔧 Maintenance', 'maint'], ['fuel', '⛽ Fuel', 'fuel'], ['trips', '🛣️ Trips', 'trip'], ['docs', '📄 Insurance & licences', 'doc'], ['expenses', '💳 Expenses', 'expense']];
+const REC_TABS = [['maint', 'Maintenance', 'maint'], ['fuel', 'Fuel', 'fuel'], ['trips', 'Trips', 'trip'], ['docs', 'Papers', 'doc'], ['expenses', 'Expenses', 'expense']];
 function renderRecords(view) {
   const sub = nav.sub || 'maint', tab = REC_TABS.find(t => t[0] === sub);
   let rows = forV(S[sub]).slice().sort((a, b) => (b.date || b.expiry || '').localeCompare(a.date || a.expiry || ''));
@@ -697,9 +725,9 @@ function renderFix(view) {
   const sub = nav.sub || 'ask';
   const cloudDocs = S.cloudCache.reduce((n, r) => n + (r.mg_workshop_docs || []).length, 0);
   const pend = S.fixdocs.filter(f => f.status === 'Awaiting decision' || f.status === 'Unpaid').length;
-  view.innerHTML = `<div class="fixhero"><div class="row between"><div><small style="opacity:.85">Your workshop</small><h2>Robotik Fix</h2><div class="small" style="opacity:.9">${esc(WS.address)}</div></div><img src="logo-tile.png" alt="" style="width:56px;height:56px;border-radius:14px;background:#fff;flex:none"></div>
+  view.innerHTML = `<div class="fixhero"><div class="row between"><div><small style="opacity:.85">Your workshop</small><h2>Robotik Fix</h2><div class="small" style="opacity:.9">${esc(WS.address)}</div></div><img src="logo-tile.png" alt="" width="56" height="56" style="width:56px;height:56px;border-radius:14px;background:#fff;flex:none"></div>
   <div class="row wrap" style="margin-top:12px"><a class="btn sm" style="background:rgba(255,255,255,.2)" href="tel:${WS.tel}">📞 Call</a><a class="btn sm wa" href="${waLink('Hello Robotik Fix, I am contacting you from MyGarage.')}" target="_blank" rel="noopener">WhatsApp</a>${WS.email ? `<a class="btn sm" style="background:rgba(255,255,255,.2)" href="mailto:${esc(WS.email)}">✉️ Email</a>` : ''}<a class="btn sm" style="background:rgba(255,255,255,.2)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Robotik Fix ' + WS.address)}">📍 Map</a></div></div>
-  <div class="seg">${[['ask', '💬 Ask'], ['docs', `🧾 Documents${pend ? ' (' + pend + ')' : ''}`], ['requests', '📨 Requests'], ['account', cloudOn() ? (CLOUD.token ? '☁️ Connected' : '☁️ Sign in') : '☁️ Inbox']].map(([k, l]) => `<button data-t="${k}" class="${k === sub ? 'on' : ''}">${l}</button>`).join('')}</div><div id="fixbody"></div>`;
+  <div class="seg">${[['ask', 'Ask'], ['docs', `Documents${pend ? ' (' + pend + ')' : ''}`], ['requests', 'Requests'], ['account', cloudOn() ? (CLOUD.token ? 'Connected' : 'Sign in') : 'Inbox']].map(([k, l]) => `<button data-t="${k}" class="${k === sub ? 'on' : ''}">${l}</button>`).join('')}</div><div id="fixbody"></div>`;
   $$('.seg button', view).forEach(b => b.onclick = () => go('fix', b.dataset.t));
   const body = $('#fixbody', view);
   ({ ask: fixAsk, docs: fixDocs, requests: fixRequests, account: fixAccount })[sub](body, cloudDocs);
@@ -834,11 +862,34 @@ function fixAccount(body) {
   };
 }
 
+/* ---------- ACCOUNT (v5) ---------- */
+function renderAccount(view) {
+  const rem = reminders().filter(r => r.level !== 'info').length, signed = !!(S.cloud && S.cloud.session);
+  const ROWS = [
+    ['fixacct', 'send', 'Robotik Fix', 'Ask a question, quotes, invoices, job updates'],
+    ['cloud', 'lock', 'Cloud account & backup', signed ? 'Signed in · backup, registry, bookings, privacy' : 'Sign in to back up and use online services'],
+    ['records', 'book2', 'All records', 'Fuel, trips, maintenance, papers, expenses'],
+    ['reminders', 'bell', 'Reminders', rem ? rem + ' need attention' : 'All caught up'],
+    ['reports', 'chart', 'Reports', 'Spending, cost per km, fuel economy, export'],
+    ['settings', 'gear', 'Settings', 'Profile, alerts, theme, lock, backup file']];
+  view.innerHTML = `<h2>Account</h2>
+  <div class="card row" style="gap:12px"><span class="rf3d big">${ico('person')}</span><div class="grow"><b>${esc(S.profile.name || 'Your name')}</b><div class="small muted">${esc(S.profile.phone || 'Add your phone in Settings')} · ${plural(S.vehicles.length, 'vehicle')}${S.drivers.length ? ' · ' + plural(S.drivers.length, 'driver') : ''}</div></div></div>
+  <div class="menu2">${ROWS.map(([k, g, t, d]) => `<button data-a="${k}" type="button"><span class="rf3d">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span><span class="chev">›</span></button>`).join('')}</div>
+  <div class="menu2" style="margin-top:12px"><button data-a="privacy" type="button"><span class="rf3d">${ico('shield')}</span><span class="grow">Privacy notice<span>How MyGarage handles your data</span></span><span class="chev">›</span></button></div>`;
+  $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), privacy: () => window.open('privacy.html', '_blank', 'noopener') })[b.dataset.a]());
+}
+
 /* ---------- MORE ---------- */
 function renderMore(view) {
   const sub = nav.sub;
-  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; $('#back').innerHTML = '← All services'; $('#back').onclick = () => go('more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
-  view.innerHTML = `<h2>All services</h2>${allTiles()}`; wireTiles(view); return;
+  if (/^g-/.test(sub || '')) { const g = SVC_GROUPS.find(x => x[0] === sub.slice(2)) || SVC_GROUPS[0]; view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Services</button><h2 style="margin-top:14px">${esc(g[1])}</h2>${groupTiles(g[0])}`; $('#back').onclick = () => go('more'); wireTiles(view); return; }
+  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; const toAcct = ['settings', 'reports', 'reminders'].includes(sub); $('#back').innerHTML = toAcct ? '← Account' : '← Services'; $('#back').onclick = () => go(toAcct ? 'account' : 'more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
+  if (/^g-/.test(sub || '')) return;
+  const MOST = [['fuel', 'Log fuel'], ['renew', 'Renew vehicle papers'], ['fix', 'Ask or book Robotik Fix']];
+  view.innerHTML = `<h2>Services</h2><div class="cats">${SVC_GROUPS.map(g => { const n = svcGroupBadge(g); return `<button class="cat" data-g="${g[0]}" type="button">${badge3d(g[2], '', '')}<b>${esc(g[1])}</b><span class="d">${esc(g[3])}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`; }).join('')}</div>
+  <h3>Most used</h3><div class="menu2">${MOST.map(([k, l]) => `<button data-tile="${k}" type="button"><span class="grow">${esc(l)}</span><span class="chev">›</span></button>`).join('')}</div>`;
+  $$('.cat', view).forEach(c => c.onclick = () => go('more', 'g-' + c.dataset.g));
+  $$('.menu2 [data-tile]', view).forEach(b => b.onclick = () => openTile(b.dataset.tile)); return;
   const rem = reminders().filter(r => r.level !== 'info').length;
   view.innerHTML = `<h2>More</h2><div class="card list menu">${[
     ['drivers', '🧑‍✈️', 'Drivers', `${plural(S.drivers.length, 'driver')} · licences, contacts, trips`],
@@ -853,7 +904,7 @@ function moreDrivers(el) {
   el.innerHTML = `<div class="row between"><h2>Drivers</h2><button class="btn or sm" id="addd">＋ Add driver</button></div>${ds.length ? ds.map(d => {
     const trips = S.trips.filter(t => t.driverId === d.id), dist = trips.reduce((s, t) => s + (t.endOdo !== '' && t.startOdo !== '' && t.endOdo != null ? Math.max(0, num(t.endOdo) - num(t.startOdo)) : 0), 0), fuel = S.fuel.filter(f => f.driverId === d.id).reduce((s, f) => s + num(f.cost), 0);
     const dd = d.licenceExpiry ? daysTo(d.licenceExpiry) : null;
-    return `<div class="card"><div class="row"><div class="vimg">🧑‍✈️</div><div class="grow"><b>${esc(d.name)}</b><div class="small muted">${d.vehicleId ? '🚗 ' + esc(vname(d.vehicleId)) : 'No vehicle assigned'}</div><div class="small">Licence: ${dd == null ? chip('Not set', 'grey') : dd < 0 ? chip('Expired', 'red') : dd <= 30 ? chip(dd + ' days left', 'amber') : chip('Valid to ' + fdate(d.licenceExpiry), 'green')}</div></div></div>
+    return `<div class="card"><div class="row"><div class="vimg">${ico('driver')}</div><div class="grow"><b>${esc(d.name)}</b><div class="small muted">${d.vehicleId ? '🚗 ' + esc(vname(d.vehicleId)) : 'No vehicle assigned'}</div><div class="small">Licence: ${dd == null ? chip('Not set', 'grey') : dd < 0 ? chip('Expired', 'red') : dd <= 30 ? chip(dd + ' days left', 'amber') : chip('Valid to ' + fdate(d.licenceExpiry), 'green')}</div></div></div>
     <div class="grid3" style="margin-top:10px"><div class="kpi"><span>Trips</span><b>${trips.length}</b></div><div class="kpi"><span>Distance</span><b>${km(dist)}</b></div><div class="kpi"><span>Fuel bought</span><b>${money(fuel)}</b></div></div>
     <div class="row wrap" style="margin-top:10px">${d.phone ? `<a class="btn ghost sm" href="tel:${esc(d.phone)}">📞 Call</a><a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/${esc(d.phone.replace(/\D/g, '').replace(/^0/, '234'))}">WhatsApp</a>` : ''}<button class="btn ghost sm" data-ed="${d.id}">✏️ Edit</button><button class="btn or sm" data-inv="${d.id}">📲 ${d.invited && !d.revoked ? 'Re-send invite' : 'Invite to app'}</button>${d.secret && !d.revoked ? `<button class="btn sm" data-wal="${d.id}">🔐 Send wallet</button><button class="btn ghost sm" data-rev="${d.id}" style="color:var(--red)">🚫 Revoke</button>` : ''}</div>
     <div class="small muted" style="margin-top:6px">${d.revoked ? 'App access revoked' : d.lastUpdate ? 'Last update received ' + fdate(d.lastUpdate) : d.inviteExp ? (d.inviteExp > Date.now() ? 'Invite valid until ' + new Date(d.inviteExp).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Invite expired — re-send if not joined') : ''}${d.walletSent ? ' · Wallet v' + d.walletSent.ver + (d.walletSent.exp > Date.now() ? ' valid' : ' expired') : ''}</div></div>`;
@@ -867,7 +918,7 @@ function moreDrivers(el) {
 function moreReminders(el) {
   const all = reminders(true).filter(r => !curV() || r.vehicleId === curV() || !r.vehicleId);
   const act = all.filter(r => r.level !== 'ok' && !r.snoozed && !r.done), later = all.filter(r => r.level === 'ok'), hid = all.filter(r => r.level !== 'ok' && (r.snoozed || r.done));
-  const rowH = (r, i, extra) => `<div class="item"><div class="ic">${r.icon}</div><div class="grow"><div class="t">${esc(r.title)}</div><div class="small muted">${esc(vname(r.vehicleId) === 'Unknown vehicle' ? '' : vname(r.vehicleId))} · ${esc(remWhen(r))}${r.due ? ' · ' + fdate(r.due) : ''}</div></div>${extra(i)}</div>`;
+  const rowH = (r, i, extra) => `<div class="item"><div class="ic">${icoE(r.icon)}</div><div class="grow"><div class="t">${esc(r.title)}</div><div class="small muted">${esc(vname(r.vehicleId) === 'Unknown vehicle' ? '' : vname(r.vehicleId))} · ${esc(remWhen(r))}${r.due ? ' · ' + fdate(r.due) : ''}</div></div>${extra(i)}</div>`;
   el.innerHTML = `<div class="row between"><h2>Reminders</h2><button class="btn ghost sm" id="ics">📅 Calendar</button></div>
   <div class="card small">Reminders pop up when you open MyGarage. For alerts when the app is closed, add them to your phone calendar (📅) — each gets alarms 7 days and 1 day before.${'Notification' in window && Notification.permission !== 'granted' ? ' <a href="#" id="np">Turn on notifications</a>.' : ''}</div>
   <h3>Needs attention (${act.length})</h3><div class="card list">${act.length ? act.map((r, i) => rowH(r, i, i => `<div class="row" style="gap:4px"><button class="btn sm" data-ra="${i}">Do</button><button class="btn ghost sm" data-rs="${i}">💤</button>${r.level !== 'info' ? `<button class="btn ghost sm" data-rd="${i}" title="Already handled">✓</button>` : ''}</div>`)).join('') : empty('✅', 'Nothing needs attention')}</div>
@@ -957,7 +1008,7 @@ function moreSettings(el) {
   <div class="card"><h3 style="margin-top:0">🤝 Share MyGarage</h3><p class="small muted">Send the app to friends, family or other car owners. Each person's records stay on their own phone.</p><button class="btn wa block" id="shapp">Share the app</button>${S.owner ? `<button class="btn ghost block" id="leave" style="margin-top:8px">Stop being ${esc(S.owner.name || 'the owner')}'s driver</button>` : ''}</div>
   <div class="card"><h3 style="margin-top:0">🔔 Notifications</h3><p class="small muted">Status: ${'Notification' in window ? Notification.permission : 'not supported'}. Install MyGarage on your home screen (browser menu → Add to Home screen) for the best experience.</p><div class="grid2"><button class="btn" id="np">Turn on</button><button class="btn ghost" id="ics">📅 All to calendar</button></div></div>
   ${securityCardHTML()}
-  <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" style="max-width:180px;width:55%"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
+  <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" width="480" height="398" style="max-width:180px;width:55%;height:auto"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
 </div>`;
   $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; save(); render(); toast('Settings saved'); };
   $('#np').onclick = askNotify; $('#shapp').onclick = shareApp;
@@ -974,7 +1025,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 window.addEventListener('appinstalled', () => { installEvt = null; toast('MyGarage installed on your home screen'); render(); });
 function installBanner() {
   if (isStandalone() || S.settings.hideInstall === today()) return '';
-  return `<div class="card noprint" id="instcard" style="border:2px solid var(--orange);display:flex;gap:10px;align-items:center"><div style="font-size:28px">📲</div><div class="grow"><b>Install MyGarage</b><div class="small muted">Put it on your home screen — opens like an app and works offline.</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn or sm" id="instbtn">Install</button><button class="btn ghost sm" id="instx">Later</button></div></div>`;
+  return `<div class="card noprint row" id="instcard" style="padding:10px 12px;gap:10px"><span class="rf3d">${ico('sparkle')}</span><div class="grow small"><b>Install MyGarage</b> <span class="muted">— opens like an app, works offline</span></div><button class="btn or sm" id="instbtn">Install</button><button class="btn ghost sm" id="instx" aria-label="Not now">✕</button></div>`;
 }
 function wireInstall(root) {
   const b = $('#instbtn', root); if (!b) return;

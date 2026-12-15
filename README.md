@@ -24,6 +24,15 @@ The Cloud tile gains **Complaints** and **Privacy** tabs.
 - **How to deploy:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - **Test results:** [simlab/results/REPORT.md](simlab/results/REPORT.md). Run them again with `bash simlab/run_all.sh`.
 
+
+## v5.0 — redesign
+
+- Calm, flat look: one accent colour (Robotik orange) for actions, navy for brand, Inter typeface, line icons; no 3D, gradients or heavy shadows; dark mode kept.
+- Home is vehicle-first: a card per vehicle (health score, next service, insurance, fuel economy), one "needs attention" line, four quick actions, three recent records.
+- Four tabs: Home · Vehicles · Services · Account. Services are grouped into six: Maintenance, Papers & insurance, Fuel & costs, Vehicles & drivers, Emergency, Robotik Fix & parts. Every earlier service is still there.
+- Reminders live behind the bell; the automatic daily pop-up now appears only for overdue items.
+- All data, security, cloud, offline and payment features are unchanged. SIMLAB: all suites pass; Lighthouse 100/100/100 on Home.
+
 ## Files
 | File | Purpose |
 | --- | --- |
@@ -68,3 +77,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: use a **separate** MyGar
 
 ## Third-party icons
 Dashboard warning-light icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache License 2.0 (`icons/LICENSE-MaterialDesignIcons.txt`). A few signs with no open-source icon use Robotik Fix's own drawings.
+
+## Credits
+
+- Inter typeface by Rasmus Andersson, SIL Open Font License 1.1 (fonts/LICENSE-Inter-OFL.txt).

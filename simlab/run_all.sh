@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SIMLAB — one command, all MyGarage v4.1 tests, one report (simlab/results/REPORT.md).
+# SIMLAB — one command, all MyGarage v5.0 tests, one report (simlab/results/REPORT.md).
 #   1. Database: 00_stub + migrations on PostgreSQL 16 — fresh install, v3.9→v4.1 and v4.0→v4.1 upgrades — assertion suite
 #   1b. Concurrency: many real sessions hitting the same rows at once (invites, payments, webhooks, refunds, approvals, backups, delivery codes)
 #   2. Edge functions: Deno unit tests with mocked Paystack / Meta
@@ -20,7 +20,7 @@ echo "4/5 end-to-end…"; python3 simlab/e2e.py > $OUT/e2e.txt 2>&1; E2E=$?
 echo "5/5 v3.9 regression…"; REG=0
 for t in sec svc inc chk link swt search warnlights; do timeout 300 python3 simlab/regression/$t.py 2>/dev/null | grep -v '^127.0.0.1' > $OUT/regression-$t.txt; grep -q "NO ERRORS\|offline app shell" $OUT/regression-$t.txt || REG=1; done
 {
-  echo "# SIMLAB results — Robotik MyGarage v4.1"; echo; echo "Run: $(date '+%Y-%m-%d %H:%M %Z') on $(uname -sm), PostgreSQL $($PGBIN/postgres --version | awk '{print $3}'), $($DENO --version | head -1)"; echo
+  echo "# SIMLAB results — Robotik MyGarage v5.0"; echo; echo "Run: $(date '+%Y-%m-%d %H:%M %Z') on $(uname -sm), PostgreSQL $($PGBIN/postgres --version | awk '{print $3}'), $($DENO --version | head -1)"; echo
   echo "| Suite | Result |"; echo "|---|---|"
   echo "| 1. Database — fresh install | $(grep -E '^ +[0-9]+ \| +[0-9]+ *$' $OUT/database.txt | sed -n 1p | awk -F'|' '{print $1+0" passed, "$2+0" failed"}') |"
   echo "| 1. Database — v3.9 → v4.1 upgrade | $(grep -E '^ +[0-9]+ \| +[0-9]+ *$' $OUT/database.txt | sed -n 2p | awk -F'|' '{print $1+0" passed, "$2+0" failed"}') |"

@@ -1,0 +1,24 @@
+bar_on_home => True
+vulcanizer => ['Tyre Connect']
+vulcaniser => ['Tyre Connect']
+accident => ['Accidents & Incidents', 'Report an accident or incident']
+lastma => ['Accidents & Incidents']
+particulars => ['Add insurance or licence paper', 'Insurance & Licences']
+oil change => ['Log a service or repair', 'Maintenance']
+petrol => ['Log fuel', 'Fuel']
+breakdown => ['Roadside help now', 'Roadside Assist']
+tokunbo => ['Parts Connect']
+insurence => ['Add insurance or licence paper', 'Verify insurance (NIID)']
+kja 301 => ['Office Corolla · KJA 301 AB', 'Musa Ibrahim']
+brake pads => ['Brake pads worn', 'Brake pads replacement']
+musa => ['Musa Ibrahim']
+axa => ['Insurance (Comprehensive) · AXA Mansard']
+jack => ['Driver Checks']
+mechanic near me => ['Garage Finder']
+paystack => ['Cloud, Bookings & Delivery']
+opens_service => ['svc', 'tyres']
+recent_remembered => Recent vulcanizer Popular Accident Vulcanizer Insurance Oil 
+enter_runs_action => True
+bar_on_all_services => True
+nothing_found_offers_whatsapp => True
+NO ERRORS

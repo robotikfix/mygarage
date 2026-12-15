@@ -154,17 +154,17 @@ const MGS = (() => {
     const r = new R(); r.lang = 'en-NG'; r.interimResults = false; r.maxAlternatives = 1;
     r.onresult = e => cb(e.results[0][0].transcript); r.onerror = () => toast('Could not hear that — please type instead'); r.start(); toast('Listening…');
   }
-  const BAR = `<button class="sbar noprint" id="sbar" type="button"><span>🔍</span><span class="grow" style="text-align:left">Search services, papers, plates…</span></button>`;
+  const BAR = `<button class="sbar noprint" id="sbar" type="button"><span style="color:var(--muted);display:flex"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="grow" style="text-align:left">Search services, papers, plates…</span></button>`;
   function wire(view) { const b = $('#sbar', view); if (b) b.onclick = () => open(); }
   // put the search bar on Home and All services; magnifier in the header (nothing removed)
   const _home = renderHome, _more = renderMore;
-  renderHome = function (view) { _home(view); view.insertAdjacentHTML('afterbegin', BAR); wire(view); };      // eslint-disable-line no-global-assign
-  renderMore = function (view) { _more(view); if (!nav.sub) { view.insertAdjacentHTML('afterbegin', BAR); wire(view); } };   // eslint-disable-line no-global-assign
+  renderHome = function (view) { _home(view); const h = $('.hello', view); h ? h.insertAdjacentHTML('afterend', BAR) : view.insertAdjacentHTML('afterbegin', BAR); wire(view); };      // eslint-disable-line no-global-assign
+  renderMore = function (view) { _more(view); if (!nav.sub) { const h = view.querySelector('h2'); h ? h.insertAdjacentHTML('afterend', BAR) : view.insertAdjacentHTML('afterbegin', BAR); wire(view); } };   // eslint-disable-line no-global-assign
   const css = document.createElement('style');
-  css.textContent = `.sbar{display:flex;gap:10px;align-items:center;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  css.textContent = `.sbar{display:flex;gap:10px;align-items:center;width:100%;margin:0 0 12px;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:14px;cursor:pointer;font-family:inherit}
     .srow{display:flex;gap:10px;align-items:center;width:100%;padding:9px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:14px}.srow:active{background:var(--bg)}.srow .rf3d{width:38px;height:38px;border-radius:12px}`;
   document.head.appendChild(css);
-  const hb = document.createElement('button'); hb.className = 'iconbtn'; hb.id = 'sbtn'; hb.setAttribute('aria-label', 'Search'); hb.textContent = '🔍'; hb.onclick = () => open();
+  const hb = document.createElement('button'); hb.className = 'iconbtn'; hb.id = 'sbtn'; hb.setAttribute('aria-label', 'Search'); hb.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'; hb.onclick = () => open();
   const bell = document.getElementById('bell'); if (bell) bell.parentNode.insertBefore(hb, bell);
   if (!SEC.st.locked && S.vehicles.length && (nav.page === 'home' || nav.page === 'more')) render();
   return { open, find, score };

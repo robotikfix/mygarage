@@ -39,6 +39,7 @@ const G3 = {
   pin: '<path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M4.2 6l2.1 2.1M17.7 15.9l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18l2.1-2.1M17.7 8.1L19.8 6"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   book2: '<path d="M3 6h18M3 12h18M3 18h12"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
@@ -50,9 +51,9 @@ const G3 = {
   atm: '<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/>',
   towing: '<path d="M2 17h11V9H6l-4 4z"/><path d="M13 13h4l4-6M21 7v4"/><circle cx="6" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/>'
 };
-function badge3d(glyph, pal, cls) {
-  const [a, b] = P3[pal] || P3.navy, g = G3[glyph] || G3.sparkle;
-  return `<span class="rf3d ${cls || ''}" style="--a:${a};--b:${b}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`;
+function badge3d(glyph, pal, cls) {   // v5: flat line icon on a soft tile (class name kept for compatibility)
+  const g = G3[glyph] || G3.sparkle, red = ['alert', 'crash', 'towing'].includes(glyph);
+  return `<span class="rf3d ${red ? 't-red ' : ''}${cls || ''}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`;
 }
 const TILE_GROUPS = [
   ['My vehicles', [
@@ -72,6 +73,17 @@ const TILE_GROUPS = [
     ['finder', 'pin', 'Garage Finder', 'red'], ['info', 'compass', 'Road & Trip Info', 'blue'], ['settings', 'gear', 'Settings & Backup', 'slate']]]
 ];
 const TILE = Object.fromEntries(TILE_GROUPS.flatMap(g => g[1]).map(t => [t[0], t]));
+/* v5: six everyday groups for the Services tab (every tile still exists; TILE_GROUPS keeps the full index) */
+const SVC_GROUPS = [
+  ['maintenance', 'Maintenance', 'wrench', 'Service, repairs, tyres, checks, warning lights', ['maint', 'checks', 'warnlights', 'tyres', 'intel', 'passport', 'women']],
+  ['papers', 'Papers & insurance', 'shield', 'Document wallet, renewals, insurance, compliance', ['docs', 'renew', 'wallet', 'compliance', 'glovebox', 'scan']],
+  ['costs', 'Fuel & costs', 'fuel', 'Fuel log, trips, expenses, reports', ['fuel', 'trips', 'expenses', 'reports']],
+  ['drivers', 'Vehicles & drivers', 'driver', 'Vehicles, drivers, driver documents, reminders', ['vehicles', 'drivers', 'ddocs', 'reminders']],
+  ['emergency', 'Emergency', 'alert', 'Roadside help, accidents, road info, garages', ['roadside', 'incidents', 'info', 'finder']],
+  ['fix', 'Robotik Fix & parts', 'cart', 'Ask Robotik Fix, parts, orders, bookings', ['fix', 'parts', 'orders', 'hub']]
+];
+const svcGroupItems = g => { const placed = new Set(SVC_GROUPS.flatMap(x => x[4]).concat(['settings'])); const extra = g[0] === 'maintenance' ? Object.keys(TILE).filter(k => !placed.has(k)) : []; return g[4].concat(extra).filter(k => TILE[k]); };
+const svcGroupBadge = g => Math.max(0, ...svcGroupItems(g).map(tileBadge));   // largest, so shared counts (papers in two places) are not added twice
 const HOME_TILES = ['incidents', 'checks', 'fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers'];
 const shade = (hex, f = .62) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 const tileCount = () => Object.keys(TILE).length;
@@ -93,18 +105,12 @@ function tileBadge(k) {
 let tileIdx = 0;
 function tileHTML(k) {
   const [key, gl, label, pal] = TILE[k]; const n = tileBadge(key);
-  return `<button class="tile" data-tile="${key}" style="--glow:${P3[pal][1]};--i:${tileIdx++ % 12}">${badge3d(gl, pal, 'big')}<span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
+  tileIdx++; return `<button class="tile" data-tile="${key}">${badge3d(gl, pal, 'big')}<span>${esc(label)}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
 }
 const homeTiles = () => (tileIdx = 0, '') + `<div class="tiles">${HOME_TILES.map(tileHTML).join('')}</div>`;
-const allTiles = () => (tileIdx = 0, '') + TILE_GROUPS.map(([g, items]) => `<div class="tgroup">${esc(g)}</div><div class="tiles">${items.map(t => tileHTML(t[0])).join('')}</div>`).join('');
-function wireTiles(root) {
-  $$('.tile', root).forEach(t => {
-    t.onclick = () => openTile(t.dataset.tile);
-    t.onpointermove = e => { if (e.pointerType !== 'mouse') return; const r = t.getBoundingClientRect(); t.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 16 + 'deg'); t.style.setProperty('--rx', -((e.clientY - r.top) / r.height - .5) * 16 + 'deg'); };
-    t.onpointerleave = () => { t.style.removeProperty('--rx'); t.style.removeProperty('--ry'); };
-    t.onpointerdown = () => t.classList.add('press'); t.onpointerup = t.onpointercancel = () => t.classList.remove('press');
-  });
-}
+const allTiles = () => (tileIdx = 0, '') + SVC_GROUPS.map(g => `<div class="tgroup">${esc(g[1])}</div><div class="tiles">${svcGroupItems(g).map(tileHTML).join('')}</div>`).join('');
+const groupTiles = id => { const g = SVC_GROUPS.find(x => x[0] === id); return g ? `<div class="tiles">${svcGroupItems(g).map(tileHTML).join('')}</div>` : ''; };
+function wireTiles(root) { $$('.tile', root).forEach(t => t.onclick = () => openTile(t.dataset.tile)); }
 function openTile(k) {
   if (k === 'vehicles') return go('vehicles');
   if (['drivers', 'reminders', 'reports', 'info', 'settings'].includes(k)) return go('more', k);
@@ -136,7 +142,7 @@ const SVC_INTRO = {
 function renderSvc(view) {
   const k = nav.sub, t = TILE[k];
   if (!t || !SVC[k]) return go('more');
-  view.innerHTML = `<button class="btn ghost sm noprint" id="sback">← All services</button>
+  view.innerHTML = `<button class="btn ghost sm noprint" id="sback">← Services</button>
   <div class="svchead" style="--a:${P3[t[3]][0]};--b:${P3[t[3]][1]}">${badge3d(t[1], t[3], 'big')}<div><h2>${esc(t[2])}</h2><p>${esc(SVC_INTRO[k] || '')}</p></div></div><div id="sb"></div>`;
   $('#sback').onclick = () => go('more');
   SVC[k]($('#sb'));

@@ -1,6 +1,6 @@
-# SIMLAB results — Robotik MyGarage v4.1
+# SIMLAB results — Robotik MyGarage v5.0
 
-Run: 2026-12-14 22:41 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-15 10:06 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
@@ -10,11 +10,11 @@ Run: 2026-12-14 22:41 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 | 2. Concurrency (parallel sessions) | 8 passed, 0 failed |
 | 3. Edge functions (Deno) | 22 passed, 0 failed |
 | 4. End-to-end (browsers + DB + functions) | 74 passed, 0 failed |
-| 5. v3.9 regression (6 suites) | all passed, no JavaScript errors |
+| 5. App regression (8 suites incl. search, warning lights) | all passed, no JavaScript errors |
 
 ## End-to-end checks
 
-- PASS baseline — v3.9 records, all 30 service tiles and 3D interface intact
+- PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
 - PASS auth — owner signs in; session refresh token kept
 - PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 - PASS backup — one-time recovery code shown (key recovery without Robotik Fix)
@@ -269,3 +269,9 @@ Run: 2026-12-14 22:41 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - insurance: checkout refused by the database until regulatory clearance; then partner-hosted — ok
 - partner-webhook: signed callback updates the referral; unsigned refused — ok
 - partner-verify: official links until AutoReg / inspection partners are connected — ok
+
+## v5.0 interface checks
+
+- Lighthouse 12 (mobile, simulated slow 4G), Home with a vehicle: Performance 100, Accessibility 100, Best practices 100 (first paint 0.7 s, largest paint 0.8 s, layout shift 0.011)
+- Lighthouse 12, first-run welcome screen: Performance 98, Accessibility 100, Best practices 100
+- Screens checked at 390 px and 320 px wide (Home, Services, a group, Vehicle, Account, Records, reminders, dark mode): nothing cut off, no JavaScript errors

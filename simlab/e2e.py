@@ -77,7 +77,7 @@ try:
     b = p.chromium.launch()
     # ---------- owner: v3.9 data upgrades in place, signs in, turns on automatic encrypted backup ----------
     octx, own, oq = mk(b, 'OWNER'); own.goto(GW + '/manifest.webmanifest'); own.evaluate(SEED); own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
-    check('baseline', 'v3.9 records, all 31 service tiles and 3D interface intact', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 31, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
+    check('baseline', 'v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 31, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
     sign_in_app(own, 'owner@simlab.ng')
     check('auth', 'owner signs in; session refresh token kept', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
     cloud_tab(own, 'acct')

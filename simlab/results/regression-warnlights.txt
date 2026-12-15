@@ -1,0 +1,23 @@
+morning_popup => True
+not_twice_in_morning => True
+owner_only_once_a_day => True
+driver_morning => True
+driver_afternoon => True
+driver_evening => True
+driver_only_3_a_day => True
+quiet_at_night => True
+countdown_shown => True
+auto_closes => True
+manual_open_stays => True
+no_repeat_until_all_seen => True
+signs => 31
+all_have_pidgin => True
+guide_cells => 31
+mdi_icons_used => 25
+licence_credit_shown => True
+guide_opens_sign => True
+search_finds_sign => ['Check engine light', 'Warning Lights']
+turn_off_respected => True
+never_interrupts_other_screens => True
+tile_present => 31
+NO ERRORS

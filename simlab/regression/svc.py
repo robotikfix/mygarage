@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.evaluate("go('svc','wallet')"); pg.click('[data-wt]'); pg.wait_for_timeout(150); pg.evaluate("closeSheet()")
     pg.evaluate("openForm('glove')"); pg.fill('#ff [name=title]','Owner manual'); pg.click('#ff button.or'); pg.wait_for_timeout(150)
     pg.evaluate("openForm('ddoc')"); pg.click('#ff button.or'); pg.wait_for_timeout(150)
-    pg.evaluate("go('home')"); pg.click('.tile[data-tile=roadside]'); pg.wait_for_timeout(150)
+    pg.evaluate("go('more','g-emergency')"); pg.wait_for_timeout(150); pg.click('.tile[data-tile=roadside]'); pg.wait_for_timeout(150)
     print('page now', pg.evaluate("nav.page+'/'+nav.sub"), 'orders', pg.evaluate("S.orders.map(o=>o.status)"), 'glove', pg.evaluate("S.glovebox.length"), 'ddocs',pg.evaluate("S.ddocs.length"))
     b.close()
 srv.shutdown()

@@ -1,4 +1,4 @@
-PASS baseline — v3.9 records, all 30 service tiles and 3D interface intact
+PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
 PASS auth — owner signs in; session refresh token kept
 PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 PASS backup — one-time recovery code shown (key recovery without Robotik Fix)
