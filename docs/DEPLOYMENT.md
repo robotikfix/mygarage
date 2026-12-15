@@ -15,12 +15,12 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 ## 1. Database
 | Project has | Run once |
 |---|---|
-| nothing (new project) | `sql/install.sql` (01–20) |
-| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–20) |
-| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–20) |
-| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20 only: beta feedback) |
+| nothing (new project) | `sql/install.sql` (01–21) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–21) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–21) |
+| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20 beta feedback + 21 security hardening) |
 
-All four paths are tested in SIMLAB (154/154 checks each). Take a database backup before upgrading.
+All four paths are tested in SIMLAB (164/164 checks each). Take a database backup before upgrading.
 
 ### Staff, roles and the two-person rule (v4.1)
 Every sensitive action needs **two different people**. One person requests it (the maker) and another approves it (the checker). The checker needs the role shown below.
@@ -53,7 +53,7 @@ Prints `OFFLINE_SIGNING_JWK` (secret, step 3) and the public key (step 5). Give 
 3. Set `OFFLINE_KID=k2` and the new `OFFLINE_SIGNING_JWK`.
 4. After 48 hours, remove `k1` from `config.js`.
 
-Also set `OFFLINE_DATA_SECRET` (long random text). It derives the key that encrypts the papers on each driver's phone.
+Also set `OFFLINE_DATA_SECRET`: **required, at least 32 random characters, different from every other secret**. It derives the key that encrypts the papers on each driver's phone. Since v5.2 `offline-auth` refuses to run without it; it no longer falls back to the signing key. Generate it with `openssl rand -base64 48`.
 
 ## 3. Edge functions
 ```bash
@@ -61,7 +61,7 @@ supabase link --project-ref <PROJECT_REF>
 supabase secrets set MYGARAGE_ORIGIN=https://robotikfix.github.io \
   PAYSTACK_SECRET_KEY=sk_live_... PAYSTACK_CALLBACK_PATH=/mygarage/#paid \
   WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_ACCESS_TOKEN=... WHATSAPP_APP_SECRET=... WHATSAPP_VERIFY_TOKEN=<any long random text> \
-  CRON_SECRET=<long random text> OFFLINE_SIGNING_JWK='<from step 2>' OFFLINE_KID=k1 OFFLINE_DATA_SECRET=<long random text>
+  CRON_SECRET=<at least 32 random characters — shorter values are refused> OFFLINE_SIGNING_JWK='<from step 2>' OFFLINE_KID=k1 OFFLINE_DATA_SECRET=<long random text>
 supabase functions deploy pay-init refund offline-auth robotik-connect insurance-checkout partner-verify
 supabase functions deploy paystack-webhook wa-webhook wa-send notify-cron reconcile privacy-worker partner-webhook --no-verify-jwt
 ```
@@ -123,6 +123,12 @@ To switch sales on:
 3. An admin requests **activation** with the clearance reference, and a second admin approves.
 
 Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID>_WEBHOOK_SECRET`, `<ID>_PATH_*`) are switched on only after the partnership agreement. IDs: `MYCOVER`, `CURACEL`, `AUTOREG`, `INSPECTION`.
+
+**Partner callbacks (v5.2).** Partners must send `x-partner-timestamp` (Unix seconds) and `x-partner-signature` = HMAC-SHA256 hex of `"<timestamp>.<raw body>"` using `<ID>_WEBHOOK_SECRET`. Callbacks older than 5 minutes, or signed without the timestamp, are refused, so a captured callback cannot be replayed. Give partners this format in the integration agreement.
+
+**Paystack webhook.** The signature is checked and every charge is re-fetched from Paystack before it is recorded once (unique reference). Optionally, also restrict the webhook to Paystack's published IP addresses at your proxy or gateway.
+
+**Database hardening (21).** All privileged functions refuse callers who are not signed in, except the beta-feedback form. Every SECURITY DEFINER function searches `pg_temp` last. The ledger, earnings and audit log cannot be edited, deleted or truncated.
 
 ## 6c. Data protection
 - Confirm the retention periods in `mg_retention_policies` with your DPO.

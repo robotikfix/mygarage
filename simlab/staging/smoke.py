@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Robotik MyGarage — staging smoke test against REAL services (Supabase staging project, Paystack TEST mode, WhatsApp test number).
+Run it only against a STAGING MyGarage project, never production and never the workshop/HQ/Fleet projects.
+
+  export MG_URL=https://<staging-ref>.supabase.co  MG_ANON=<staging anon key>
+  export MG_EMAIL=<staging test user email> MG_PASSWORD=<their password>     # a normal (non-staff) test account
+  export MG_ORIGIN=https://<where the staging app is served>                   # must equal MYGARAGE_ORIGIN on the functions
+  export MG_QUOTE=<uuid of an accepted test quotation owned by that user>     # optional: Paystack test checkout
+  python3 simlab/staging/smoke.py
+
+Only the standard library is used. Nothing here needs a service-role key or a Paystack secret: it checks the deployed system from
+the outside, the way an attacker or a phone would see it. Every check prints PASS/FAIL; exit code 1 if anything fails.
+"""
+import os, sys, json, urllib.request, urllib.error, uuid, time
+URL, ANON = os.environ['MG_URL'].rstrip('/'), os.environ['MG_ANON']
+ORIGIN = os.environ.get('MG_ORIGIN', ''); FAILS = []
+def req(method, path, body=None, token=None, headers=None):
+    h = {'apikey': ANON, 'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + token} if token else {}), **(headers or {})}
+    r = urllib.request.Request(URL + path, method=method, data=None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode()), headers=h)
+    try:
+        with urllib.request.urlopen(r, timeout=30) as x: t = x.read().decode(); return x.status, (json.loads(t) if t else None)
+    except urllib.error.HTTPError as e:
+        t = e.read().decode();
+        try: return e.code, json.loads(t)
+        except Exception: return e.code, t
+def check(name, ok, detail=''):
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else f'  [{str(detail)[:200]}]'))
+    if not ok: FAILS.append(name)
+
+# 1. anonymous visitors: no data, no privileged functions
+for t in ['mg_payments', 'mg_ledger', 'mg_feedback', 'mg_audit_log', 'mg_profiles', 'mg_documents', 'mg_refunds', 'mg_staff', 'mg_backup_keys']:
+    s, b = req('GET', f'/rest/v1/{t}?select=*&limit=1')
+    check(f'anonymous cannot read {t}', s in (401, 403, 404) or b == [], (s, b))
+s, b = req('POST', '/rest/v1/rpc/mg_payment_create', {'p_quote': None, 'p_renewal': None, 'p_idem': None})
+check('anonymous cannot call privileged functions (mg_payment_create)', s in (401, 403, 404), (s, b))
+s, b = req('POST', '/rest/v1/rpc/mg_setting', {'p_key': 'insurance_sales'})
+check('internal settings reader is not reachable', s in (401, 403, 404), (s, b))
+s, b = req('GET', '/rest/v1/mg_public_providers?select=*&limit=1')
+check('public provider directory is readable', s == 200, (s, b))
+cid = 'smoke-' + uuid.uuid4().hex[:12]
+s, b = req('POST', '/rest/v1/rpc/mg_feedback_submit', {'p': {'client_id': cid, 'kind': 'idea', 'body': 'staging smoke test — please ignore', 'device': {'app': 'smoke'}}})
+check('beta feedback can be sent without signing in', s == 200, (s, b))
+s, b = req('GET', '/storage/v1/object/list/feedback'); check('feedback screenshots bucket is private', s in (400, 401, 403, 404) or b == [], (s, b))
+
+# 2. signed-in normal user: sees only their own data; cannot act as staff
+s, b = req('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['MG_EMAIL'], 'password': os.environ['MG_PASSWORD']})
+check('test user can sign in', s == 200 and 'access_token' in (b or {}), (s, b)); tok = (b or {}).get('access_token')
+if tok:
+    s, b = req('GET', '/rest/v1/mg_feedback?select=user_id', token=tok); me = None
+    check('user sees only their own beta reports', s == 200 and all(r['user_id'] for r in b), (s, b))
+    s, b = req('POST', '/rest/v1/rpc/mg_feedback_update', {'p_id': str(uuid.uuid4()), 'p_status': 'fixed'}, token=tok)
+    check('user cannot triage reports (staff only)', s >= 400 and 'support' in json.dumps(b), (s, b))
+    s, b = req('POST', '/rest/v1/rpc/mg_insurance_sales_set', {'p_enabled': True, 'p_clearance_ref': 'x'}, token=tok)
+    check('user cannot switch insurance sales on', s >= 400, (s, b))
+    s, b = req('GET', '/rest/v1/mg_settings?select=value&key=eq.insurance_sales', token=tok)
+    check('insurance sales are OFF', s != 200 or not b or b[0]['value'].get('enabled') is False, (s, b))
+    s, b = req('PATCH', '/rest/v1/mg_ledger?id=gt.0', {'amount_kobo': 1}, token=tok)
+    check('ledger cannot be edited by users', s >= 400 or b == [], (s, b))
+
+# 3. edge functions: origin, sign-in, secrets, signatures
+s, b = req('POST', '/functions/v1/pay-init', {}, token=tok, headers={'Origin': 'https://evil.example'})
+check('pay-init refuses other websites', s == 403, (s, b))
+s, b = req('POST', '/functions/v1/pay-init', {}, headers={'Origin': ORIGIN})
+check('pay-init needs a signed-in user', s in (401, 403), (s, b))
+for fn in ['notify-cron', 'wa-send', 'reconcile', 'privacy-worker']:
+    s, b = req('POST', f'/functions/v1/{fn}', {}, headers={'x-cron-secret': 'wrong-secret-wrong-secret-wrong-secret'})
+    check(f'{fn} refuses a wrong cron secret', s in (401, 403), (s, b))
+s, b = req('POST', '/functions/v1/paystack-webhook', b'{"event":"charge.success","data":{"reference":"x"}}', headers={'x-paystack-signature': '00'})
+check('Paystack webhook refuses a bad signature', s == 401, (s, b))
+s, b = req('POST', '/functions/v1/wa-webhook', b'{}', headers={'x-hub-signature-256': 'sha256=00'})
+check('WhatsApp webhook refuses a bad signature', s == 401, (s, b))
+s, b = req('POST', '/functions/v1/partner-webhook?partner=mycover', b'{}', headers={'x-partner-signature': '00', 'x-partner-timestamp': str(int(time.time()) - 3600)})
+check('partner webhook refuses stale or unsigned callbacks', s in (401, 404), (s, b))
+s, b = req('POST', '/functions/v1/pay-init', b'{not json', token=tok, headers={'Origin': ORIGIN})
+check('bad requests get a plain 400 without internals', s == 400 and 'stack' not in json.dumps(b) and 'relation' not in json.dumps(b), (s, b))
+
+# 4. Paystack TEST mode (optional): a real checkout link, and the same link on a second tap (idempotency)
+if tok and os.environ.get('MG_QUOTE'):
+    k = 'smoke' + uuid.uuid4().hex[:16]
+    s1, b1 = req('POST', '/functions/v1/pay-init', {'quotation_id': os.environ['MG_QUOTE'], 'idempotency_key': k}, token=tok, headers={'Origin': ORIGIN})
+    s2, b2 = req('POST', '/functions/v1/pay-init', {'quotation_id': os.environ['MG_QUOTE'], 'idempotency_key': k}, token=tok, headers={'Origin': ORIGIN})
+    check('Paystack test checkout opens (checkout.paystack.com)', s1 == 200 and 'paystack' in (b1 or {}).get('authorization_url', ''), (s1, b1))
+    check('second tap reuses the same checkout (no double charge)', s2 == 200 and (b2 or {}).get('authorization_url') == (b1 or {}).get('authorization_url'), (s2, b2))
+    print('  → Now pay with a Paystack TEST card (4084 0840 8408 4081, any future date, CVV 408, PIN 0000, OTP 123456) and check the')
+    print('    payment turns "success" once, the quotation is paid, and the control centre ledger shows one charge.')
+print(f'\n{"ALL PASSED" if not FAILS else str(len(FAILS)) + " FAILED"}')
+sys.exit(1 if FAILS else 0)

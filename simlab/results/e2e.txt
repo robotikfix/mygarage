@@ -30,6 +30,7 @@ PASS offline — papers open offline from the Vehicle Wallet
 PASS offline — tampered grant is rejected by the public key check
 PASS offline — expired grant locks AND wipes the papers and their key
 PASS offline — grant renews automatically when online
+PASS offline — signing out wipes the owner's papers and their key from the phone (v5.2)
 PASS sync — driver records reach the server automatically (owner/vehicle set by server)
 PASS sync — owner receives fuel + incident from Musa and acknowledges
 PASS sync — driver's phone shows them as received by the owner
@@ -86,4 +87,4 @@ PASS caching — admin and provider pages are never stored on the device
 PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 PASS quality — no JavaScript errors in any browser
 
-E2E: 76 passed, 0 failed
+E2E: 77 passed, 0 failed

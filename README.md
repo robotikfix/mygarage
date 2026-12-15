@@ -25,6 +25,10 @@ The Cloud tile gains **Complaints** and **Privacy** tabs.
 - **Test results:** [simlab/results/REPORT.md](simlab/results/REPORT.md). Run them again with `bash simlab/run_all.sh`.
 
 
+## v5.2 security review
+
+See `docs/SECURITY_REVIEW_v5.2.md`. It added migration 21 (database hardening), hardened the edge functions and the sign-out wipe, and two new test tools: `simlab/ui/upgrade_data.py` (real v3.0–v5.1 phone data → v5.2) and `simlab/staging/smoke.py` (outside-in checks of a staging deployment with real services).
+
 ## v5.2 — UI/UX transformation (private beta)
 
 - **Five sections:** Home · Vehicles · Wallet · Services · More (side rail on tablets and desktops).

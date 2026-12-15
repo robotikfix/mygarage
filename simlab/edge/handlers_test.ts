@@ -20,7 +20,7 @@ function mockFetch(routes: [RegExp, (u: string, init?: RequestInit) => any][], l
   }) as typeof fetch;
 }
 function deps(over: Partial<H.Deps> & { envs?: Record<string, string> }, svcCalls: Call[] = [], svc: Record<string, any> = {}, userDb?: any): H.Deps {
-  const envs: Record<string, string> = { MYGARAGE_ORIGIN: ORIGIN, PAYSTACK_SECRET_KEY: 'sk_test_x', CRON_SECRET: 'cron-s', WHATSAPP_PHONE_NUMBER_ID: '111', WHATSAPP_ACCESS_TOKEN: 'EAAT', WHATSAPP_APP_SECRET: 'appsec', WHATSAPP_VERIFY_TOKEN: 'vt', ...(over.envs || {}) };
+  const envs: Record<string, string> = { MYGARAGE_ORIGIN: ORIGIN, PAYSTACK_SECRET_KEY: 'sk_test_x', CRON_SECRET: 'simlab-cron-secret-0123456789abcdefghij', OFFLINE_DATA_SECRET: 'simlab-offline-data-secret-0123456789abcd', WHATSAPP_PHONE_NUMBER_ID: '111', WHATSAPP_ACCESS_TOKEN: 'EAAT', WHATSAPP_APP_SECRET: 'appsec', WHATSAPP_VERIFY_TOKEN: 'vt', ...(over.envs || {}) };
   return { env: (k) => envs[k] || '', fetch: over.fetch || mockFetch([], []), service: fakeDb(svc, svcCalls), user: over.user || (async (a) => a === 'Bearer good' ? { id: 'u1', email: 'a@b.ng', db: userDb } : null) };
 }
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) => new Request('https://x.supabase.co/functions/v1/' + path, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers });
@@ -106,7 +106,7 @@ Deno.test('reconcile: cron secret required; stale checkout confirmed; settlement
     [/settlement\/55\/transactions/, () => ({ status: true, data: [{ reference: 'MG-OLD', amount: 100000, fees: 1500 }] })],
     [/settlement\?from=2026-12-07&to=2026-12-14/, () => ({ status: true, data: [{ id: 55, total_amount: 100000, total_fees: 1500, settlement_date: '2026-12-13' }] })],
   ], log);
-  const r = await H.reconcile(post('reconcile', {}, { 'x-cron-secret': 'cron-s' }), deps({ fetch: f }, sc, { mg_payments_pending: [{ reference: 'MG-OLD' }], mg_payment_verified: 'ok', mg_import_settlement: 1, mg_refunds_to_send: [] }), new Date('2026-12-14T12:00:00Z'));
+  const r = await H.reconcile(post('reconcile', {}, { 'x-cron-secret': 'simlab-cron-secret-0123456789abcdefghij' }), deps({ fetch: f }, sc, { mg_payments_pending: [{ reference: 'MG-OLD' }], mg_payment_verified: 'ok', mg_import_settlement: 1, mg_refunds_to_send: [] }), new Date('2026-12-14T12:00:00Z'));
   assertEquals(await r.json(), { checked: 1, confirmed: 1, settlements: 1, items: 1, refunds_sent: 0 });
   assertEquals(sc.find((c) => c.fn === 'mg_import_settlement')!.args.p_items, [{ reference: 'MG-OLD', amount: 100000, fees: 1500 }]);
 });
@@ -123,11 +123,11 @@ Deno.test('whatsapp: delivery code uses the authentication template format (copy
 });
 
 Deno.test('wa-send: not configured → 503; sends claimed rows and records results', async () => {
-  assertEquals((await H.waSend(post('wa-send', {}, { 'x-cron-secret': 'cron-s' }), deps({ envs: { WHATSAPP_ACCESS_TOKEN: '' } }))).status, 503);
+  assertEquals((await H.waSend(post('wa-send', {}, { 'x-cron-secret': 'simlab-cron-secret-0123456789abcdefghij' }), deps({ envs: { WHATSAPP_ACCESS_TOKEN: '' } }))).status, 503);
   const sc: Call[] = []; const log: any[] = []; let n = 0;
   const f = mockFetch([[/graph\.facebook\.com\/v21\.0\/111\/messages/, () => (++n === 1 ? { messages: [{ id: 'wamid.A' }] } : { http: 400, body: { error: { message: 'Template not approved' } } })]], log);
   const rows = [{ id: 'o1', to_phone: '2348030000001', template: 'mg_doc_expiry', params: ['Insurance', 'KJA 301 AB', '21 Dec 2026', '7'], buttons: [] }, { id: 'o2', to_phone: '2348030000001', template: 'mg_bad', params: [], buttons: [] }];
-  const r = await H.waSend(post('wa-send', {}, { 'x-cron-secret': 'cron-s' }), deps({ fetch: f }, sc, { mg_outbox_claim: rows, mg_outbox_result: null }));
+  const r = await H.waSend(post('wa-send', {}, { 'x-cron-secret': 'simlab-cron-secret-0123456789abcdefghij' }), deps({ fetch: f }, sc, { mg_outbox_claim: rows, mg_outbox_result: null }));
   assertEquals(await r.json(), { claimed: 2, sent: 1 });
   assertEquals(sc.filter((c) => c.fn === 'mg_outbox_result').map((c) => [c.args.p_ok, c.args.p_wamid, c.args.p_error]), [[true, 'wamid.A', null], [false, null, 'Template not approved']]);
   assertEquals(log[0].headers.Authorization, 'Bearer EAAT');
@@ -160,7 +160,7 @@ Deno.test('whatsapp: interactive button replies parsed too', () => {
 
 Deno.test('notify-cron: needs the cron secret, then queues reminders', async () => {
   assertEquals((await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'wrong' }), deps({}))).status, 403);
-  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'cron-s' }), deps({}, [], { mg_queue_expiry_reminders: 3, mg_expire_licences: 1, mg_apply_retention: { audit_log: 0 }, mg_feedback_purge: 2 }));
+  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'simlab-cron-secret-0123456789abcdefghij' }), deps({}, [], { mg_queue_expiry_reminders: 3, mg_expire_licences: 1, mg_apply_retention: { audit_log: 0 }, mg_feedback_purge: 2 }));
   assertEquals(await r.json(), { queued: 3, licences_expired: 1, retention: { audit_log: 0 }, feedback_purged: 2 });   // v5.2: closed beta reports past retention
 });
 
@@ -200,7 +200,7 @@ Deno.test('privacy-worker: removes queued files and anonymises the login, report
   const d = deps({}, sc, { mg_privacy_claim: [{ id: 1, kind: 'storage_prefix', bucket: 'mg-backups', target: 'u1/' }, { id: 2, kind: 'auth_user', target: 'u1' }, { id: 3, kind: 'storage_object', bucket: 'mg-pod', target: 'x/p.jpg' }], mg_privacy_done: null });
   d.admin = { removePrefix: async (b, p) => { done.push(b + ':' + p); return 3; }, removeObject: async () => { throw new Error('gone already?'); }, softDeleteUser: async (id) => { done.push('auth:' + id); } };
   assertEquals((await H.privacyWorker(post('privacy-worker', {}), d)).status, 403);
-  const r = await H.privacyWorker(post('privacy-worker', {}, { 'x-cron-secret': 'cron-s' }), d);
+  const r = await H.privacyWorker(post('privacy-worker', {}, { 'x-cron-secret': 'simlab-cron-secret-0123456789abcdefghij' }), d);
   assertEquals(await r.json(), { claimed: 3, done: 2 });
   assertEquals(done, ['mg-backups:u1/', 'auth:u1']);
   assertEquals(sc.filter((c) => c.fn === 'mg_privacy_done').map((c) => c.args.p_ok), [true, true, false]);
@@ -221,12 +221,15 @@ Deno.test('insurance: checkout refused by the database until regulatory clearanc
   assertEquals([b.via, b.checkout_url, log[0].body.reference, log[0].headers.Authorization], ['partner_api', 'https://pay.partner.example/s/abc', '11111111-2222-3333-4444-555555555555', 'Bearer k']);
 });
 
-Deno.test('partner-webhook: signed callback updates the referral; unsigned refused', async () => {
+Deno.test('partner-webhook: signed, fresh callback updates the referral; unsigned, unstamped or replayed refused', async () => {
   const body = JSON.stringify({ reference: '11111111-2222-3333-4444-555555555555', status: 'active', policy_number: 'POL-9', id: 'mc_1' });
-  const req = (sig: string) => new Request('https://x/partner-webhook?partner=mycover', { method: 'POST', body, headers: { 'x-partner-signature': sig } });
+  const now = String(Math.floor(Date.now() / 1000)), old = String(Math.floor(Date.now() / 1000) - 3600);
+  const req = (sig: string, ts = now) => new Request('https://x/partner-webhook?partner=mycover', { method: 'POST', body, headers: { 'x-partner-signature': sig, 'x-partner-timestamp': ts } });
   assertEquals((await H.partnerWebhook(req('00'), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401);
+  assertEquals((await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401, 'signature without the timestamp refused');
+  assertEquals((await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', old + '.' + body), old), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401, 'replayed (hour-old) callback refused');
   const sc: Call[] = [];
-  const r = await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }, sc, { mg_insurance_referral_update: null }));
+  const r = await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', now + '.' + body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }, sc, { mg_insurance_referral_update: null }));
   assertEquals(r.status, 200); assertEquals(sc[0].args, { p_referral: '11111111-2222-3333-4444-555555555555', p_status: 'policy_issued', p_partner_ref: 'mc_1', p_policy: 'POL-9' });
 });
 
@@ -235,4 +238,13 @@ Deno.test('partner-verify: official links until AutoReg / inspection partners ar
   assertEquals(await r.json(), { mode: 'link', url: 'https://verify.autoreg.ng/' });
   const r2 = await H.partnerVerify(post('partner-verify', { kind: 'inspection', plate: 'KJA 301 AB' }, { origin: ORIGIN, authorization: 'Bearer good' }), deps({}));
   assertEquals((await r2.json()).mode, 'manual');
+});
+
+Deno.test('hardening: short cron secret refused; unexpected errors are hidden; bad JSON is a 400', async () => {
+  assertEquals((await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'short' }), deps({ envs: { CRON_SECRET: 'short' } }))).status, 403);
+  const boom = deps({}, [], {}); boom.user = async () => ({ id: 'u1', db: { rpc: () => { throw new TypeError('relation "secret_table" does not exist at /srv/x.ts:12'); } } as any });
+  const r = await H.payInit(post('pay-init', { quotation_id: 'q' }, { origin: ORIGIN, authorization: 'Bearer good' }), boom);
+  const b = await r.json(); assertEquals([r.status, JSON.stringify(b).includes('secret_table')], [500, false]);
+  const bad = new Request('https://x/pay-init', { method: 'POST', body: '{not json', headers: { origin: ORIGIN, authorization: 'Bearer good' } });
+  assertEquals((await H.payInit(bad, deps({}))).status, 400);
 });

@@ -31,7 +31,7 @@ export async function insuranceCheckout(f: typeof fetch, env: (k: string) => str
 }
 export const verifyPlate = (f: typeof fetch, env: (k: string) => string, plate: string) => callPartner(f, env, 'autoreg', 'verify', { plate });
 export const bookInspection = (f: typeof fetch, env: (k: string) => string, b: unknown) => callPartner(f, env, 'inspection', 'book', b);
-// partner → us callbacks are signed with a shared secret per partner (HMAC-SHA256 hex in x-partner-signature)
+// partner → us callbacks: HMAC-SHA256 hex of "<x-partner-timestamp>.<raw body>" with the partner's shared secret, in x-partner-signature
 export async function verifyCallback(env: (k: string) => string, id: PartnerId, raw: string, sig: string | null) {
   const secret = env(up(id) + '_WEBHOOK_SECRET');
   if (!secret || !sig) return false;

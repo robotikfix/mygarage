@@ -1,3 +1,5 @@
+/* v5.2: refuse to run inside another site's frame (clickjacking); GitHub Pages cannot send frame-ancestors headers */
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location.replace(window.location.href); } catch (e) { } throw new Error('MyGarage cannot be shown inside another page'); }
 /* Shared helpers for the MyGarage web pages (portal, provider, admin). Uses config.js of the MyGarage project:
    only the publishable anon key — every permission is enforced by the database (RLS + SQL functions). */
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258' }, window.MG_CONFIG || {});

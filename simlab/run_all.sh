@@ -19,8 +19,8 @@ echo "3/6 edge functions…"; $DENO test --no-prompt simlab/edge/handlers_test.t
 echo "4/6 end-to-end…"; python3 simlab/e2e.py > $OUT/e2e.txt 2>&1; E2E=$?
 echo "5/6 app regression…"; REG=0
 for t in sec svc inc chk link swt search warnlights look; do timeout 300 python3 simlab/regression/$t.py 2>/dev/null | grep -v '^127.0.0.1' > $OUT/regression-$t.txt; grep -q "NO ERRORS\|offline app shell" $OUT/regression-$t.txt || REG=1; done
-echo "6/6 UI/UX: accessibility, responsive, navigation, performance…"; UI=0
-for t in a11y responsive nav perf; do (cd simlab/ui && timeout 590 python3 $t.py 2>/dev/null) > $OUT/ui-$t.txt; grep -q "NO ERRORS" $OUT/ui-$t.txt || UI=1; done
+echo "6/6 UI/UX: accessibility, responsive, navigation, performance, phone-data upgrades…"; UI=0
+for t in a11y responsive nav perf upgrade_data; do (cd simlab/ui && timeout 590 python3 $t.py 2>/dev/null) > $OUT/ui-$t.txt; grep -q "NO ERRORS" $OUT/ui-$t.txt || UI=1; done
 {
   echo "# SIMLAB results — Robotik MyGarage v5.2"; echo; echo "Run: $(date '+%Y-%m-%d %H:%M %Z') on $(uname -sm), PostgreSQL $($PGBIN/postgres --version | awk '{print $3}'), $($DENO --version | head -1)"; echo
   echo "| Suite | Result |"; echo "|---|---|"
@@ -36,6 +36,8 @@ for t in a11y responsive nav perf; do (cd simlab/ui && timeout 590 python3 $t.py
   echo "| 6. Responsive (8 screen sizes) | $(grep -c '^PASS' $OUT/ui-responsive.txt) of 8 sizes passed |"
   echo "| 6. Navigation | $(grep -Eo 'NAVIGATION: .*' $OUT/ui-nav.txt | sed 's/NAVIGATION: //') |"
   echo "| 6. Performance (Lighthouse + size budget) | $(grep -Eo 'PERF: .*' $OUT/ui-perf.txt | sed 's/PERF: //') |"
+  echo "| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 → v5.2 | $(grep -Eo 'UPGRADE-DATA: .*' $OUT/ui-upgrade_data.txt | sed 's/UPGRADE-DATA: //') |"
+  echo; echo "## Phone-data upgrades (real earlier releases, realistic 2-year history)"; echo; grep -E '^(PASS|FAIL) ' $OUT/ui-upgrade_data.txt | sed 's/^/- /'
   echo; echo "## Performance"; echo; grep -E '^(PASS|FAIL|SKIP) ' $OUT/ui-perf.txt | sed 's/^/- /'
   echo; echo "## Responsive"; echo; grep -E '^(PASS|FAIL) ' $OUT/ui-responsive.txt | sed 's/^/- /'
   echo; echo "## Navigation"; echo; grep -E '^(PASS|FAIL) ' $OUT/ui-nav.txt | sed 's/^/- /'

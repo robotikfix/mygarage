@@ -1,0 +1,6 @@
+PASS v3.0 → v5.2: 661 records, 19 photos/copies, all kept
+PASS v3.9 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v4.4 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v5.1 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+UPGRADE-DATA: all releases upgraded without loss
+NO ERRORS

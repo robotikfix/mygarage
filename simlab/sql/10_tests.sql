@@ -434,6 +434,28 @@ select simlab.ok('20 feedback', 'triage updates status, priority and note; audit
 reset role; set role anon; select set_config('test.uid', '', false);
 select simlab.fails('20 feedback', 'rate limit: at most 10 anonymous reports an hour from one device', $q$select public.mg_feedback_submit(jsonb_build_object('client_id', 'r-' || g, 'kind', 'idea', 'body', 'flood test number ' || g, 'device', '{"ua":"Flood UA"}'::jsonb)) from generate_series(1, 11) g$q$, 'Too many');
 reset role;
+
+-- ===== 21 security hardening (v5.2 review) =====
+reset role;
+select simlab.ok('21 hardening', 'every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty)', not exists (
+  select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
+  and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c ~ '^search_path=(""|.*pg_temp)$')));
+select simlab.ok('21 hardening', 'every table in public has row-level security on', not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity));
+insert into public.mg_ledger(entry, amount_kobo, note) values ('fee', 1, 'simlab ledger probe');
+select simlab.fails('21 hardening', 'ledger rows cannot be edited, even by the database owner', $q$update public.mg_ledger set amount_kobo = 999 where note = 'simlab ledger probe'$q$, 'append-only');
+select simlab.fails('21 hardening', 'ledger rows cannot be deleted, even by the database owner', $q$delete from public.mg_ledger where note = 'simlab ledger probe'$q$, 'append-only');
+select simlab.fails('21 hardening', 'ledger cannot be emptied with TRUNCATE', $q$truncate public.mg_ledger cascade$q$, 'append-only');
+select simlab.fails('21 hardening', 'audit log cannot be emptied with TRUNCATE', $q$truncate public.mg_audit_log$q$, 'append-only');
+set role anon;
+select simlab.fails('21 hardening', 'internal settings reader is not callable from outside', $q$select public.mg_setting('insurance_sales')$q$, 'permission');
+select simlab.fails('21 hardening', 'not-signed-in callers cannot reach privileged functions (e.g. create a payment)', $q$select public.mg_payment_create(null, null, null)$q$, 'permission');
+reset role;
+select simlab.ok('21 hardening', 'only the feedback form and RLS helpers remain callable without signing in', (select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute'))
+  <@ array['mg_doc_visible', 'mg_feedback_submit', 'mg_has_role', 'mg_is_assigned', 'mg_is_provider_member', 'mg_is_staff', 'mg_my_roles', 'mg_provider_compliant']);
+set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.fails('21 hardening', 'signed-in users cannot call it either', $q$select public.mg_setting('insurance_sales')$q$, 'permission');
+reset role;
 \o
 \pset format aligned
 select regexp_replace(area, '^[0-9]+ ', '') as area, test, case when pass then 'PASS' else 'FAIL' end as result, case when pass then '' else detail end as detail from simlab.results order by n;

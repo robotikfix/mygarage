@@ -1,4 +1,6 @@
 'use strict';
+/* v5.2: refuse to run inside another site's frame (clickjacking); GitHub Pages cannot send frame-ancestors headers */
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location.replace(window.location.href); } catch (e) { } throw new Error('MyGarage cannot be shown inside another page'); }
 /* Robotik MyGarage v3.0 — personal fleet manager for owners of 1–10 vehicles.
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
@@ -54,6 +56,9 @@ function normalize(d) {
   for (const k of ['fuel', 'trips', 'expenses', 'maint', 'checks', 'incidents']) (d[k] || []).forEach(r => { if (r.byDriver && r.sent && !r.dstate) { r.dstate = 'opened'; r.openedAt = r.sent; } delete r.sent; });
   (d.renewals || []).forEach(r => { if (r.status && !['Requested', 'Cancelled'].includes(r.status) && !r.serverStatus) { r.myNote = (r.myNote ? r.myNote + ' · ' : '') + 'You marked it ' + r.status; r.status = 'Requested'; } });
   for (const k of Object.keys(b)) if (d[k] === undefined || (Array.isArray(b[k]) && !Array.isArray(d[k]))) d[k] = b[k];
+  // beta reports are not a records store, so check their shape here (they can arrive from an imported backup)
+  d.feedback = d.feedback.filter(f => f && typeof f === 'object' && typeof f.text === 'string' && SEC.ID_RE.test(String(f.id || ''))).slice(-30)
+    .map(f => ({ id: f.id, date: /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : today(), kind: ['bug', 'idea', 'design', 'praise'].includes(f.kind) ? f.kind : 'idea', severity: ['low', 'medium', 'high', 'critical'].includes(f.severity) ? f.severity : null, where: String(f.where || '').slice(0, 80), text: f.text.slice(0, 2000), contact: String(f.contact || '').slice(0, 40), device: f.device && typeof f.device === 'object' ? f.device : {}, status: f.status === 'sent' ? 'sent' : 'queued', serverId: String(f.serverId || '').slice(0, 64) }));
   d.settings = Object.assign(b.settings, d.settings || {});
   d.ui = Object.assign(b.ui, d.ui || {});
   return d;

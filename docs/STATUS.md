@@ -25,6 +25,8 @@ v5.2 is built on v4.1, v5.0 and v5.1. No v4.1 database table, security control, 
 | 19 | Live insurance sales disabled | Implemented | `mg_settings.insurance_sales` | Unchanged since v4.1 |
 | 20 | SIMLAB regression plus new UI/UX tests | Implemented | `simlab/run_all.sh` → `simlab/results/REPORT.md` | New suites: accessibility, responsive, navigation, performance, looks |
 
+**Security review (15 Dec 2026):** 18 items: secrets clean, 13 fixed in code (`sql/21_security_hardening.sql`, edge-function and app changes), 3 accepted trade-offs, 1 needing your decision (PIN for offline papers). See `docs/SECURITY_REVIEW_v5.2.md`.
+
 **Still to do by people:**
 - test on real low-end Android phones and iPhones;
 - a screen-reader walkthrough;

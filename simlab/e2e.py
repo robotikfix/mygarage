@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 PG = os.environ.get('PGBIN', '/usr/lib/postgresql/16/bin'); DENO = os.environ.get('DENO', 'deno')
 PSQL = [PG + '/psql', '-h', '/tmp/pg', '-p', '5544', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt']
 GW = 'http://127.0.0.1:8090'; DN = 'http://127.0.0.1:8091'
-PS_SECRET, CRON, WA_SECRET = 'sk_test_simlab', 'simlab-cron', 'simlab-app-secret'
+PS_SECRET, CRON, WA_SECRET = 'sk_test_simlab', 'simlab-cron-secret-0123456789abcdefghij', 'simlab-app-secret'   # fake, local-only test values
 RES = []; ERRS = []
 
 def psql(q, db='simlab_e2e'): return subprocess.run(PSQL + ['-d', db, '-c', q], capture_output=True, text=True, check=True).stdout.strip()
@@ -41,7 +41,7 @@ for f in ('simlab/sql/00_supabase_stub.sql', 'sql/install.sql'):
     subprocess.run(PSQL + ['-d', 'simlab_e2e', '-f', os.path.join(ROOT, f)], capture_output=True, text=True, check=True, env={**os.environ, 'PGOPTIONS': '-c client_min_messages=warning'})
 keys = json.loads(subprocess.run([DENO, 'run', '--quiet', os.path.join(HERE, 'edge/genkeys.ts')], capture_output=True, text=True, check=True, env={**os.environ, 'DENO_NO_UPDATE_CHECK': '1'}).stdout)
 env = {**os.environ, 'DENO_NO_UPDATE_CHECK': '1', 'MYGARAGE_ORIGIN': GW, 'PAYSTACK_SECRET_KEY': PS_SECRET, 'CRON_SECRET': CRON, 'WHATSAPP_PHONE_NUMBER_ID': '1555000', 'WHATSAPP_ACCESS_TOKEN': 'EAAsimlab',
-       'WHATSAPP_APP_SECRET': WA_SECRET, 'WHATSAPP_VERIFY_TOKEN': 'simlab-verify', 'OFFLINE_SIGNING_JWK': json.dumps(keys['OFFLINE_SIGNING_JWK']), 'OFFLINE_PUBLIC_JWK': json.dumps(keys['offlinePublicJwk'])}
+       'WHATSAPP_APP_SECRET': WA_SECRET, 'WHATSAPP_VERIFY_TOKEN': 'simlab-verify', 'OFFLINE_SIGNING_JWK': json.dumps(keys['OFFLINE_SIGNING_JWK']), 'OFFLINE_DATA_SECRET': 'simlab-offline-data-secret-0123456789abcd', 'OFFLINE_PUBLIC_JWK': json.dumps(keys['offlinePublicJwk'])}
 procs = [subprocess.Popen([DENO, 'run', '--allow-net', '--allow-env', os.path.join(HERE, 'edge/serve.ts')], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
          subprocess.Popen([sys.executable, os.path.join(HERE, 'gateway.py')], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
 wait_until(lambda: urllib.request.urlopen(GW + '/config.js').status == 200 and urllib.request.urlopen(DN + '/__simlab/state').status == 200, 20)
@@ -123,6 +123,11 @@ try:
     check('4 offline', 'expired grant locks AND wipes the papers and their key', drv.evaluate("(async()=>{const v=MGC.grantValid();await new Promise(r=>setTimeout(r,500));const k=(await FILES.keys()).filter(x=>String(x).startsWith('reg_'));return [v,k.length,!!S.cloud.dk]})()") == [False, 0, False])
     drv.evaluate("MGC.renewGrant(false)"); drv.wait_for_timeout(1500)
     check('4 offline', 'grant renews automatically when online', drv.evaluate("MGC.grantValid()"))
+    check('4 offline', 'signing out wipes the owner\'s papers and their key from the phone (v5.2)', drv.evaluate("""(async()=>{const keep={t:CLOUD.token,r:CLOUD.refresh,u:CLOUD.uid,e:CLOUD.email,x:CLOUD.exp,s:JSON.stringify(S.cloud.session||null)};
+      signOut(); await new Promise(r=>setTimeout(r,400));
+      const left=(await FILES.keys()).filter(k=>String(k).startsWith('reg_')).length, wiped=!S.cloud.grant&&!S.cloud.dk&&left===0;
+      Object.assign(CLOUD,{token:keep.t,refresh:keep.r,uid:keep.u,email:keep.e,exp:keep.x}); S.cloud.session=JSON.parse(keep.s); save();
+      await MGC.renewGrant(true); return wiped && MGC.grantValid();})()"""))
     drv.evaluate("""S.fuel.push({id:crypto.randomUUID(),vehicleId:S.me.vehicleId,date:'2026-12-14',litres:40,cost:46000,odo:150300,byDriver:true,dstate:'pending'});
       S.incidents.push({id:crypto.randomUUID(),vehicleId:S.me.vehicleId,date:'2026-12-14',time:'08:10',type:'Collision with another vehicle',location:'Chevron roundabout',injuries:'No',drivable:'Yes',desc:'Minor scratch',byDriver:true,dstate:'pending'});save()""")
     drv.evaluate("MGC.pushDriverRecords()"); drv.wait_for_timeout(1200)

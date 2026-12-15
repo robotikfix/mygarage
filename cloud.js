@@ -546,6 +546,9 @@ const MGC = (() => {
     setInterval(() => { if (navigator.onLine) syncAll(); }, 30 * 60e3);
     if (navigator.onLine) setTimeout(syncAll, 4000);
   }
+  // v5.2: signing out also wipes the owner's papers that were shared to this phone for offline use
+  const _signOut = window.signOut;
+  if (typeof _signOut === 'function') window.signOut = function () { try { if (S && !SEC.st.locked && C().grant) { purgePapers('signed_out'); delete C().grant; } } catch (e) { } return _signOut.apply(this, arguments); };
   return { init, on, backupNow, restoreFromCloud, enableBackup, secureInvite, acceptInvite, pullDriverRecords, pushDriverRecords, renewGrant, verifyGrant, registerDoc, syncAll, grantValid, driverDocsCard, wireDriverDocs };
 })();
 MGC.init();

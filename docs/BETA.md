@@ -5,10 +5,10 @@
 
    | Project has | Run |
    |---|---|
-   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (only 20_beta_feedback.sql) |
-   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–20) |
-   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–20) |
-   | nothing | `sql/install.sql` (01–20) |
+   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20 beta feedback + 21 security hardening) |
+   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–21) |
+   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–21) |
+   | nothing | `sql/install.sql` (01–21) |
 
    The migration creates:
    - the private storage bucket `feedback`;
@@ -19,7 +19,7 @@
    - a 2-year retention rule.
 
    No existing table is changed.
-2. **Edge functions:** redeploy `notify-cron`. It now also deletes closed beta reports after their retention period. Nothing else changes.
+2. **Edge functions:** redeploy all functions (v5.2 hardening is in the shared code). Make sure `CRON_SECRET` and `OFFLINE_DATA_SECRET` are each at least 32 random characters; shorter values are now refused.
 3. **App:** publish the files (GitHub Pages: push to `main`). Phones that already have MyGarage show **Update now**.
 4. **Staff:** give the people who will triage reports the `support` role (More → control centre → Staff & roles; it needs a second admin's approval). Reports appear in the control centre under **Beta feedback**.
 5. **Insurance sales stay OFF** (`mg_settings.insurance_sales.enabled = false`). Car hire, leasing and hotels remain suspended.

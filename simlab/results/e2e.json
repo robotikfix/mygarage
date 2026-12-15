@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-15 12:23:55",
- "passed": 76,
+ "run_at": "2026-12-15 14:23:17",
+ "passed": 77,
  "failed": 0,
  "results": [
   {
@@ -126,6 +126,12 @@
   {
    "area": "offline",
    "test": "grant renews automatically when online",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "offline",
+   "test": "signing out wipes the owner's papers and their key from the phone (v5.2)",
    "pass": true,
    "detail": ""
   },

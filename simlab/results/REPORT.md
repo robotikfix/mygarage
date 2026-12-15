@@ -1,29 +1,37 @@
 # SIMLAB results — Robotik MyGarage v5.2
 
-Run: 2026-12-15 12:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install | 154 passed, 0 failed |
-| 1. Database — v3.9 → v5.2 upgrade | 154 passed, 0 failed |
-| 1. Database — v4.0 → v5.2 upgrade | 154 passed, 0 failed |
-| 1. Database — v4.1 → v5.2 upgrade | 154 passed, 0 failed |
+| 1. Database — fresh install | 164 passed, 0 failed |
+| 1. Database — v3.9 → v5.2 upgrade | 164 passed, 0 failed |
+| 1. Database — v4.0 → v5.2 upgrade | 164 passed, 0 failed |
+| 1. Database — v4.1 → v5.2 upgrade | 164 passed, 0 failed |
 | 2. Concurrency (parallel sessions) | 8 passed, 0 failed |
-| 3. Edge functions (Deno) | 22 passed, 0 failed |
-| 4. End-to-end (browsers + DB + functions) | 76 passed, 0 failed |
+| 3. Edge functions (Deno) | 23 passed, 0 failed |
+| 4. End-to-end (browsers + DB + functions) | 77 passed, 0 failed |
 | 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
 | 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 → v5.2 | all releases upgraded without loss |
+
+## Phone-data upgrades (real earlier releases, realistic 2-year history)
+
+- PASS v3.0 → v5.2: 661 records, 19 photos/copies, all kept
+- PASS v3.9 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
 - PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 97, accessibility 100, best practices 100 (largest paint 2.6 s, layout shift 0.007)
+- PASS First-run welcome: performance 97, accessibility 100, best practices 100 (largest paint 2.6 s, layout shift 0.005)
 - PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
-- PASS first open downloads 243 KB (JavaScript 132 KB gzip) — budget 400 KB
+- PASS first open downloads 243 KB (JavaScript 133 KB gzip) — budget 400 KB
 
 ## Responsive
 
@@ -183,6 +191,7 @@ Run: 2026-12-15 12:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS offline — tampered grant is rejected by the public key check
 - PASS offline — expired grant locks AND wipes the papers and their key
 - PASS offline — grant renews automatically when online
+- PASS offline — signing out wipes the owner's papers and their key from the phone (v5.2)
 - PASS sync — driver records reach the server automatically (owner/vehicle set by server)
 - PASS sync — owner receives fuel + incident from Musa and acknowledges
 - PASS sync — driver's phone shows them as received by the owner
@@ -406,6 +415,16 @@ Run: 2026-12-15 12:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS feedback — staff see all reports and the summary
 - PASS feedback — triage updates status, priority and note; audited
 - PASS feedback — rate limit: at most 10 anonymous reports an hour from one device
+- PASS hardening — every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty)
+- PASS hardening — every table in public has row-level security on
+- PASS hardening — ledger rows cannot be edited, even by the database owner
+- PASS hardening — ledger rows cannot be deleted, even by the database owner
+- PASS hardening — ledger cannot be emptied with TRUNCATE
+- PASS hardening — audit log cannot be emptied with TRUNCATE
+- PASS hardening — internal settings reader is not callable from outside
+- PASS hardening — not-signed-in callers cannot reach privileged functions (e.g. create a payment)
+- PASS hardening — only the feedback form and RLS helpers remain callable without signing in
+- PASS hardening — signed-in users cannot call it either
 
 ## Edge-function checks
 
@@ -429,5 +448,6 @@ Run: 2026-12-15 12:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - offline-auth: device-bound signed grant registered on the server; every tampering rejected — ok
 - privacy-worker: removes queued files and anonymises the login, reports each item — ok
 - insurance: checkout refused by the database until regulatory clearance; then partner-hosted — ok
-- partner-webhook: signed callback updates the referral; unsigned refused — ok
+- partner-webhook: signed, fresh callback updates the referral; unsigned, unstamped or replayed refused — ok
 - partner-verify: official links until AutoReg / inspection partners are connected — ok
+- hardening: short cron secret refused; unexpected errors are hidden; bad JSON is a 400 — ok

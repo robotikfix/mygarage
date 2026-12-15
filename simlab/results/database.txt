@@ -1,656 +1,696 @@
 === SIMLAB database — path A: fresh install (install.sql) ===
-      area      |                                      test                                       | result | detail 
-----------------+---------------------------------------------------------------------------------+--------+--------
- backup         | owner cannot write into another owner's backup folder                           | PASS   | 
- backup         | other owner sees no backup keys, index rows or files                            | PASS   | 
- backup         | invalid object id rejected                                                      | PASS   | 
- invites        | token is random and only its hash is stored                                     | PASS   | 
- invites        | owner cannot accept own invite                                                  | PASS   | 
- invites        | other owner cannot invite to a vehicle they do not own                          | PASS   | 
- invites        | signed-in driver accepts invite → server creates assignment                     | PASS   | 
- invites        | same invite cannot be used again by anyone (global single use)                  | PASS   | 
- invites        | unknown token rejected                                                          | PASS   | 
- invites        | expired invite rejected                                                         | PASS   | 
- invites        | driver not assigned cannot send records                                         | PASS   | 
- records        | owner and vehicle are set by the server, not the phone                          | PASS   | 
- records        | driver can see the assigned vehicle                                             | PASS   | 
- records        | owner receives the driver's record and can acknowledge it                       | PASS   | 
- notify         | driver incident queues a WhatsApp alert to the owner                            | PASS   | 
- registry       | version must use the server's storage path                                      | PASS   | 
- registry       | version 1 added                                                                 | PASS   | 
- registry       | version 2 added (renewal)                                                       | PASS   | 
- registry       | exact retry of version 2 is idempotent (no duplicate version)                   | PASS   | 
- registry       | versions cannot be edited                                                       | PASS   | 
- registry       | assigned driver sees the current document and can read its file                 | PASS   | 
- sync           | driver manifest lists the assignment and the document                           | PASS   | 
- registry       | another owner sees nothing                                                      | PASS   | 
- registry       | cancelling needs a reason                                                       | PASS   | 
- registry       | cancelled document takes no new versions                                        | PASS   | 
- registry       | driver loses access to a cancelled document and its file                        | PASS   | 
- registry       | audit trail: created, 2 versions, cancelled, reinstated                         | PASS   | 
- registry       | audit trail cannot be edited even by direct SQL                                 | PASS   | 
- notify         | apps cannot queue arbitrary WhatsApp messages                                   | PASS   | 
- notify         | apps cannot run the expiry job                                                  | PASS   | 
- notify         | daily job queues expiry reminder 7 days before                                  | PASS   | 
- notify         | reminder is not duplicated when the job runs twice                              | PASS   | 
- notify         | delivery receipts move sent → delivered → read and never backwards              | PASS   | 
- notify         | owner without WhatsApp consent is skipped, not messaged                         | PASS   | 
- delivery       | owner cannot dispatch                                                           | PASS   | 
- delivery       | rider cannot skip Picked up                                                     | PASS   | 
- delivery       | code goes to the recipient on WhatsApp; only its hash is stored                 | PASS   | 
- delivery       | proof photo is required                                                         | PASS   | 
- delivery       | wrong code is refused                                                           | PASS   | 
- delivery       | right code + photo + name → Delivered                                           | PASS   | 
- delivery       | owner sees full tracking trail                                                  | PASS   | 
- delivery       | document history records the delivery                                           | PASS   | 
- portal         | pending provider is not on the public portal                                    | PASS   | 
- portal         | provider cannot verify itself                                                   | PASS   | 
- portal         | verification needs CAC or ID on file                                            | PASS   | 
- maker-checker  | maker cannot approve their own provider verification                            | PASS   | 
- maker-checker  | requested verification has no effect until approved                             | PASS   | 
- portal         | verified provider appears publicly without private fields                       | PASS   | 
- catalog        | public portal can read a verified provider's price list without signing in      | PASS   | 
- bookings       | owner cannot mark own booking completed                                         | PASS   | 
- quotes         | provider cannot send a quote to someone without a booking                       | PASS   | 
- quotes         | quote must match the booking's customer                                         | PASS   | 
- quotes         | server computes subtotal, 7.5% VAT and total                                    | PASS   | 
- quotes         | customer cannot see a draft                                                     | PASS   | 
- quotes         | sent quotation is locked (edit changes nothing)                                 | PASS   | 
- quotes         | quote alert has Accept/Decline WhatsApp buttons                                 | PASS   | 
- quotes         | WhatsApp button from an unknown number does nothing                             | PASS   | 
- quotes         | Accept button from the owner's opted-in number accepts the quote                | PASS   | 
- quotes         | replayed webhook is ignored                                                     | PASS   | 
- payments       | customer cannot insert a payment directly                                       | PASS   | 
- idempotency    | second tap / second tab reuses the open checkout (one payment)                  | PASS   | 
- idempotency    | same idempotency key returns the same payment                                   | PASS   | 
- payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                      | PASS   | 
- payments       | customer cannot confirm a payment                                               | PASS   | 
- payments       | webhook with the wrong amount is rejected                                       | PASS   | 
- payments       | verified webhook marks paid                                                     | PASS   | 
- payments       | duplicate webhook is idempotent                                                 | PASS   | 
- payments       | quotation Paid, ledger charge written, receipt queued                           | PASS   | 
- refunds        | refund larger than payment refused                                              | PASS   | 
- maker-checker  | refund waits for a second person                                                | PASS   | 
- maker-checker  | finance maker cannot approve own refund                                         | PASS   | 
- roles          | operations staff cannot request refunds                                         | PASS   | 
- roles          | operations staff cannot approve a refund                                        | PASS   | 
- maker-checker  | approved refund goes to Paystack queue                                          | PASS   | 
- refunds        | refund webhook with nothing open is ignored                                     | PASS   | 
- refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                      | PASS   | 
- reconciliation | settled payment reconciles ok                                                   | PASS   | 
- renewals       | staff can no longer type Paid                                                   | PASS   | 
- renewals       | verified Paystack payment moves the renewal to Paid                             | PASS   | 
- notify         | renewal status changes notify the owner                                         | PASS   | 
- renewals       | paid renewal cannot be cancelled by the owner (refund instead)                  | PASS   | 
- offline        | server refuses an offline authorization longer than 48 h                        | PASS   | 
- offline        | driver's phone sees its grant as valid                                          | PASS   | 
- revoke         | revoked driver can no longer send records                                       | PASS   | 
- revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed) | PASS   | 
- audit          | audit log rejects edits                                                         | PASS   | 
- audit          | audit log rejects deletes                                                       | PASS   | 
- notify         | STOP on WhatsApp withdraws consent                                              | PASS   | 
- notify         | no messages after STOP                                                          | PASS   | 
- offline        | ending the driver's access revokes the live offline authorization at once       | PASS   | 
- offline        | another user cannot query someone else's grant                                  | PASS   | 
- backup         | first version committed                                                         | PASS   | 
- backup         | phone A continues from version 1 → version 2                                    | PASS   | 
- backup         | phone B still on version 1 gets a conflict, not an overwrite                    | PASS   | 
- backup         | snapshot path must be inside the owner's folder                                 | PASS   | 
- backup         | last 10 versions kept; older files queued for deletion                          | PASS   | 
- backup         | another owner sees none of these versions                                       | PASS   | 
- duplicates     | stale checkout is superseded by the new one                                     | PASS   | 
- duplicates     | customer completes the OLD checkout → accepted as the payment                   | PASS   | 
- duplicates     | then the NEW checkout too → flagged duplicate                                   | PASS   | 
- duplicates     | duplicate gets an automatic full refund; order paid once                        | PASS   | 
- controls       | finance control flags the duplicate until it is refunded                        | PASS   | 
- controls       | after the refund all finance controls are clean                                 | PASS   | 
- idempotency    | a paid order cannot be paid again                                               | PASS   | 
- insurance      | staff cannot quote an insurance premium (no premium collection)                 | PASS   | 
- insurance      | insurance checkout refused while sales are not cleared                          | PASS   | 
- insurance      | activation needs the regulator's clearance reference                            | PASS   | 
- insurance      | the same admin cannot switch insurance sales on alone                           | PASS   | 
- insurance      | after clearance + approved partner: customer goes to the insurer's own checkout | PASS   | 
- insurance      | insurance premium still cannot be paid through MyGarage                         | PASS   | 
- licences       | insurance agent cannot be verified without a NAICOM licence                     | PASS   | 
- licences       | provider cannot mark its own licence verified                                   | PASS   | 
- licences       | licensed agent listed after licence check and second approval                   | PASS   | 
- licences       | expired licence → provider disappears from the portal automatically             | PASS   | 
- commission     | 10% commission on the pre-VAT price; earnings balance                           | PASS   | 
- commission     | refund reverses provider earning and commission proportionally                  | PASS   | 
- complaints     | provider sees and answers the complaint                                         | PASS   | 
- payouts        | payout account needs approval (bank-change fraud control)                       | PASS   | 
- payouts        | earnings under an open complaint are held                                       | PASS   | 
- disputes       | dispute decided with a refund approved by finance (two people)                  | PASS   | 
- payouts        | payout = provider share after both refunds                                      | PASS   | 
- payouts        | nothing can be paid out twice                                                   | PASS   | 
- controls       | finance controls clean after payout                                             | PASS   | 
- payouts        | provider sees its statement and payout                                          | PASS   | 
- reviews        | no review before the job is completed                                           | PASS   | 
- reviews        | one review per booking                                                          | PASS   | 
- reviews        | rating shows on the public portal                                               | PASS   | 
- roles          | nobody can change their own roles                                               | PASS   | 
- roles          | the staff member concerned cannot approve their own promotion                   | PASS   | 
- roles          | role change applied after second admin approves                                 | PASS   | 
- approvals      | decided approvals cannot be altered, even directly                              | PASS   | 
- privacy        | consent history recorded (opt-in and STOP)                                      | PASS   | 
- privacy        | customer can export all their server data                                       | PASS   | 
- privacy        | one open erasure request at a time                                              | PASS   | 
- privacy        | staff without the privacy role cannot approve erasure                           | PASS   | 
- privacy        | erasure removes profile and queues login + files for removal                    | PASS   | 
- privacy        | request completed once files and login are removed                              | PASS   | 
- retention      | retention job runs and reports each category                                    | PASS   | 
- retention      | records past retention removed; recent ones kept                                | PASS   | 
- incidents      | 72-hour regulator deadline tracked (overdue shown)                              | PASS   | 
- incidents      | personal-data breach cannot be closed before regulator notification             | PASS   | 
- incidents      | closed after notification recorded                                              | PASS   | 
- feedback       | anyone (not signed in) can send a report                                        | PASS   | 
- feedback       | retry of the same report returns the same id (no duplicates)                    | PASS   | 
- feedback       | empty reports are refused                                                       | PASS   | 
- feedback       | unknown report kinds are refused                                                | PASS   | 
- feedback       | anonymous visitors cannot read reports                                          | PASS   | 
- feedback       | severity only kept for bugs; screenshot from someone else's folder dropped      | PASS   | 
- feedback       | a signed-in user sees only their own reports                                    | PASS   | 
- feedback       | users cannot change report status                                               | PASS   | 
- feedback       | no direct writes to the table                                                   | PASS   | 
- feedback       | staff see all reports and the summary                                           | PASS   | 
- feedback       | triage updates status, priority and note; audited                               | PASS   | 
- feedback       | rate limit: at most 10 anonymous reports an hour from one device                | PASS   | 
-(154 rows)
+      area      |                                         test                                         | result | detail 
+----------------+--------------------------------------------------------------------------------------+--------+--------
+ backup         | owner cannot write into another owner's backup folder                                | PASS   | 
+ backup         | other owner sees no backup keys, index rows or files                                 | PASS   | 
+ backup         | invalid object id rejected                                                           | PASS   | 
+ invites        | token is random and only its hash is stored                                          | PASS   | 
+ invites        | owner cannot accept own invite                                                       | PASS   | 
+ invites        | other owner cannot invite to a vehicle they do not own                               | PASS   | 
+ invites        | signed-in driver accepts invite → server creates assignment                          | PASS   | 
+ invites        | same invite cannot be used again by anyone (global single use)                       | PASS   | 
+ invites        | unknown token rejected                                                               | PASS   | 
+ invites        | expired invite rejected                                                              | PASS   | 
+ invites        | driver not assigned cannot send records                                              | PASS   | 
+ records        | owner and vehicle are set by the server, not the phone                               | PASS   | 
+ records        | driver can see the assigned vehicle                                                  | PASS   | 
+ records        | owner receives the driver's record and can acknowledge it                            | PASS   | 
+ notify         | driver incident queues a WhatsApp alert to the owner                                 | PASS   | 
+ registry       | version must use the server's storage path                                           | PASS   | 
+ registry       | version 1 added                                                                      | PASS   | 
+ registry       | version 2 added (renewal)                                                            | PASS   | 
+ registry       | exact retry of version 2 is idempotent (no duplicate version)                        | PASS   | 
+ registry       | versions cannot be edited                                                            | PASS   | 
+ registry       | assigned driver sees the current document and can read its file                      | PASS   | 
+ sync           | driver manifest lists the assignment and the document                                | PASS   | 
+ registry       | another owner sees nothing                                                           | PASS   | 
+ registry       | cancelling needs a reason                                                            | PASS   | 
+ registry       | cancelled document takes no new versions                                             | PASS   | 
+ registry       | driver loses access to a cancelled document and its file                             | PASS   | 
+ registry       | audit trail: created, 2 versions, cancelled, reinstated                              | PASS   | 
+ registry       | audit trail cannot be edited even by direct SQL                                      | PASS   | 
+ notify         | apps cannot queue arbitrary WhatsApp messages                                        | PASS   | 
+ notify         | apps cannot run the expiry job                                                       | PASS   | 
+ notify         | daily job queues expiry reminder 7 days before                                       | PASS   | 
+ notify         | reminder is not duplicated when the job runs twice                                   | PASS   | 
+ notify         | delivery receipts move sent → delivered → read and never backwards                   | PASS   | 
+ notify         | owner without WhatsApp consent is skipped, not messaged                              | PASS   | 
+ delivery       | owner cannot dispatch                                                                | PASS   | 
+ delivery       | rider cannot skip Picked up                                                          | PASS   | 
+ delivery       | code goes to the recipient on WhatsApp; only its hash is stored                      | PASS   | 
+ delivery       | proof photo is required                                                              | PASS   | 
+ delivery       | wrong code is refused                                                                | PASS   | 
+ delivery       | right code + photo + name → Delivered                                                | PASS   | 
+ delivery       | owner sees full tracking trail                                                       | PASS   | 
+ delivery       | document history records the delivery                                                | PASS   | 
+ portal         | pending provider is not on the public portal                                         | PASS   | 
+ portal         | provider cannot verify itself                                                        | PASS   | 
+ portal         | verification needs CAC or ID on file                                                 | PASS   | 
+ maker-checker  | maker cannot approve their own provider verification                                 | PASS   | 
+ maker-checker  | requested verification has no effect until approved                                  | PASS   | 
+ portal         | verified provider appears publicly without private fields                            | PASS   | 
+ catalog        | public portal can read a verified provider's price list without signing in           | PASS   | 
+ bookings       | owner cannot mark own booking completed                                              | PASS   | 
+ quotes         | provider cannot send a quote to someone without a booking                            | PASS   | 
+ quotes         | quote must match the booking's customer                                              | PASS   | 
+ quotes         | server computes subtotal, 7.5% VAT and total                                         | PASS   | 
+ quotes         | customer cannot see a draft                                                          | PASS   | 
+ quotes         | sent quotation is locked (edit changes nothing)                                      | PASS   | 
+ quotes         | quote alert has Accept/Decline WhatsApp buttons                                      | PASS   | 
+ quotes         | WhatsApp button from an unknown number does nothing                                  | PASS   | 
+ quotes         | Accept button from the owner's opted-in number accepts the quote                     | PASS   | 
+ quotes         | replayed webhook is ignored                                                          | PASS   | 
+ payments       | customer cannot insert a payment directly                                            | PASS   | 
+ idempotency    | second tap / second tab reuses the open checkout (one payment)                       | PASS   | 
+ idempotency    | same idempotency key returns the same payment                                        | PASS   | 
+ payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                           | PASS   | 
+ payments       | customer cannot confirm a payment                                                    | PASS   | 
+ payments       | webhook with the wrong amount is rejected                                            | PASS   | 
+ payments       | verified webhook marks paid                                                          | PASS   | 
+ payments       | duplicate webhook is idempotent                                                      | PASS   | 
+ payments       | quotation Paid, ledger charge written, receipt queued                                | PASS   | 
+ refunds        | refund larger than payment refused                                                   | PASS   | 
+ maker-checker  | refund waits for a second person                                                     | PASS   | 
+ maker-checker  | finance maker cannot approve own refund                                              | PASS   | 
+ roles          | operations staff cannot request refunds                                              | PASS   | 
+ roles          | operations staff cannot approve a refund                                             | PASS   | 
+ maker-checker  | approved refund goes to Paystack queue                                               | PASS   | 
+ refunds        | refund webhook with nothing open is ignored                                          | PASS   | 
+ refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                           | PASS   | 
+ reconciliation | settled payment reconciles ok                                                        | PASS   | 
+ renewals       | staff can no longer type Paid                                                        | PASS   | 
+ renewals       | verified Paystack payment moves the renewal to Paid                                  | PASS   | 
+ notify         | renewal status changes notify the owner                                              | PASS   | 
+ renewals       | paid renewal cannot be cancelled by the owner (refund instead)                       | PASS   | 
+ offline        | server refuses an offline authorization longer than 48 h                             | PASS   | 
+ offline        | driver's phone sees its grant as valid                                               | PASS   | 
+ revoke         | revoked driver can no longer send records                                            | PASS   | 
+ revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed)      | PASS   | 
+ audit          | audit log rejects edits                                                              | PASS   | 
+ audit          | audit log rejects deletes                                                            | PASS   | 
+ notify         | STOP on WhatsApp withdraws consent                                                   | PASS   | 
+ notify         | no messages after STOP                                                               | PASS   | 
+ offline        | ending the driver's access revokes the live offline authorization at once            | PASS   | 
+ offline        | another user cannot query someone else's grant                                       | PASS   | 
+ backup         | first version committed                                                              | PASS   | 
+ backup         | phone A continues from version 1 → version 2                                         | PASS   | 
+ backup         | phone B still on version 1 gets a conflict, not an overwrite                         | PASS   | 
+ backup         | snapshot path must be inside the owner's folder                                      | PASS   | 
+ backup         | last 10 versions kept; older files queued for deletion                               | PASS   | 
+ backup         | another owner sees none of these versions                                            | PASS   | 
+ duplicates     | stale checkout is superseded by the new one                                          | PASS   | 
+ duplicates     | customer completes the OLD checkout → accepted as the payment                        | PASS   | 
+ duplicates     | then the NEW checkout too → flagged duplicate                                        | PASS   | 
+ duplicates     | duplicate gets an automatic full refund; order paid once                             | PASS   | 
+ controls       | finance control flags the duplicate until it is refunded                             | PASS   | 
+ controls       | after the refund all finance controls are clean                                      | PASS   | 
+ idempotency    | a paid order cannot be paid again                                                    | PASS   | 
+ insurance      | staff cannot quote an insurance premium (no premium collection)                      | PASS   | 
+ insurance      | insurance checkout refused while sales are not cleared                               | PASS   | 
+ insurance      | activation needs the regulator's clearance reference                                 | PASS   | 
+ insurance      | the same admin cannot switch insurance sales on alone                                | PASS   | 
+ insurance      | after clearance + approved partner: customer goes to the insurer's own checkout      | PASS   | 
+ insurance      | insurance premium still cannot be paid through MyGarage                              | PASS   | 
+ licences       | insurance agent cannot be verified without a NAICOM licence                          | PASS   | 
+ licences       | provider cannot mark its own licence verified                                        | PASS   | 
+ licences       | licensed agent listed after licence check and second approval                        | PASS   | 
+ licences       | expired licence → provider disappears from the portal automatically                  | PASS   | 
+ commission     | 10% commission on the pre-VAT price; earnings balance                                | PASS   | 
+ commission     | refund reverses provider earning and commission proportionally                       | PASS   | 
+ complaints     | provider sees and answers the complaint                                              | PASS   | 
+ payouts        | payout account needs approval (bank-change fraud control)                            | PASS   | 
+ payouts        | earnings under an open complaint are held                                            | PASS   | 
+ disputes       | dispute decided with a refund approved by finance (two people)                       | PASS   | 
+ payouts        | payout = provider share after both refunds                                           | PASS   | 
+ payouts        | nothing can be paid out twice                                                        | PASS   | 
+ controls       | finance controls clean after payout                                                  | PASS   | 
+ payouts        | provider sees its statement and payout                                               | PASS   | 
+ reviews        | no review before the job is completed                                                | PASS   | 
+ reviews        | one review per booking                                                               | PASS   | 
+ reviews        | rating shows on the public portal                                                    | PASS   | 
+ roles          | nobody can change their own roles                                                    | PASS   | 
+ roles          | the staff member concerned cannot approve their own promotion                        | PASS   | 
+ roles          | role change applied after second admin approves                                      | PASS   | 
+ approvals      | decided approvals cannot be altered, even directly                                   | PASS   | 
+ privacy        | consent history recorded (opt-in and STOP)                                           | PASS   | 
+ privacy        | customer can export all their server data                                            | PASS   | 
+ privacy        | one open erasure request at a time                                                   | PASS   | 
+ privacy        | staff without the privacy role cannot approve erasure                                | PASS   | 
+ privacy        | erasure removes profile and queues login + files for removal                         | PASS   | 
+ privacy        | request completed once files and login are removed                                   | PASS   | 
+ retention      | retention job runs and reports each category                                         | PASS   | 
+ retention      | records past retention removed; recent ones kept                                     | PASS   | 
+ incidents      | 72-hour regulator deadline tracked (overdue shown)                                   | PASS   | 
+ incidents      | personal-data breach cannot be closed before regulator notification                  | PASS   | 
+ incidents      | closed after notification recorded                                                   | PASS   | 
+ feedback       | anyone (not signed in) can send a report                                             | PASS   | 
+ feedback       | retry of the same report returns the same id (no duplicates)                         | PASS   | 
+ feedback       | empty reports are refused                                                            | PASS   | 
+ feedback       | unknown report kinds are refused                                                     | PASS   | 
+ feedback       | anonymous visitors cannot read reports                                               | PASS   | 
+ feedback       | severity only kept for bugs; screenshot from someone else's folder dropped           | PASS   | 
+ feedback       | a signed-in user sees only their own reports                                         | PASS   | 
+ feedback       | users cannot change report status                                                    | PASS   | 
+ feedback       | no direct writes to the table                                                        | PASS   | 
+ feedback       | staff see all reports and the summary                                                | PASS   | 
+ feedback       | triage updates status, priority and note; audited                                    | PASS   | 
+ feedback       | rate limit: at most 10 anonymous reports an hour from one device                     | PASS   | 
+ hardening      | every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty) | PASS   | 
+ hardening      | every table in public has row-level security on                                      | PASS   | 
+ hardening      | ledger rows cannot be edited, even by the database owner                             | PASS   | 
+ hardening      | ledger rows cannot be deleted, even by the database owner                            | PASS   | 
+ hardening      | ledger cannot be emptied with TRUNCATE                                               | PASS   | 
+ hardening      | audit log cannot be emptied with TRUNCATE                                            | PASS   | 
+ hardening      | internal settings reader is not callable from outside                                | PASS   | 
+ hardening      | not-signed-in callers cannot reach privileged functions (e.g. create a payment)      | PASS   | 
+ hardening      | only the feedback form and RLS helpers remain callable without signing in            | PASS   | 
+ hardening      | signed-in users cannot call it either                                                | PASS   | 
+(164 rows)
 
  passed | failed 
 --------+--------
-    154 |      0
+    164 |      0
 (1 row)
 
-=== SIMLAB database — path B: v3.9 → v4.1 upgrade (01–05 then upgrade_v4.sql) ===
-      area      |                                      test                                       | result | detail 
-----------------+---------------------------------------------------------------------------------+--------+--------
- backup         | owner cannot write into another owner's backup folder                           | PASS   | 
- backup         | other owner sees no backup keys, index rows or files                            | PASS   | 
- backup         | invalid object id rejected                                                      | PASS   | 
- invites        | token is random and only its hash is stored                                     | PASS   | 
- invites        | owner cannot accept own invite                                                  | PASS   | 
- invites        | other owner cannot invite to a vehicle they do not own                          | PASS   | 
- invites        | signed-in driver accepts invite → server creates assignment                     | PASS   | 
- invites        | same invite cannot be used again by anyone (global single use)                  | PASS   | 
- invites        | unknown token rejected                                                          | PASS   | 
- invites        | expired invite rejected                                                         | PASS   | 
- invites        | driver not assigned cannot send records                                         | PASS   | 
- records        | owner and vehicle are set by the server, not the phone                          | PASS   | 
- records        | driver can see the assigned vehicle                                             | PASS   | 
- records        | owner receives the driver's record and can acknowledge it                       | PASS   | 
- notify         | driver incident queues a WhatsApp alert to the owner                            | PASS   | 
- registry       | version must use the server's storage path                                      | PASS   | 
- registry       | version 1 added                                                                 | PASS   | 
- registry       | version 2 added (renewal)                                                       | PASS   | 
- registry       | exact retry of version 2 is idempotent (no duplicate version)                   | PASS   | 
- registry       | versions cannot be edited                                                       | PASS   | 
- registry       | assigned driver sees the current document and can read its file                 | PASS   | 
- sync           | driver manifest lists the assignment and the document                           | PASS   | 
- registry       | another owner sees nothing                                                      | PASS   | 
- registry       | cancelling needs a reason                                                       | PASS   | 
- registry       | cancelled document takes no new versions                                        | PASS   | 
- registry       | driver loses access to a cancelled document and its file                        | PASS   | 
- registry       | audit trail: created, 2 versions, cancelled, reinstated                         | PASS   | 
- registry       | audit trail cannot be edited even by direct SQL                                 | PASS   | 
- notify         | apps cannot queue arbitrary WhatsApp messages                                   | PASS   | 
- notify         | apps cannot run the expiry job                                                  | PASS   | 
- notify         | daily job queues expiry reminder 7 days before                                  | PASS   | 
- notify         | reminder is not duplicated when the job runs twice                              | PASS   | 
- notify         | delivery receipts move sent → delivered → read and never backwards              | PASS   | 
- notify         | owner without WhatsApp consent is skipped, not messaged                         | PASS   | 
- delivery       | owner cannot dispatch                                                           | PASS   | 
- delivery       | rider cannot skip Picked up                                                     | PASS   | 
- delivery       | code goes to the recipient on WhatsApp; only its hash is stored                 | PASS   | 
- delivery       | proof photo is required                                                         | PASS   | 
- delivery       | wrong code is refused                                                           | PASS   | 
- delivery       | right code + photo + name → Delivered                                           | PASS   | 
- delivery       | owner sees full tracking trail                                                  | PASS   | 
- delivery       | document history records the delivery                                           | PASS   | 
- portal         | pending provider is not on the public portal                                    | PASS   | 
- portal         | provider cannot verify itself                                                   | PASS   | 
- portal         | verification needs CAC or ID on file                                            | PASS   | 
- maker-checker  | maker cannot approve their own provider verification                            | PASS   | 
- maker-checker  | requested verification has no effect until approved                             | PASS   | 
- portal         | verified provider appears publicly without private fields                       | PASS   | 
- catalog        | public portal can read a verified provider's price list without signing in      | PASS   | 
- bookings       | owner cannot mark own booking completed                                         | PASS   | 
- quotes         | provider cannot send a quote to someone without a booking                       | PASS   | 
- quotes         | quote must match the booking's customer                                         | PASS   | 
- quotes         | server computes subtotal, 7.5% VAT and total                                    | PASS   | 
- quotes         | customer cannot see a draft                                                     | PASS   | 
- quotes         | sent quotation is locked (edit changes nothing)                                 | PASS   | 
- quotes         | quote alert has Accept/Decline WhatsApp buttons                                 | PASS   | 
- quotes         | WhatsApp button from an unknown number does nothing                             | PASS   | 
- quotes         | Accept button from the owner's opted-in number accepts the quote                | PASS   | 
- quotes         | replayed webhook is ignored                                                     | PASS   | 
- payments       | customer cannot insert a payment directly                                       | PASS   | 
- idempotency    | second tap / second tab reuses the open checkout (one payment)                  | PASS   | 
- idempotency    | same idempotency key returns the same payment                                   | PASS   | 
- payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                      | PASS   | 
- payments       | customer cannot confirm a payment                                               | PASS   | 
- payments       | webhook with the wrong amount is rejected                                       | PASS   | 
- payments       | verified webhook marks paid                                                     | PASS   | 
- payments       | duplicate webhook is idempotent                                                 | PASS   | 
- payments       | quotation Paid, ledger charge written, receipt queued                           | PASS   | 
- refunds        | refund larger than payment refused                                              | PASS   | 
- maker-checker  | refund waits for a second person                                                | PASS   | 
- maker-checker  | finance maker cannot approve own refund                                         | PASS   | 
- roles          | operations staff cannot request refunds                                         | PASS   | 
- roles          | operations staff cannot approve a refund                                        | PASS   | 
- maker-checker  | approved refund goes to Paystack queue                                          | PASS   | 
- refunds        | refund webhook with nothing open is ignored                                     | PASS   | 
- refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                      | PASS   | 
- reconciliation | settled payment reconciles ok                                                   | PASS   | 
- renewals       | staff can no longer type Paid                                                   | PASS   | 
- renewals       | verified Paystack payment moves the renewal to Paid                             | PASS   | 
- notify         | renewal status changes notify the owner                                         | PASS   | 
- renewals       | paid renewal cannot be cancelled by the owner (refund instead)                  | PASS   | 
- offline        | server refuses an offline authorization longer than 48 h                        | PASS   | 
- offline        | driver's phone sees its grant as valid                                          | PASS   | 
- revoke         | revoked driver can no longer send records                                       | PASS   | 
- revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed) | PASS   | 
- audit          | audit log rejects edits                                                         | PASS   | 
- audit          | audit log rejects deletes                                                       | PASS   | 
- notify         | STOP on WhatsApp withdraws consent                                              | PASS   | 
- notify         | no messages after STOP                                                          | PASS   | 
- offline        | ending the driver's access revokes the live offline authorization at once       | PASS   | 
- offline        | another user cannot query someone else's grant                                  | PASS   | 
- backup         | first version committed                                                         | PASS   | 
- backup         | phone A continues from version 1 → version 2                                    | PASS   | 
- backup         | phone B still on version 1 gets a conflict, not an overwrite                    | PASS   | 
- backup         | snapshot path must be inside the owner's folder                                 | PASS   | 
- backup         | last 10 versions kept; older files queued for deletion                          | PASS   | 
- backup         | another owner sees none of these versions                                       | PASS   | 
- duplicates     | stale checkout is superseded by the new one                                     | PASS   | 
- duplicates     | customer completes the OLD checkout → accepted as the payment                   | PASS   | 
- duplicates     | then the NEW checkout too → flagged duplicate                                   | PASS   | 
- duplicates     | duplicate gets an automatic full refund; order paid once                        | PASS   | 
- controls       | finance control flags the duplicate until it is refunded                        | PASS   | 
- controls       | after the refund all finance controls are clean                                 | PASS   | 
- idempotency    | a paid order cannot be paid again                                               | PASS   | 
- insurance      | staff cannot quote an insurance premium (no premium collection)                 | PASS   | 
- insurance      | insurance checkout refused while sales are not cleared                          | PASS   | 
- insurance      | activation needs the regulator's clearance reference                            | PASS   | 
- insurance      | the same admin cannot switch insurance sales on alone                           | PASS   | 
- insurance      | after clearance + approved partner: customer goes to the insurer's own checkout | PASS   | 
- insurance      | insurance premium still cannot be paid through MyGarage                         | PASS   | 
- licences       | insurance agent cannot be verified without a NAICOM licence                     | PASS   | 
- licences       | provider cannot mark its own licence verified                                   | PASS   | 
- licences       | licensed agent listed after licence check and second approval                   | PASS   | 
- licences       | expired licence → provider disappears from the portal automatically             | PASS   | 
- commission     | 10% commission on the pre-VAT price; earnings balance                           | PASS   | 
- commission     | refund reverses provider earning and commission proportionally                  | PASS   | 
- complaints     | provider sees and answers the complaint                                         | PASS   | 
- payouts        | payout account needs approval (bank-change fraud control)                       | PASS   | 
- payouts        | earnings under an open complaint are held                                       | PASS   | 
- disputes       | dispute decided with a refund approved by finance (two people)                  | PASS   | 
- payouts        | payout = provider share after both refunds                                      | PASS   | 
- payouts        | nothing can be paid out twice                                                   | PASS   | 
- controls       | finance controls clean after payout                                             | PASS   | 
- payouts        | provider sees its statement and payout                                          | PASS   | 
- reviews        | no review before the job is completed                                           | PASS   | 
- reviews        | one review per booking                                                          | PASS   | 
- reviews        | rating shows on the public portal                                               | PASS   | 
- roles          | nobody can change their own roles                                               | PASS   | 
- roles          | the staff member concerned cannot approve their own promotion                   | PASS   | 
- roles          | role change applied after second admin approves                                 | PASS   | 
- approvals      | decided approvals cannot be altered, even directly                              | PASS   | 
- privacy        | consent history recorded (opt-in and STOP)                                      | PASS   | 
- privacy        | customer can export all their server data                                       | PASS   | 
- privacy        | one open erasure request at a time                                              | PASS   | 
- privacy        | staff without the privacy role cannot approve erasure                           | PASS   | 
- privacy        | erasure removes profile and queues login + files for removal                    | PASS   | 
- privacy        | request completed once files and login are removed                              | PASS   | 
- retention      | retention job runs and reports each category                                    | PASS   | 
- retention      | records past retention removed; recent ones kept                                | PASS   | 
- incidents      | 72-hour regulator deadline tracked (overdue shown)                              | PASS   | 
- incidents      | personal-data breach cannot be closed before regulator notification             | PASS   | 
- incidents      | closed after notification recorded                                              | PASS   | 
- feedback       | anyone (not signed in) can send a report                                        | PASS   | 
- feedback       | retry of the same report returns the same id (no duplicates)                    | PASS   | 
- feedback       | empty reports are refused                                                       | PASS   | 
- feedback       | unknown report kinds are refused                                                | PASS   | 
- feedback       | anonymous visitors cannot read reports                                          | PASS   | 
- feedback       | severity only kept for bugs; screenshot from someone else's folder dropped      | PASS   | 
- feedback       | a signed-in user sees only their own reports                                    | PASS   | 
- feedback       | users cannot change report status                                               | PASS   | 
- feedback       | no direct writes to the table                                                   | PASS   | 
- feedback       | staff see all reports and the summary                                           | PASS   | 
- feedback       | triage updates status, priority and note; audited                               | PASS   | 
- feedback       | rate limit: at most 10 anonymous reports an hour from one device                | PASS   | 
-(154 rows)
+=== SIMLAB database — path B: v3.9 → v5.2 upgrade (01–05 then upgrade_v4.sql) ===
+      area      |                                         test                                         | result | detail 
+----------------+--------------------------------------------------------------------------------------+--------+--------
+ backup         | owner cannot write into another owner's backup folder                                | PASS   | 
+ backup         | other owner sees no backup keys, index rows or files                                 | PASS   | 
+ backup         | invalid object id rejected                                                           | PASS   | 
+ invites        | token is random and only its hash is stored                                          | PASS   | 
+ invites        | owner cannot accept own invite                                                       | PASS   | 
+ invites        | other owner cannot invite to a vehicle they do not own                               | PASS   | 
+ invites        | signed-in driver accepts invite → server creates assignment                          | PASS   | 
+ invites        | same invite cannot be used again by anyone (global single use)                       | PASS   | 
+ invites        | unknown token rejected                                                               | PASS   | 
+ invites        | expired invite rejected                                                              | PASS   | 
+ invites        | driver not assigned cannot send records                                              | PASS   | 
+ records        | owner and vehicle are set by the server, not the phone                               | PASS   | 
+ records        | driver can see the assigned vehicle                                                  | PASS   | 
+ records        | owner receives the driver's record and can acknowledge it                            | PASS   | 
+ notify         | driver incident queues a WhatsApp alert to the owner                                 | PASS   | 
+ registry       | version must use the server's storage path                                           | PASS   | 
+ registry       | version 1 added                                                                      | PASS   | 
+ registry       | version 2 added (renewal)                                                            | PASS   | 
+ registry       | exact retry of version 2 is idempotent (no duplicate version)                        | PASS   | 
+ registry       | versions cannot be edited                                                            | PASS   | 
+ registry       | assigned driver sees the current document and can read its file                      | PASS   | 
+ sync           | driver manifest lists the assignment and the document                                | PASS   | 
+ registry       | another owner sees nothing                                                           | PASS   | 
+ registry       | cancelling needs a reason                                                            | PASS   | 
+ registry       | cancelled document takes no new versions                                             | PASS   | 
+ registry       | driver loses access to a cancelled document and its file                             | PASS   | 
+ registry       | audit trail: created, 2 versions, cancelled, reinstated                              | PASS   | 
+ registry       | audit trail cannot be edited even by direct SQL                                      | PASS   | 
+ notify         | apps cannot queue arbitrary WhatsApp messages                                        | PASS   | 
+ notify         | apps cannot run the expiry job                                                       | PASS   | 
+ notify         | daily job queues expiry reminder 7 days before                                       | PASS   | 
+ notify         | reminder is not duplicated when the job runs twice                                   | PASS   | 
+ notify         | delivery receipts move sent → delivered → read and never backwards                   | PASS   | 
+ notify         | owner without WhatsApp consent is skipped, not messaged                              | PASS   | 
+ delivery       | owner cannot dispatch                                                                | PASS   | 
+ delivery       | rider cannot skip Picked up                                                          | PASS   | 
+ delivery       | code goes to the recipient on WhatsApp; only its hash is stored                      | PASS   | 
+ delivery       | proof photo is required                                                              | PASS   | 
+ delivery       | wrong code is refused                                                                | PASS   | 
+ delivery       | right code + photo + name → Delivered                                                | PASS   | 
+ delivery       | owner sees full tracking trail                                                       | PASS   | 
+ delivery       | document history records the delivery                                                | PASS   | 
+ portal         | pending provider is not on the public portal                                         | PASS   | 
+ portal         | provider cannot verify itself                                                        | PASS   | 
+ portal         | verification needs CAC or ID on file                                                 | PASS   | 
+ maker-checker  | maker cannot approve their own provider verification                                 | PASS   | 
+ maker-checker  | requested verification has no effect until approved                                  | PASS   | 
+ portal         | verified provider appears publicly without private fields                            | PASS   | 
+ catalog        | public portal can read a verified provider's price list without signing in           | PASS   | 
+ bookings       | owner cannot mark own booking completed                                              | PASS   | 
+ quotes         | provider cannot send a quote to someone without a booking                            | PASS   | 
+ quotes         | quote must match the booking's customer                                              | PASS   | 
+ quotes         | server computes subtotal, 7.5% VAT and total                                         | PASS   | 
+ quotes         | customer cannot see a draft                                                          | PASS   | 
+ quotes         | sent quotation is locked (edit changes nothing)                                      | PASS   | 
+ quotes         | quote alert has Accept/Decline WhatsApp buttons                                      | PASS   | 
+ quotes         | WhatsApp button from an unknown number does nothing                                  | PASS   | 
+ quotes         | Accept button from the owner's opted-in number accepts the quote                     | PASS   | 
+ quotes         | replayed webhook is ignored                                                          | PASS   | 
+ payments       | customer cannot insert a payment directly                                            | PASS   | 
+ idempotency    | second tap / second tab reuses the open checkout (one payment)                       | PASS   | 
+ idempotency    | same idempotency key returns the same payment                                        | PASS   | 
+ payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                           | PASS   | 
+ payments       | customer cannot confirm a payment                                                    | PASS   | 
+ payments       | webhook with the wrong amount is rejected                                            | PASS   | 
+ payments       | verified webhook marks paid                                                          | PASS   | 
+ payments       | duplicate webhook is idempotent                                                      | PASS   | 
+ payments       | quotation Paid, ledger charge written, receipt queued                                | PASS   | 
+ refunds        | refund larger than payment refused                                                   | PASS   | 
+ maker-checker  | refund waits for a second person                                                     | PASS   | 
+ maker-checker  | finance maker cannot approve own refund                                              | PASS   | 
+ roles          | operations staff cannot request refunds                                              | PASS   | 
+ roles          | operations staff cannot approve a refund                                             | PASS   | 
+ maker-checker  | approved refund goes to Paystack queue                                               | PASS   | 
+ refunds        | refund webhook with nothing open is ignored                                          | PASS   | 
+ refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                           | PASS   | 
+ reconciliation | settled payment reconciles ok                                                        | PASS   | 
+ renewals       | staff can no longer type Paid                                                        | PASS   | 
+ renewals       | verified Paystack payment moves the renewal to Paid                                  | PASS   | 
+ notify         | renewal status changes notify the owner                                              | PASS   | 
+ renewals       | paid renewal cannot be cancelled by the owner (refund instead)                       | PASS   | 
+ offline        | server refuses an offline authorization longer than 48 h                             | PASS   | 
+ offline        | driver's phone sees its grant as valid                                               | PASS   | 
+ revoke         | revoked driver can no longer send records                                            | PASS   | 
+ revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed)      | PASS   | 
+ audit          | audit log rejects edits                                                              | PASS   | 
+ audit          | audit log rejects deletes                                                            | PASS   | 
+ notify         | STOP on WhatsApp withdraws consent                                                   | PASS   | 
+ notify         | no messages after STOP                                                               | PASS   | 
+ offline        | ending the driver's access revokes the live offline authorization at once            | PASS   | 
+ offline        | another user cannot query someone else's grant                                       | PASS   | 
+ backup         | first version committed                                                              | PASS   | 
+ backup         | phone A continues from version 1 → version 2                                         | PASS   | 
+ backup         | phone B still on version 1 gets a conflict, not an overwrite                         | PASS   | 
+ backup         | snapshot path must be inside the owner's folder                                      | PASS   | 
+ backup         | last 10 versions kept; older files queued for deletion                               | PASS   | 
+ backup         | another owner sees none of these versions                                            | PASS   | 
+ duplicates     | stale checkout is superseded by the new one                                          | PASS   | 
+ duplicates     | customer completes the OLD checkout → accepted as the payment                        | PASS   | 
+ duplicates     | then the NEW checkout too → flagged duplicate                                        | PASS   | 
+ duplicates     | duplicate gets an automatic full refund; order paid once                             | PASS   | 
+ controls       | finance control flags the duplicate until it is refunded                             | PASS   | 
+ controls       | after the refund all finance controls are clean                                      | PASS   | 
+ idempotency    | a paid order cannot be paid again                                                    | PASS   | 
+ insurance      | staff cannot quote an insurance premium (no premium collection)                      | PASS   | 
+ insurance      | insurance checkout refused while sales are not cleared                               | PASS   | 
+ insurance      | activation needs the regulator's clearance reference                                 | PASS   | 
+ insurance      | the same admin cannot switch insurance sales on alone                                | PASS   | 
+ insurance      | after clearance + approved partner: customer goes to the insurer's own checkout      | PASS   | 
+ insurance      | insurance premium still cannot be paid through MyGarage                              | PASS   | 
+ licences       | insurance agent cannot be verified without a NAICOM licence                          | PASS   | 
+ licences       | provider cannot mark its own licence verified                                        | PASS   | 
+ licences       | licensed agent listed after licence check and second approval                        | PASS   | 
+ licences       | expired licence → provider disappears from the portal automatically                  | PASS   | 
+ commission     | 10% commission on the pre-VAT price; earnings balance                                | PASS   | 
+ commission     | refund reverses provider earning and commission proportionally                       | PASS   | 
+ complaints     | provider sees and answers the complaint                                              | PASS   | 
+ payouts        | payout account needs approval (bank-change fraud control)                            | PASS   | 
+ payouts        | earnings under an open complaint are held                                            | PASS   | 
+ disputes       | dispute decided with a refund approved by finance (two people)                       | PASS   | 
+ payouts        | payout = provider share after both refunds                                           | PASS   | 
+ payouts        | nothing can be paid out twice                                                        | PASS   | 
+ controls       | finance controls clean after payout                                                  | PASS   | 
+ payouts        | provider sees its statement and payout                                               | PASS   | 
+ reviews        | no review before the job is completed                                                | PASS   | 
+ reviews        | one review per booking                                                               | PASS   | 
+ reviews        | rating shows on the public portal                                                    | PASS   | 
+ roles          | nobody can change their own roles                                                    | PASS   | 
+ roles          | the staff member concerned cannot approve their own promotion                        | PASS   | 
+ roles          | role change applied after second admin approves                                      | PASS   | 
+ approvals      | decided approvals cannot be altered, even directly                                   | PASS   | 
+ privacy        | consent history recorded (opt-in and STOP)                                           | PASS   | 
+ privacy        | customer can export all their server data                                            | PASS   | 
+ privacy        | one open erasure request at a time                                                   | PASS   | 
+ privacy        | staff without the privacy role cannot approve erasure                                | PASS   | 
+ privacy        | erasure removes profile and queues login + files for removal                         | PASS   | 
+ privacy        | request completed once files and login are removed                                   | PASS   | 
+ retention      | retention job runs and reports each category                                         | PASS   | 
+ retention      | records past retention removed; recent ones kept                                     | PASS   | 
+ incidents      | 72-hour regulator deadline tracked (overdue shown)                                   | PASS   | 
+ incidents      | personal-data breach cannot be closed before regulator notification                  | PASS   | 
+ incidents      | closed after notification recorded                                                   | PASS   | 
+ feedback       | anyone (not signed in) can send a report                                             | PASS   | 
+ feedback       | retry of the same report returns the same id (no duplicates)                         | PASS   | 
+ feedback       | empty reports are refused                                                            | PASS   | 
+ feedback       | unknown report kinds are refused                                                     | PASS   | 
+ feedback       | anonymous visitors cannot read reports                                               | PASS   | 
+ feedback       | severity only kept for bugs; screenshot from someone else's folder dropped           | PASS   | 
+ feedback       | a signed-in user sees only their own reports                                         | PASS   | 
+ feedback       | users cannot change report status                                                    | PASS   | 
+ feedback       | no direct writes to the table                                                        | PASS   | 
+ feedback       | staff see all reports and the summary                                                | PASS   | 
+ feedback       | triage updates status, priority and note; audited                                    | PASS   | 
+ feedback       | rate limit: at most 10 anonymous reports an hour from one device                     | PASS   | 
+ hardening      | every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty) | PASS   | 
+ hardening      | every table in public has row-level security on                                      | PASS   | 
+ hardening      | ledger rows cannot be edited, even by the database owner                             | PASS   | 
+ hardening      | ledger rows cannot be deleted, even by the database owner                            | PASS   | 
+ hardening      | ledger cannot be emptied with TRUNCATE                                               | PASS   | 
+ hardening      | audit log cannot be emptied with TRUNCATE                                            | PASS   | 
+ hardening      | internal settings reader is not callable from outside                                | PASS   | 
+ hardening      | not-signed-in callers cannot reach privileged functions (e.g. create a payment)      | PASS   | 
+ hardening      | only the feedback form and RLS helpers remain callable without signing in            | PASS   | 
+ hardening      | signed-in users cannot call it either                                                | PASS   | 
+(164 rows)
 
  passed | failed 
 --------+--------
-    154 |      0
+    164 |      0
 (1 row)
 
 === SIMLAB database — path C: v4.0 → v5.2 upgrade (01–14 then upgrade_v4_1.sql) ===
-      area      |                                      test                                       | result | detail 
-----------------+---------------------------------------------------------------------------------+--------+--------
- backup         | owner cannot write into another owner's backup folder                           | PASS   | 
- backup         | other owner sees no backup keys, index rows or files                            | PASS   | 
- backup         | invalid object id rejected                                                      | PASS   | 
- invites        | token is random and only its hash is stored                                     | PASS   | 
- invites        | owner cannot accept own invite                                                  | PASS   | 
- invites        | other owner cannot invite to a vehicle they do not own                          | PASS   | 
- invites        | signed-in driver accepts invite → server creates assignment                     | PASS   | 
- invites        | same invite cannot be used again by anyone (global single use)                  | PASS   | 
- invites        | unknown token rejected                                                          | PASS   | 
- invites        | expired invite rejected                                                         | PASS   | 
- invites        | driver not assigned cannot send records                                         | PASS   | 
- records        | owner and vehicle are set by the server, not the phone                          | PASS   | 
- records        | driver can see the assigned vehicle                                             | PASS   | 
- records        | owner receives the driver's record and can acknowledge it                       | PASS   | 
- notify         | driver incident queues a WhatsApp alert to the owner                            | PASS   | 
- registry       | version must use the server's storage path                                      | PASS   | 
- registry       | version 1 added                                                                 | PASS   | 
- registry       | version 2 added (renewal)                                                       | PASS   | 
- registry       | exact retry of version 2 is idempotent (no duplicate version)                   | PASS   | 
- registry       | versions cannot be edited                                                       | PASS   | 
- registry       | assigned driver sees the current document and can read its file                 | PASS   | 
- sync           | driver manifest lists the assignment and the document                           | PASS   | 
- registry       | another owner sees nothing                                                      | PASS   | 
- registry       | cancelling needs a reason                                                       | PASS   | 
- registry       | cancelled document takes no new versions                                        | PASS   | 
- registry       | driver loses access to a cancelled document and its file                        | PASS   | 
- registry       | audit trail: created, 2 versions, cancelled, reinstated                         | PASS   | 
- registry       | audit trail cannot be edited even by direct SQL                                 | PASS   | 
- notify         | apps cannot queue arbitrary WhatsApp messages                                   | PASS   | 
- notify         | apps cannot run the expiry job                                                  | PASS   | 
- notify         | daily job queues expiry reminder 7 days before                                  | PASS   | 
- notify         | reminder is not duplicated when the job runs twice                              | PASS   | 
- notify         | delivery receipts move sent → delivered → read and never backwards              | PASS   | 
- notify         | owner without WhatsApp consent is skipped, not messaged                         | PASS   | 
- delivery       | owner cannot dispatch                                                           | PASS   | 
- delivery       | rider cannot skip Picked up                                                     | PASS   | 
- delivery       | code goes to the recipient on WhatsApp; only its hash is stored                 | PASS   | 
- delivery       | proof photo is required                                                         | PASS   | 
- delivery       | wrong code is refused                                                           | PASS   | 
- delivery       | right code + photo + name → Delivered                                           | PASS   | 
- delivery       | owner sees full tracking trail                                                  | PASS   | 
- delivery       | document history records the delivery                                           | PASS   | 
- portal         | pending provider is not on the public portal                                    | PASS   | 
- portal         | provider cannot verify itself                                                   | PASS   | 
- portal         | verification needs CAC or ID on file                                            | PASS   | 
- maker-checker  | maker cannot approve their own provider verification                            | PASS   | 
- maker-checker  | requested verification has no effect until approved                             | PASS   | 
- portal         | verified provider appears publicly without private fields                       | PASS   | 
- catalog        | public portal can read a verified provider's price list without signing in      | PASS   | 
- bookings       | owner cannot mark own booking completed                                         | PASS   | 
- quotes         | provider cannot send a quote to someone without a booking                       | PASS   | 
- quotes         | quote must match the booking's customer                                         | PASS   | 
- quotes         | server computes subtotal, 7.5% VAT and total                                    | PASS   | 
- quotes         | customer cannot see a draft                                                     | PASS   | 
- quotes         | sent quotation is locked (edit changes nothing)                                 | PASS   | 
- quotes         | quote alert has Accept/Decline WhatsApp buttons                                 | PASS   | 
- quotes         | WhatsApp button from an unknown number does nothing                             | PASS   | 
- quotes         | Accept button from the owner's opted-in number accepts the quote                | PASS   | 
- quotes         | replayed webhook is ignored                                                     | PASS   | 
- payments       | customer cannot insert a payment directly                                       | PASS   | 
- idempotency    | second tap / second tab reuses the open checkout (one payment)                  | PASS   | 
- idempotency    | same idempotency key returns the same payment                                   | PASS   | 
- payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                      | PASS   | 
- payments       | customer cannot confirm a payment                                               | PASS   | 
- payments       | webhook with the wrong amount is rejected                                       | PASS   | 
- payments       | verified webhook marks paid                                                     | PASS   | 
- payments       | duplicate webhook is idempotent                                                 | PASS   | 
- payments       | quotation Paid, ledger charge written, receipt queued                           | PASS   | 
- refunds        | refund larger than payment refused                                              | PASS   | 
- maker-checker  | refund waits for a second person                                                | PASS   | 
- maker-checker  | finance maker cannot approve own refund                                         | PASS   | 
- roles          | operations staff cannot request refunds                                         | PASS   | 
- roles          | operations staff cannot approve a refund                                        | PASS   | 
- maker-checker  | approved refund goes to Paystack queue                                          | PASS   | 
- refunds        | refund webhook with nothing open is ignored                                     | PASS   | 
- refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                      | PASS   | 
- reconciliation | settled payment reconciles ok                                                   | PASS   | 
- renewals       | staff can no longer type Paid                                                   | PASS   | 
- renewals       | verified Paystack payment moves the renewal to Paid                             | PASS   | 
- notify         | renewal status changes notify the owner                                         | PASS   | 
- renewals       | paid renewal cannot be cancelled by the owner (refund instead)                  | PASS   | 
- offline        | server refuses an offline authorization longer than 48 h                        | PASS   | 
- offline        | driver's phone sees its grant as valid                                          | PASS   | 
- revoke         | revoked driver can no longer send records                                       | PASS   | 
- revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed) | PASS   | 
- audit          | audit log rejects edits                                                         | PASS   | 
- audit          | audit log rejects deletes                                                       | PASS   | 
- notify         | STOP on WhatsApp withdraws consent                                              | PASS   | 
- notify         | no messages after STOP                                                          | PASS   | 
- offline        | ending the driver's access revokes the live offline authorization at once       | PASS   | 
- offline        | another user cannot query someone else's grant                                  | PASS   | 
- backup         | first version committed                                                         | PASS   | 
- backup         | phone A continues from version 1 → version 2                                    | PASS   | 
- backup         | phone B still on version 1 gets a conflict, not an overwrite                    | PASS   | 
- backup         | snapshot path must be inside the owner's folder                                 | PASS   | 
- backup         | last 10 versions kept; older files queued for deletion                          | PASS   | 
- backup         | another owner sees none of these versions                                       | PASS   | 
- duplicates     | stale checkout is superseded by the new one                                     | PASS   | 
- duplicates     | customer completes the OLD checkout → accepted as the payment                   | PASS   | 
- duplicates     | then the NEW checkout too → flagged duplicate                                   | PASS   | 
- duplicates     | duplicate gets an automatic full refund; order paid once                        | PASS   | 
- controls       | finance control flags the duplicate until it is refunded                        | PASS   | 
- controls       | after the refund all finance controls are clean                                 | PASS   | 
- idempotency    | a paid order cannot be paid again                                               | PASS   | 
- insurance      | staff cannot quote an insurance premium (no premium collection)                 | PASS   | 
- insurance      | insurance checkout refused while sales are not cleared                          | PASS   | 
- insurance      | activation needs the regulator's clearance reference                            | PASS   | 
- insurance      | the same admin cannot switch insurance sales on alone                           | PASS   | 
- insurance      | after clearance + approved partner: customer goes to the insurer's own checkout | PASS   | 
- insurance      | insurance premium still cannot be paid through MyGarage                         | PASS   | 
- licences       | insurance agent cannot be verified without a NAICOM licence                     | PASS   | 
- licences       | provider cannot mark its own licence verified                                   | PASS   | 
- licences       | licensed agent listed after licence check and second approval                   | PASS   | 
- licences       | expired licence → provider disappears from the portal automatically             | PASS   | 
- commission     | 10% commission on the pre-VAT price; earnings balance                           | PASS   | 
- commission     | refund reverses provider earning and commission proportionally                  | PASS   | 
- complaints     | provider sees and answers the complaint                                         | PASS   | 
- payouts        | payout account needs approval (bank-change fraud control)                       | PASS   | 
- payouts        | earnings under an open complaint are held                                       | PASS   | 
- disputes       | dispute decided with a refund approved by finance (two people)                  | PASS   | 
- payouts        | payout = provider share after both refunds                                      | PASS   | 
- payouts        | nothing can be paid out twice                                                   | PASS   | 
- controls       | finance controls clean after payout                                             | PASS   | 
- payouts        | provider sees its statement and payout                                          | PASS   | 
- reviews        | no review before the job is completed                                           | PASS   | 
- reviews        | one review per booking                                                          | PASS   | 
- reviews        | rating shows on the public portal                                               | PASS   | 
- roles          | nobody can change their own roles                                               | PASS   | 
- roles          | the staff member concerned cannot approve their own promotion                   | PASS   | 
- roles          | role change applied after second admin approves                                 | PASS   | 
- approvals      | decided approvals cannot be altered, even directly                              | PASS   | 
- privacy        | consent history recorded (opt-in and STOP)                                      | PASS   | 
- privacy        | customer can export all their server data                                       | PASS   | 
- privacy        | one open erasure request at a time                                              | PASS   | 
- privacy        | staff without the privacy role cannot approve erasure                           | PASS   | 
- privacy        | erasure removes profile and queues login + files for removal                    | PASS   | 
- privacy        | request completed once files and login are removed                              | PASS   | 
- retention      | retention job runs and reports each category                                    | PASS   | 
- retention      | records past retention removed; recent ones kept                                | PASS   | 
- incidents      | 72-hour regulator deadline tracked (overdue shown)                              | PASS   | 
- incidents      | personal-data breach cannot be closed before regulator notification             | PASS   | 
- incidents      | closed after notification recorded                                              | PASS   | 
- feedback       | anyone (not signed in) can send a report                                        | PASS   | 
- feedback       | retry of the same report returns the same id (no duplicates)                    | PASS   | 
- feedback       | empty reports are refused                                                       | PASS   | 
- feedback       | unknown report kinds are refused                                                | PASS   | 
- feedback       | anonymous visitors cannot read reports                                          | PASS   | 
- feedback       | severity only kept for bugs; screenshot from someone else's folder dropped      | PASS   | 
- feedback       | a signed-in user sees only their own reports                                    | PASS   | 
- feedback       | users cannot change report status                                               | PASS   | 
- feedback       | no direct writes to the table                                                   | PASS   | 
- feedback       | staff see all reports and the summary                                           | PASS   | 
- feedback       | triage updates status, priority and note; audited                               | PASS   | 
- feedback       | rate limit: at most 10 anonymous reports an hour from one device                | PASS   | 
-(154 rows)
+      area      |                                         test                                         | result | detail 
+----------------+--------------------------------------------------------------------------------------+--------+--------
+ backup         | owner cannot write into another owner's backup folder                                | PASS   | 
+ backup         | other owner sees no backup keys, index rows or files                                 | PASS   | 
+ backup         | invalid object id rejected                                                           | PASS   | 
+ invites        | token is random and only its hash is stored                                          | PASS   | 
+ invites        | owner cannot accept own invite                                                       | PASS   | 
+ invites        | other owner cannot invite to a vehicle they do not own                               | PASS   | 
+ invites        | signed-in driver accepts invite → server creates assignment                          | PASS   | 
+ invites        | same invite cannot be used again by anyone (global single use)                       | PASS   | 
+ invites        | unknown token rejected                                                               | PASS   | 
+ invites        | expired invite rejected                                                              | PASS   | 
+ invites        | driver not assigned cannot send records                                              | PASS   | 
+ records        | owner and vehicle are set by the server, not the phone                               | PASS   | 
+ records        | driver can see the assigned vehicle                                                  | PASS   | 
+ records        | owner receives the driver's record and can acknowledge it                            | PASS   | 
+ notify         | driver incident queues a WhatsApp alert to the owner                                 | PASS   | 
+ registry       | version must use the server's storage path                                           | PASS   | 
+ registry       | version 1 added                                                                      | PASS   | 
+ registry       | version 2 added (renewal)                                                            | PASS   | 
+ registry       | exact retry of version 2 is idempotent (no duplicate version)                        | PASS   | 
+ registry       | versions cannot be edited                                                            | PASS   | 
+ registry       | assigned driver sees the current document and can read its file                      | PASS   | 
+ sync           | driver manifest lists the assignment and the document                                | PASS   | 
+ registry       | another owner sees nothing                                                           | PASS   | 
+ registry       | cancelling needs a reason                                                            | PASS   | 
+ registry       | cancelled document takes no new versions                                             | PASS   | 
+ registry       | driver loses access to a cancelled document and its file                             | PASS   | 
+ registry       | audit trail: created, 2 versions, cancelled, reinstated                              | PASS   | 
+ registry       | audit trail cannot be edited even by direct SQL                                      | PASS   | 
+ notify         | apps cannot queue arbitrary WhatsApp messages                                        | PASS   | 
+ notify         | apps cannot run the expiry job                                                       | PASS   | 
+ notify         | daily job queues expiry reminder 7 days before                                       | PASS   | 
+ notify         | reminder is not duplicated when the job runs twice                                   | PASS   | 
+ notify         | delivery receipts move sent → delivered → read and never backwards                   | PASS   | 
+ notify         | owner without WhatsApp consent is skipped, not messaged                              | PASS   | 
+ delivery       | owner cannot dispatch                                                                | PASS   | 
+ delivery       | rider cannot skip Picked up                                                          | PASS   | 
+ delivery       | code goes to the recipient on WhatsApp; only its hash is stored                      | PASS   | 
+ delivery       | proof photo is required                                                              | PASS   | 
+ delivery       | wrong code is refused                                                                | PASS   | 
+ delivery       | right code + photo + name → Delivered                                                | PASS   | 
+ delivery       | owner sees full tracking trail                                                       | PASS   | 
+ delivery       | document history records the delivery                                                | PASS   | 
+ portal         | pending provider is not on the public portal                                         | PASS   | 
+ portal         | provider cannot verify itself                                                        | PASS   | 
+ portal         | verification needs CAC or ID on file                                                 | PASS   | 
+ maker-checker  | maker cannot approve their own provider verification                                 | PASS   | 
+ maker-checker  | requested verification has no effect until approved                                  | PASS   | 
+ portal         | verified provider appears publicly without private fields                            | PASS   | 
+ catalog        | public portal can read a verified provider's price list without signing in           | PASS   | 
+ bookings       | owner cannot mark own booking completed                                              | PASS   | 
+ quotes         | provider cannot send a quote to someone without a booking                            | PASS   | 
+ quotes         | quote must match the booking's customer                                              | PASS   | 
+ quotes         | server computes subtotal, 7.5% VAT and total                                         | PASS   | 
+ quotes         | customer cannot see a draft                                                          | PASS   | 
+ quotes         | sent quotation is locked (edit changes nothing)                                      | PASS   | 
+ quotes         | quote alert has Accept/Decline WhatsApp buttons                                      | PASS   | 
+ quotes         | WhatsApp button from an unknown number does nothing                                  | PASS   | 
+ quotes         | Accept button from the owner's opted-in number accepts the quote                     | PASS   | 
+ quotes         | replayed webhook is ignored                                                          | PASS   | 
+ payments       | customer cannot insert a payment directly                                            | PASS   | 
+ idempotency    | second tap / second tab reuses the open checkout (one payment)                       | PASS   | 
+ idempotency    | same idempotency key returns the same payment                                        | PASS   | 
+ payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                           | PASS   | 
+ payments       | customer cannot confirm a payment                                                    | PASS   | 
+ payments       | webhook with the wrong amount is rejected                                            | PASS   | 
+ payments       | verified webhook marks paid                                                          | PASS   | 
+ payments       | duplicate webhook is idempotent                                                      | PASS   | 
+ payments       | quotation Paid, ledger charge written, receipt queued                                | PASS   | 
+ refunds        | refund larger than payment refused                                                   | PASS   | 
+ maker-checker  | refund waits for a second person                                                     | PASS   | 
+ maker-checker  | finance maker cannot approve own refund                                              | PASS   | 
+ roles          | operations staff cannot request refunds                                              | PASS   | 
+ roles          | operations staff cannot approve a refund                                             | PASS   | 
+ maker-checker  | approved refund goes to Paystack queue                                               | PASS   | 
+ refunds        | refund webhook with nothing open is ignored                                          | PASS   | 
+ refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                           | PASS   | 
+ reconciliation | settled payment reconciles ok                                                        | PASS   | 
+ renewals       | staff can no longer type Paid                                                        | PASS   | 
+ renewals       | verified Paystack payment moves the renewal to Paid                                  | PASS   | 
+ notify         | renewal status changes notify the owner                                              | PASS   | 
+ renewals       | paid renewal cannot be cancelled by the owner (refund instead)                       | PASS   | 
+ offline        | server refuses an offline authorization longer than 48 h                             | PASS   | 
+ offline        | driver's phone sees its grant as valid                                               | PASS   | 
+ revoke         | revoked driver can no longer send records                                            | PASS   | 
+ revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed)      | PASS   | 
+ audit          | audit log rejects edits                                                              | PASS   | 
+ audit          | audit log rejects deletes                                                            | PASS   | 
+ notify         | STOP on WhatsApp withdraws consent                                                   | PASS   | 
+ notify         | no messages after STOP                                                               | PASS   | 
+ offline        | ending the driver's access revokes the live offline authorization at once            | PASS   | 
+ offline        | another user cannot query someone else's grant                                       | PASS   | 
+ backup         | first version committed                                                              | PASS   | 
+ backup         | phone A continues from version 1 → version 2                                         | PASS   | 
+ backup         | phone B still on version 1 gets a conflict, not an overwrite                         | PASS   | 
+ backup         | snapshot path must be inside the owner's folder                                      | PASS   | 
+ backup         | last 10 versions kept; older files queued for deletion                               | PASS   | 
+ backup         | another owner sees none of these versions                                            | PASS   | 
+ duplicates     | stale checkout is superseded by the new one                                          | PASS   | 
+ duplicates     | customer completes the OLD checkout → accepted as the payment                        | PASS   | 
+ duplicates     | then the NEW checkout too → flagged duplicate                                        | PASS   | 
+ duplicates     | duplicate gets an automatic full refund; order paid once                             | PASS   | 
+ controls       | finance control flags the duplicate until it is refunded                             | PASS   | 
+ controls       | after the refund all finance controls are clean                                      | PASS   | 
+ idempotency    | a paid order cannot be paid again                                                    | PASS   | 
+ insurance      | staff cannot quote an insurance premium (no premium collection)                      | PASS   | 
+ insurance      | insurance checkout refused while sales are not cleared                               | PASS   | 
+ insurance      | activation needs the regulator's clearance reference                                 | PASS   | 
+ insurance      | the same admin cannot switch insurance sales on alone                                | PASS   | 
+ insurance      | after clearance + approved partner: customer goes to the insurer's own checkout      | PASS   | 
+ insurance      | insurance premium still cannot be paid through MyGarage                              | PASS   | 
+ licences       | insurance agent cannot be verified without a NAICOM licence                          | PASS   | 
+ licences       | provider cannot mark its own licence verified                                        | PASS   | 
+ licences       | licensed agent listed after licence check and second approval                        | PASS   | 
+ licences       | expired licence → provider disappears from the portal automatically                  | PASS   | 
+ commission     | 10% commission on the pre-VAT price; earnings balance                                | PASS   | 
+ commission     | refund reverses provider earning and commission proportionally                       | PASS   | 
+ complaints     | provider sees and answers the complaint                                              | PASS   | 
+ payouts        | payout account needs approval (bank-change fraud control)                            | PASS   | 
+ payouts        | earnings under an open complaint are held                                            | PASS   | 
+ disputes       | dispute decided with a refund approved by finance (two people)                       | PASS   | 
+ payouts        | payout = provider share after both refunds                                           | PASS   | 
+ payouts        | nothing can be paid out twice                                                        | PASS   | 
+ controls       | finance controls clean after payout                                                  | PASS   | 
+ payouts        | provider sees its statement and payout                                               | PASS   | 
+ reviews        | no review before the job is completed                                                | PASS   | 
+ reviews        | one review per booking                                                               | PASS   | 
+ reviews        | rating shows on the public portal                                                    | PASS   | 
+ roles          | nobody can change their own roles                                                    | PASS   | 
+ roles          | the staff member concerned cannot approve their own promotion                        | PASS   | 
+ roles          | role change applied after second admin approves                                      | PASS   | 
+ approvals      | decided approvals cannot be altered, even directly                                   | PASS   | 
+ privacy        | consent history recorded (opt-in and STOP)                                           | PASS   | 
+ privacy        | customer can export all their server data                                            | PASS   | 
+ privacy        | one open erasure request at a time                                                   | PASS   | 
+ privacy        | staff without the privacy role cannot approve erasure                                | PASS   | 
+ privacy        | erasure removes profile and queues login + files for removal                         | PASS   | 
+ privacy        | request completed once files and login are removed                                   | PASS   | 
+ retention      | retention job runs and reports each category                                         | PASS   | 
+ retention      | records past retention removed; recent ones kept                                     | PASS   | 
+ incidents      | 72-hour regulator deadline tracked (overdue shown)                                   | PASS   | 
+ incidents      | personal-data breach cannot be closed before regulator notification                  | PASS   | 
+ incidents      | closed after notification recorded                                                   | PASS   | 
+ feedback       | anyone (not signed in) can send a report                                             | PASS   | 
+ feedback       | retry of the same report returns the same id (no duplicates)                         | PASS   | 
+ feedback       | empty reports are refused                                                            | PASS   | 
+ feedback       | unknown report kinds are refused                                                     | PASS   | 
+ feedback       | anonymous visitors cannot read reports                                               | PASS   | 
+ feedback       | severity only kept for bugs; screenshot from someone else's folder dropped           | PASS   | 
+ feedback       | a signed-in user sees only their own reports                                         | PASS   | 
+ feedback       | users cannot change report status                                                    | PASS   | 
+ feedback       | no direct writes to the table                                                        | PASS   | 
+ feedback       | staff see all reports and the summary                                                | PASS   | 
+ feedback       | triage updates status, priority and note; audited                                    | PASS   | 
+ feedback       | rate limit: at most 10 anonymous reports an hour from one device                     | PASS   | 
+ hardening      | every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty) | PASS   | 
+ hardening      | every table in public has row-level security on                                      | PASS   | 
+ hardening      | ledger rows cannot be edited, even by the database owner                             | PASS   | 
+ hardening      | ledger rows cannot be deleted, even by the database owner                            | PASS   | 
+ hardening      | ledger cannot be emptied with TRUNCATE                                               | PASS   | 
+ hardening      | audit log cannot be emptied with TRUNCATE                                            | PASS   | 
+ hardening      | internal settings reader is not callable from outside                                | PASS   | 
+ hardening      | not-signed-in callers cannot reach privileged functions (e.g. create a payment)      | PASS   | 
+ hardening      | only the feedback form and RLS helpers remain callable without signing in            | PASS   | 
+ hardening      | signed-in users cannot call it either                                                | PASS   | 
+(164 rows)
 
  passed | failed 
 --------+--------
-    154 |      0
+    164 |      0
 (1 row)
 
 === SIMLAB database — path D: v4.1 → v5.2 upgrade (01–19 then upgrade_v5_2.sql) ===
-      area      |                                      test                                       | result | detail 
-----------------+---------------------------------------------------------------------------------+--------+--------
- backup         | owner cannot write into another owner's backup folder                           | PASS   | 
- backup         | other owner sees no backup keys, index rows or files                            | PASS   | 
- backup         | invalid object id rejected                                                      | PASS   | 
- invites        | token is random and only its hash is stored                                     | PASS   | 
- invites        | owner cannot accept own invite                                                  | PASS   | 
- invites        | other owner cannot invite to a vehicle they do not own                          | PASS   | 
- invites        | signed-in driver accepts invite → server creates assignment                     | PASS   | 
- invites        | same invite cannot be used again by anyone (global single use)                  | PASS   | 
- invites        | unknown token rejected                                                          | PASS   | 
- invites        | expired invite rejected                                                         | PASS   | 
- invites        | driver not assigned cannot send records                                         | PASS   | 
- records        | owner and vehicle are set by the server, not the phone                          | PASS   | 
- records        | driver can see the assigned vehicle                                             | PASS   | 
- records        | owner receives the driver's record and can acknowledge it                       | PASS   | 
- notify         | driver incident queues a WhatsApp alert to the owner                            | PASS   | 
- registry       | version must use the server's storage path                                      | PASS   | 
- registry       | version 1 added                                                                 | PASS   | 
- registry       | version 2 added (renewal)                                                       | PASS   | 
- registry       | exact retry of version 2 is idempotent (no duplicate version)                   | PASS   | 
- registry       | versions cannot be edited                                                       | PASS   | 
- registry       | assigned driver sees the current document and can read its file                 | PASS   | 
- sync           | driver manifest lists the assignment and the document                           | PASS   | 
- registry       | another owner sees nothing                                                      | PASS   | 
- registry       | cancelling needs a reason                                                       | PASS   | 
- registry       | cancelled document takes no new versions                                        | PASS   | 
- registry       | driver loses access to a cancelled document and its file                        | PASS   | 
- registry       | audit trail: created, 2 versions, cancelled, reinstated                         | PASS   | 
- registry       | audit trail cannot be edited even by direct SQL                                 | PASS   | 
- notify         | apps cannot queue arbitrary WhatsApp messages                                   | PASS   | 
- notify         | apps cannot run the expiry job                                                  | PASS   | 
- notify         | daily job queues expiry reminder 7 days before                                  | PASS   | 
- notify         | reminder is not duplicated when the job runs twice                              | PASS   | 
- notify         | delivery receipts move sent → delivered → read and never backwards              | PASS   | 
- notify         | owner without WhatsApp consent is skipped, not messaged                         | PASS   | 
- delivery       | owner cannot dispatch                                                           | PASS   | 
- delivery       | rider cannot skip Picked up                                                     | PASS   | 
- delivery       | code goes to the recipient on WhatsApp; only its hash is stored                 | PASS   | 
- delivery       | proof photo is required                                                         | PASS   | 
- delivery       | wrong code is refused                                                           | PASS   | 
- delivery       | right code + photo + name → Delivered                                           | PASS   | 
- delivery       | owner sees full tracking trail                                                  | PASS   | 
- delivery       | document history records the delivery                                           | PASS   | 
- portal         | pending provider is not on the public portal                                    | PASS   | 
- portal         | provider cannot verify itself                                                   | PASS   | 
- portal         | verification needs CAC or ID on file                                            | PASS   | 
- maker-checker  | maker cannot approve their own provider verification                            | PASS   | 
- maker-checker  | requested verification has no effect until approved                             | PASS   | 
- portal         | verified provider appears publicly without private fields                       | PASS   | 
- catalog        | public portal can read a verified provider's price list without signing in      | PASS   | 
- bookings       | owner cannot mark own booking completed                                         | PASS   | 
- quotes         | provider cannot send a quote to someone without a booking                       | PASS   | 
- quotes         | quote must match the booking's customer                                         | PASS   | 
- quotes         | server computes subtotal, 7.5% VAT and total                                    | PASS   | 
- quotes         | customer cannot see a draft                                                     | PASS   | 
- quotes         | sent quotation is locked (edit changes nothing)                                 | PASS   | 
- quotes         | quote alert has Accept/Decline WhatsApp buttons                                 | PASS   | 
- quotes         | WhatsApp button from an unknown number does nothing                             | PASS   | 
- quotes         | Accept button from the owner's opted-in number accepts the quote                | PASS   | 
- quotes         | replayed webhook is ignored                                                     | PASS   | 
- payments       | customer cannot insert a payment directly                                       | PASS   | 
- idempotency    | second tap / second tab reuses the open checkout (one payment)                  | PASS   | 
- idempotency    | same idempotency key returns the same payment                                   | PASS   | 
- payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                      | PASS   | 
- payments       | customer cannot confirm a payment                                               | PASS   | 
- payments       | webhook with the wrong amount is rejected                                       | PASS   | 
- payments       | verified webhook marks paid                                                     | PASS   | 
- payments       | duplicate webhook is idempotent                                                 | PASS   | 
- payments       | quotation Paid, ledger charge written, receipt queued                           | PASS   | 
- refunds        | refund larger than payment refused                                              | PASS   | 
- maker-checker  | refund waits for a second person                                                | PASS   | 
- maker-checker  | finance maker cannot approve own refund                                         | PASS   | 
- roles          | operations staff cannot request refunds                                         | PASS   | 
- roles          | operations staff cannot approve a refund                                        | PASS   | 
- maker-checker  | approved refund goes to Paystack queue                                          | PASS   | 
- refunds        | refund webhook with nothing open is ignored                                     | PASS   | 
- refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                      | PASS   | 
- reconciliation | settled payment reconciles ok                                                   | PASS   | 
- renewals       | staff can no longer type Paid                                                   | PASS   | 
- renewals       | verified Paystack payment moves the renewal to Paid                             | PASS   | 
- notify         | renewal status changes notify the owner                                         | PASS   | 
- renewals       | paid renewal cannot be cancelled by the owner (refund instead)                  | PASS   | 
- offline        | server refuses an offline authorization longer than 48 h                        | PASS   | 
- offline        | driver's phone sees its grant as valid                                          | PASS   | 
- revoke         | revoked driver can no longer send records                                       | PASS   | 
- revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed) | PASS   | 
- audit          | audit log rejects edits                                                         | PASS   | 
- audit          | audit log rejects deletes                                                       | PASS   | 
- notify         | STOP on WhatsApp withdraws consent                                              | PASS   | 
- notify         | no messages after STOP                                                          | PASS   | 
- offline        | ending the driver's access revokes the live offline authorization at once       | PASS   | 
- offline        | another user cannot query someone else's grant                                  | PASS   | 
- backup         | first version committed                                                         | PASS   | 
- backup         | phone A continues from version 1 → version 2                                    | PASS   | 
- backup         | phone B still on version 1 gets a conflict, not an overwrite                    | PASS   | 
- backup         | snapshot path must be inside the owner's folder                                 | PASS   | 
- backup         | last 10 versions kept; older files queued for deletion                          | PASS   | 
- backup         | another owner sees none of these versions                                       | PASS   | 
- duplicates     | stale checkout is superseded by the new one                                     | PASS   | 
- duplicates     | customer completes the OLD checkout → accepted as the payment                   | PASS   | 
- duplicates     | then the NEW checkout too → flagged duplicate                                   | PASS   | 
- duplicates     | duplicate gets an automatic full refund; order paid once                        | PASS   | 
- controls       | finance control flags the duplicate until it is refunded                        | PASS   | 
- controls       | after the refund all finance controls are clean                                 | PASS   | 
- idempotency    | a paid order cannot be paid again                                               | PASS   | 
- insurance      | staff cannot quote an insurance premium (no premium collection)                 | PASS   | 
- insurance      | insurance checkout refused while sales are not cleared                          | PASS   | 
- insurance      | activation needs the regulator's clearance reference                            | PASS   | 
- insurance      | the same admin cannot switch insurance sales on alone                           | PASS   | 
- insurance      | after clearance + approved partner: customer goes to the insurer's own checkout | PASS   | 
- insurance      | insurance premium still cannot be paid through MyGarage                         | PASS   | 
- licences       | insurance agent cannot be verified without a NAICOM licence                     | PASS   | 
- licences       | provider cannot mark its own licence verified                                   | PASS   | 
- licences       | licensed agent listed after licence check and second approval                   | PASS   | 
- licences       | expired licence → provider disappears from the portal automatically             | PASS   | 
- commission     | 10% commission on the pre-VAT price; earnings balance                           | PASS   | 
- commission     | refund reverses provider earning and commission proportionally                  | PASS   | 
- complaints     | provider sees and answers the complaint                                         | PASS   | 
- payouts        | payout account needs approval (bank-change fraud control)                       | PASS   | 
- payouts        | earnings under an open complaint are held                                       | PASS   | 
- disputes       | dispute decided with a refund approved by finance (two people)                  | PASS   | 
- payouts        | payout = provider share after both refunds                                      | PASS   | 
- payouts        | nothing can be paid out twice                                                   | PASS   | 
- controls       | finance controls clean after payout                                             | PASS   | 
- payouts        | provider sees its statement and payout                                          | PASS   | 
- reviews        | no review before the job is completed                                           | PASS   | 
- reviews        | one review per booking                                                          | PASS   | 
- reviews        | rating shows on the public portal                                               | PASS   | 
- roles          | nobody can change their own roles                                               | PASS   | 
- roles          | the staff member concerned cannot approve their own promotion                   | PASS   | 
- roles          | role change applied after second admin approves                                 | PASS   | 
- approvals      | decided approvals cannot be altered, even directly                              | PASS   | 
- privacy        | consent history recorded (opt-in and STOP)                                      | PASS   | 
- privacy        | customer can export all their server data                                       | PASS   | 
- privacy        | one open erasure request at a time                                              | PASS   | 
- privacy        | staff without the privacy role cannot approve erasure                           | PASS   | 
- privacy        | erasure removes profile and queues login + files for removal                    | PASS   | 
- privacy        | request completed once files and login are removed                              | PASS   | 
- retention      | retention job runs and reports each category                                    | PASS   | 
- retention      | records past retention removed; recent ones kept                                | PASS   | 
- incidents      | 72-hour regulator deadline tracked (overdue shown)                              | PASS   | 
- incidents      | personal-data breach cannot be closed before regulator notification             | PASS   | 
- incidents      | closed after notification recorded                                              | PASS   | 
- feedback       | anyone (not signed in) can send a report                                        | PASS   | 
- feedback       | retry of the same report returns the same id (no duplicates)                    | PASS   | 
- feedback       | empty reports are refused                                                       | PASS   | 
- feedback       | unknown report kinds are refused                                                | PASS   | 
- feedback       | anonymous visitors cannot read reports                                          | PASS   | 
- feedback       | severity only kept for bugs; screenshot from someone else's folder dropped      | PASS   | 
- feedback       | a signed-in user sees only their own reports                                    | PASS   | 
- feedback       | users cannot change report status                                               | PASS   | 
- feedback       | no direct writes to the table                                                   | PASS   | 
- feedback       | staff see all reports and the summary                                           | PASS   | 
- feedback       | triage updates status, priority and note; audited                               | PASS   | 
- feedback       | rate limit: at most 10 anonymous reports an hour from one device                | PASS   | 
-(154 rows)
+      area      |                                         test                                         | result | detail 
+----------------+--------------------------------------------------------------------------------------+--------+--------
+ backup         | owner cannot write into another owner's backup folder                                | PASS   | 
+ backup         | other owner sees no backup keys, index rows or files                                 | PASS   | 
+ backup         | invalid object id rejected                                                           | PASS   | 
+ invites        | token is random and only its hash is stored                                          | PASS   | 
+ invites        | owner cannot accept own invite                                                       | PASS   | 
+ invites        | other owner cannot invite to a vehicle they do not own                               | PASS   | 
+ invites        | signed-in driver accepts invite → server creates assignment                          | PASS   | 
+ invites        | same invite cannot be used again by anyone (global single use)                       | PASS   | 
+ invites        | unknown token rejected                                                               | PASS   | 
+ invites        | expired invite rejected                                                              | PASS   | 
+ invites        | driver not assigned cannot send records                                              | PASS   | 
+ records        | owner and vehicle are set by the server, not the phone                               | PASS   | 
+ records        | driver can see the assigned vehicle                                                  | PASS   | 
+ records        | owner receives the driver's record and can acknowledge it                            | PASS   | 
+ notify         | driver incident queues a WhatsApp alert to the owner                                 | PASS   | 
+ registry       | version must use the server's storage path                                           | PASS   | 
+ registry       | version 1 added                                                                      | PASS   | 
+ registry       | version 2 added (renewal)                                                            | PASS   | 
+ registry       | exact retry of version 2 is idempotent (no duplicate version)                        | PASS   | 
+ registry       | versions cannot be edited                                                            | PASS   | 
+ registry       | assigned driver sees the current document and can read its file                      | PASS   | 
+ sync           | driver manifest lists the assignment and the document                                | PASS   | 
+ registry       | another owner sees nothing                                                           | PASS   | 
+ registry       | cancelling needs a reason                                                            | PASS   | 
+ registry       | cancelled document takes no new versions                                             | PASS   | 
+ registry       | driver loses access to a cancelled document and its file                             | PASS   | 
+ registry       | audit trail: created, 2 versions, cancelled, reinstated                              | PASS   | 
+ registry       | audit trail cannot be edited even by direct SQL                                      | PASS   | 
+ notify         | apps cannot queue arbitrary WhatsApp messages                                        | PASS   | 
+ notify         | apps cannot run the expiry job                                                       | PASS   | 
+ notify         | daily job queues expiry reminder 7 days before                                       | PASS   | 
+ notify         | reminder is not duplicated when the job runs twice                                   | PASS   | 
+ notify         | delivery receipts move sent → delivered → read and never backwards                   | PASS   | 
+ notify         | owner without WhatsApp consent is skipped, not messaged                              | PASS   | 
+ delivery       | owner cannot dispatch                                                                | PASS   | 
+ delivery       | rider cannot skip Picked up                                                          | PASS   | 
+ delivery       | code goes to the recipient on WhatsApp; only its hash is stored                      | PASS   | 
+ delivery       | proof photo is required                                                              | PASS   | 
+ delivery       | wrong code is refused                                                                | PASS   | 
+ delivery       | right code + photo + name → Delivered                                                | PASS   | 
+ delivery       | owner sees full tracking trail                                                       | PASS   | 
+ delivery       | document history records the delivery                                                | PASS   | 
+ portal         | pending provider is not on the public portal                                         | PASS   | 
+ portal         | provider cannot verify itself                                                        | PASS   | 
+ portal         | verification needs CAC or ID on file                                                 | PASS   | 
+ maker-checker  | maker cannot approve their own provider verification                                 | PASS   | 
+ maker-checker  | requested verification has no effect until approved                                  | PASS   | 
+ portal         | verified provider appears publicly without private fields                            | PASS   | 
+ catalog        | public portal can read a verified provider's price list without signing in           | PASS   | 
+ bookings       | owner cannot mark own booking completed                                              | PASS   | 
+ quotes         | provider cannot send a quote to someone without a booking                            | PASS   | 
+ quotes         | quote must match the booking's customer                                              | PASS   | 
+ quotes         | server computes subtotal, 7.5% VAT and total                                         | PASS   | 
+ quotes         | customer cannot see a draft                                                          | PASS   | 
+ quotes         | sent quotation is locked (edit changes nothing)                                      | PASS   | 
+ quotes         | quote alert has Accept/Decline WhatsApp buttons                                      | PASS   | 
+ quotes         | WhatsApp button from an unknown number does nothing                                  | PASS   | 
+ quotes         | Accept button from the owner's opted-in number accepts the quote                     | PASS   | 
+ quotes         | replayed webhook is ignored                                                          | PASS   | 
+ payments       | customer cannot insert a payment directly                                            | PASS   | 
+ idempotency    | second tap / second tab reuses the open checkout (one payment)                       | PASS   | 
+ idempotency    | same idempotency key returns the same payment                                        | PASS   | 
+ payments       | amount comes from the server (₦26,877.15 = 2,687,715 kobo)                           | PASS   | 
+ payments       | customer cannot confirm a payment                                                    | PASS   | 
+ payments       | webhook with the wrong amount is rejected                                            | PASS   | 
+ payments       | verified webhook marks paid                                                          | PASS   | 
+ payments       | duplicate webhook is idempotent                                                      | PASS   | 
+ payments       | quotation Paid, ledger charge written, receipt queued                                | PASS   | 
+ refunds        | refund larger than payment refused                                                   | PASS   | 
+ maker-checker  | refund waits for a second person                                                     | PASS   | 
+ maker-checker  | finance maker cannot approve own refund                                              | PASS   | 
+ roles          | operations staff cannot request refunds                                              | PASS   | 
+ roles          | operations staff cannot approve a refund                                             | PASS   | 
+ maker-checker  | approved refund goes to Paystack queue                                               | PASS   | 
+ refunds        | refund webhook with nothing open is ignored                                          | PASS   | 
+ refunds        | partial refund → partially_refunded, ledger net ₦21,877.15                           | PASS   | 
+ reconciliation | settled payment reconciles ok                                                        | PASS   | 
+ renewals       | staff can no longer type Paid                                                        | PASS   | 
+ renewals       | verified Paystack payment moves the renewal to Paid                                  | PASS   | 
+ notify         | renewal status changes notify the owner                                              | PASS   | 
+ renewals       | paid renewal cannot be cancelled by the owner (refund instead)                       | PASS   | 
+ offline        | server refuses an offline authorization longer than 48 h                             | PASS   | 
+ offline        | driver's phone sees its grant as valid                                               | PASS   | 
+ revoke         | revoked driver can no longer send records                                            | PASS   | 
+ revoke         | revoked driver gets an empty manifest (offline authorization cannot be renewed)      | PASS   | 
+ audit          | audit log rejects edits                                                              | PASS   | 
+ audit          | audit log rejects deletes                                                            | PASS   | 
+ notify         | STOP on WhatsApp withdraws consent                                                   | PASS   | 
+ notify         | no messages after STOP                                                               | PASS   | 
+ offline        | ending the driver's access revokes the live offline authorization at once            | PASS   | 
+ offline        | another user cannot query someone else's grant                                       | PASS   | 
+ backup         | first version committed                                                              | PASS   | 
+ backup         | phone A continues from version 1 → version 2                                         | PASS   | 
+ backup         | phone B still on version 1 gets a conflict, not an overwrite                         | PASS   | 
+ backup         | snapshot path must be inside the owner's folder                                      | PASS   | 
+ backup         | last 10 versions kept; older files queued for deletion                               | PASS   | 
+ backup         | another owner sees none of these versions                                            | PASS   | 
+ duplicates     | stale checkout is superseded by the new one                                          | PASS   | 
+ duplicates     | customer completes the OLD checkout → accepted as the payment                        | PASS   | 
+ duplicates     | then the NEW checkout too → flagged duplicate                                        | PASS   | 
+ duplicates     | duplicate gets an automatic full refund; order paid once                             | PASS   | 
+ controls       | finance control flags the duplicate until it is refunded                             | PASS   | 
+ controls       | after the refund all finance controls are clean                                      | PASS   | 
+ idempotency    | a paid order cannot be paid again                                                    | PASS   | 
+ insurance      | staff cannot quote an insurance premium (no premium collection)                      | PASS   | 
+ insurance      | insurance checkout refused while sales are not cleared                               | PASS   | 
+ insurance      | activation needs the regulator's clearance reference                                 | PASS   | 
+ insurance      | the same admin cannot switch insurance sales on alone                                | PASS   | 
+ insurance      | after clearance + approved partner: customer goes to the insurer's own checkout      | PASS   | 
+ insurance      | insurance premium still cannot be paid through MyGarage                              | PASS   | 
+ licences       | insurance agent cannot be verified without a NAICOM licence                          | PASS   | 
+ licences       | provider cannot mark its own licence verified                                        | PASS   | 
+ licences       | licensed agent listed after licence check and second approval                        | PASS   | 
+ licences       | expired licence → provider disappears from the portal automatically                  | PASS   | 
+ commission     | 10% commission on the pre-VAT price; earnings balance                                | PASS   | 
+ commission     | refund reverses provider earning and commission proportionally                       | PASS   | 
+ complaints     | provider sees and answers the complaint                                              | PASS   | 
+ payouts        | payout account needs approval (bank-change fraud control)                            | PASS   | 
+ payouts        | earnings under an open complaint are held                                            | PASS   | 
+ disputes       | dispute decided with a refund approved by finance (two people)                       | PASS   | 
+ payouts        | payout = provider share after both refunds                                           | PASS   | 
+ payouts        | nothing can be paid out twice                                                        | PASS   | 
+ controls       | finance controls clean after payout                                                  | PASS   | 
+ payouts        | provider sees its statement and payout                                               | PASS   | 
+ reviews        | no review before the job is completed                                                | PASS   | 
+ reviews        | one review per booking                                                               | PASS   | 
+ reviews        | rating shows on the public portal                                                    | PASS   | 
+ roles          | nobody can change their own roles                                                    | PASS   | 
+ roles          | the staff member concerned cannot approve their own promotion                        | PASS   | 
+ roles          | role change applied after second admin approves                                      | PASS   | 
+ approvals      | decided approvals cannot be altered, even directly                                   | PASS   | 
+ privacy        | consent history recorded (opt-in and STOP)                                           | PASS   | 
+ privacy        | customer can export all their server data                                            | PASS   | 
+ privacy        | one open erasure request at a time                                                   | PASS   | 
+ privacy        | staff without the privacy role cannot approve erasure                                | PASS   | 
+ privacy        | erasure removes profile and queues login + files for removal                         | PASS   | 
+ privacy        | request completed once files and login are removed                                   | PASS   | 
+ retention      | retention job runs and reports each category                                         | PASS   | 
+ retention      | records past retention removed; recent ones kept                                     | PASS   | 
+ incidents      | 72-hour regulator deadline tracked (overdue shown)                                   | PASS   | 
+ incidents      | personal-data breach cannot be closed before regulator notification                  | PASS   | 
+ incidents      | closed after notification recorded                                                   | PASS   | 
+ feedback       | anyone (not signed in) can send a report                                             | PASS   | 
+ feedback       | retry of the same report returns the same id (no duplicates)                         | PASS   | 
+ feedback       | empty reports are refused                                                            | PASS   | 
+ feedback       | unknown report kinds are refused                                                     | PASS   | 
+ feedback       | anonymous visitors cannot read reports                                               | PASS   | 
+ feedback       | severity only kept for bugs; screenshot from someone else's folder dropped           | PASS   | 
+ feedback       | a signed-in user sees only their own reports                                         | PASS   | 
+ feedback       | users cannot change report status                                                    | PASS   | 
+ feedback       | no direct writes to the table                                                        | PASS   | 
+ feedback       | staff see all reports and the summary                                                | PASS   | 
+ feedback       | triage updates status, priority and note; audited                                    | PASS   | 
+ feedback       | rate limit: at most 10 anonymous reports an hour from one device                     | PASS   | 
+ hardening      | every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty) | PASS   | 
+ hardening      | every table in public has row-level security on                                      | PASS   | 
+ hardening      | ledger rows cannot be edited, even by the database owner                             | PASS   | 
+ hardening      | ledger rows cannot be deleted, even by the database owner                            | PASS   | 
+ hardening      | ledger cannot be emptied with TRUNCATE                                               | PASS   | 
+ hardening      | audit log cannot be emptied with TRUNCATE                                            | PASS   | 
+ hardening      | internal settings reader is not callable from outside                                | PASS   | 
+ hardening      | not-signed-in callers cannot reach privileged functions (e.g. create a payment)      | PASS   | 
+ hardening      | only the feedback form and RLS helpers remain callable without signing in            | PASS   | 
+ hardening      | signed-in users cannot call it either                                                | PASS   | 
+(164 rows)
 
  passed | failed 
 --------+--------
-    154 |      0
+    164 |      0
 (1 row)
 

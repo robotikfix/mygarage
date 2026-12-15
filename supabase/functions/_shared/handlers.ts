@@ -1,6 +1,6 @@
 // All MyGarage v4.0 edge-function logic. Each function's index.ts only wires real Supabase clients to these.
 // Dependencies are injected so SIMLAB can run every handler with a fake database and a mocked fetch.
-import { call, cors, json, normalisePhone, type Rpc } from './util.ts';
+import { call, cors, json, normalisePhone, safeEqual, type Rpc } from './util.ts';
 import * as PS from './paystack.ts';
 import * as WA from './whatsapp.ts';
 import * as OFF from './offline.ts';
@@ -18,7 +18,17 @@ export type Deps = {
   };
 };
 const IDEM = /^[A-Za-z0-9_-]{8,80}$/;
-const fail = (e: any, h = {}) => json({ error: e?.message || 'Error' }, e?.status || 400, h);
+// the per-phone paper key comes from its own secret, never from the signing key (fails closed if it is not set)
+const dataSecret = (d: Deps) => { const s = d.env('OFFLINE_DATA_SECRET'); if (!s || s.length < 32) throw Object.assign(new Error('OFFLINE_DATA_SECRET is not configured'), { expose: false }); return s; };
+// Errors: messages raised on purpose (database checks, partner/Paystack status) are shown; anything unexpected is logged on the
+// server and the caller only sees a generic message — no stack traces, SQL, table names or secrets ever leave the function.
+const fail = (e: any, h = {}) => {
+  if (e && e.status && e.expose !== false) return json({ error: String(e.message || 'Error').slice(0, 300) }, e.status, h);
+  console.error('mygarage function error:', e?.stack || e);
+  const st = e instanceof SyntaxError ? 400 : e?.status && e.status < 500 ? e.status : 500;
+  return json({ error: st < 500 ? 'Request could not be completed' : 'Something went wrong. Please try again.' }, st, h);
+};
+const parse = (raw: string) => { try { return JSON.parse(raw || '{}'); } catch (_e) { throw Object.assign(new Error('Bad request: body is not JSON'), { status: 400 }); } };
 
 // Browser-called functions: origin must be the MyGarage app, caller must be signed in.
 async function browser(req: Request, d: Deps, fn: (u: { id: string; email?: string; db: Rpc }, body: any) => Promise<unknown>) {
@@ -28,12 +38,12 @@ async function browser(req: Request, d: Deps, fn: (u: { id: string; email?: stri
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405, h);
   const u = await d.user(req.headers.get('authorization') || '');
   if (!u) return json({ error: 'Sign in required' }, 401, h);
-  try { return json(await fn(u, JSON.parse((await req.text()).slice(0, 20000) || '{}')), 200, h); } catch (e) { return fail(e, h); }
+  try { const raw = await req.text(); if (raw.length > 20000) throw Object.assign(new Error('Request too large'), { status: 413 }); return json(await fn(u, parse(raw)), 200, h); } catch (e) { return fail(e, h); }
 }
 // Scheduled functions: called by pg_cron with the shared secret.
 function cron(req: Request, d: Deps) {
-  const s = d.env('CRON_SECRET');
-  return !!s && req.headers.get('x-cron-secret') === s;
+  const s = d.env('CRON_SECRET');   // at least 32 characters; compared in constant time
+  return !!s && s.length >= 32 && safeEqual(req.headers.get('x-cron-secret') || '', s);
 }
 
 // pay-init: create the payment on the server (amount from the database) and open Paystack checkout.
@@ -54,8 +64,8 @@ export async function paystackWebhook(req: Request, d: Deps) {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const raw = await req.text(); const key = d.env('PAYSTACK_SECRET_KEY');
   if (!(await PS.verifySignature(raw, req.headers.get('x-paystack-signature'), key))) return json({ error: 'Bad signature' }, 401);
-  const ev = JSON.parse(raw || '{}');
   try {
+    const ev = parse(raw);   // replays are harmless: every charge is re-verified with Paystack and recorded once (unique reference)
     if (ev.event === 'charge.success') {
       const t = await PS.verify(d.fetch, key, ev.data?.reference);
       if (t.status === 'success') return json({ result: await call(d.service, 'mg_payment_verified', { p_reference: t.reference, p_amount_kobo: t.amount, p_paid_at: t.paid_at, p_channel: t.channel, p_raw: { id: t.id, gateway_response: t.gateway_response, fees: t.fees } }) });
@@ -139,12 +149,13 @@ export async function waSend(req: Request, d: Deps) {
 export async function waWebhook(req: Request, d: Deps) {
   const url = new URL(req.url);
   if (req.method === 'GET') {
-    const ok = url.searchParams.get('hub.mode') === 'subscribe' && !!d.env('WHATSAPP_VERIFY_TOKEN') && url.searchParams.get('hub.verify_token') === d.env('WHATSAPP_VERIFY_TOKEN');
+    const ok = url.searchParams.get('hub.mode') === 'subscribe' && !!d.env('WHATSAPP_VERIFY_TOKEN') && safeEqual(url.searchParams.get('hub.verify_token') || '', d.env('WHATSAPP_VERIFY_TOKEN'));
     return ok ? new Response(url.searchParams.get('hub.challenge') || '', { status: 200 }) : new Response('Forbidden', { status: 403 });
   }
   const raw = await req.text();
   if (!(await WA.verifySignature(raw, req.headers.get('x-hub-signature-256'), d.env('WHATSAPP_APP_SECRET')))) return json({ error: 'Bad signature' }, 401);
-  const inb = WA.parseWebhook(JSON.parse(raw || '{}'));
+  let body: any; try { body = parse(raw); } catch (e) { return fail(e); }
+  const inb = WA.parseWebhook(body);
   const replies: string[] = [];
   for (const s of inb.statuses) await call(d.service, 'mg_wa_status', { p_wamid: s.id, p_status: s.status, p_error: s.error || null });
   for (const b of inb.buttons) {
@@ -202,7 +213,7 @@ export const offlineAuth = (req: Request, d: Deps) => browser(req, d, async (u, 
   if ((manifest?.assignments || []).length) {
     await call(d.service, 'mg_offline_grant_issue', { p_user: u.id, p_jti: grant.jti, p_device: device, p_kid: kid, p_expires: new Date(grant.exp * 1000).toISOString(), p_docs: grant.docs.length });
   }
-  const dk = grant.assignments.length ? await OFF.dataKey(d.env('OFFLINE_DATA_SECRET') || JSON.parse(jwk).d, u.id, device) : null;
+  const dk = grant.assignments.length ? await OFF.dataKey(dataSecret(d), u.id, device) : null;
   return { manifest, token: await OFF.sign(grant, JSON.parse(jwk)), expires_at: new Date(grant.exp * 1000).toISOString(), dk };
 });
 
@@ -223,11 +234,16 @@ export async function partnerWebhook(req: Request, d: Deps) {
   const id = new URL(req.url).searchParams.get('partner') as PT.PartnerId;
   if (!PT.PARTNERS[id] || req.method !== 'POST') return json({ error: 'Unknown partner' }, 404);
   const raw = await req.text();
-  if (!(await PT.verifyCallback(d.env, id, raw, req.headers.get('x-partner-signature')))) return json({ error: 'Bad signature' }, 401);
-  const ev = PT.parseInsuranceCallback(JSON.parse(raw || '{}'));
-  if (!ev) return json({ error: 'Unrecognised callback' }, 400);
-  await call(d.service, 'mg_insurance_referral_update', { p_referral: ev.referral, p_status: ev.status, p_partner_ref: ev.partner_ref ?? null, p_policy: ev.policy ?? null });
-  return json({ ok: true });
+  if (!(await PT.verifyCallback(d.env, id, req.headers.get('x-partner-timestamp') + '.' + raw, req.headers.get('x-partner-signature')))) return json({ error: 'Bad signature' }, 401);
+  // replay protection: the signed timestamp must be within 5 minutes
+  const ts = Number(req.headers.get('x-partner-timestamp') || 0);
+  if (!ts || Math.abs(Date.now() / 1000 - ts) > 300) return json({ error: 'Stale or missing timestamp' }, 401);
+  try {
+    const ev = PT.parseInsuranceCallback(parse(raw));
+    if (!ev) return json({ error: 'Unrecognised callback' }, 400);
+    await call(d.service, 'mg_insurance_referral_update', { p_referral: ev.referral, p_status: ev.status, p_partner_ref: ev.partner_ref ?? null, p_policy: ev.policy ?? null });
+    return json({ ok: true });
+  } catch (e) { return fail(e); }
 }
 // partner-verify: plate verification / inspection booking through approved partners, otherwise the official links
 export const partnerVerify = (req: Request, d: Deps) => browser(req, d, async (_u, b) => {

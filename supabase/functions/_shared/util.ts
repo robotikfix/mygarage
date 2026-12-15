@@ -12,10 +12,12 @@ export function safeEqual(a: string, b: string) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0;
 }
-export type Rpc = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string } | null }> };
+export type Rpc = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string; code?: string } | null }> };
 export async function call(db: Rpc, fn: string, args?: Record<string, unknown>) {
   const { data, error } = await db.rpc(fn, args);
-  if (error) throw Object.assign(new Error(error.message), { status: 400 });
+  // only messages the database raises on purpose (RAISE EXCEPTION → code P0001) are shown to callers; other database errors
+  // (constraint names, missing objects, permissions) are logged by fail() and replaced by a generic message
+  if (error) throw Object.assign(new Error(error.message), { status: 400, expose: !error.code || error.code === 'P0001' });
   return data;
 }
 export const json = (b: unknown, status = 200, headers: Record<string, string> = {}) =>
