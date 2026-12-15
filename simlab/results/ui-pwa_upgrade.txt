@@ -1,0 +1,11 @@
+PASS v5.2 installed and controlled by its service worker
+PASS "Update now" offered
+PASS running v5.2.1 after the update
+PASS all v5.2 caches deleted, v5.2.1 caches in place
+PASS unprotected paper copy → required "Secure your papers" step
+PASS data kept and now encrypted
+PASS offline after update: the NEW app shell opens
+PASS offline unlock shows the records
+  caches before: ['mygarage-v5.2'] → after: ['mygarage-v5.2.1']
+PWA-UPGRADE: 8 of 8 checks passed
+NO ERRORS

@@ -3,6 +3,7 @@
 # run that release's real code, fill it the way a 2-year user would (3 vehicles, 600+ records, unicode and long text,
 # photos and paper copies, drivers, settings, a PIN-locked profile from v3.9 on), then open v5.2 on the same storage and check
 # that every record, field and file is still there and readable, nothing is duplicated and nothing errors.
+# v5.2.1: a profile that kept paper copies WITHOUT a PIN must first be secured (required PIN, encrypted in place) — checked too.
 import os, sys, subprocess, tempfile, http.server, threading, functools, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -12,7 +13,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
-RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True)]
+RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True)]
 def tree(commit):
     d = os.path.join(tempfile.gettempdir(), 'mg-up-' + commit)
     if not os.path.isdir(d):
@@ -62,15 +63,20 @@ with sync_playwright() as p:
         old_errs = list(errs); errs.clear()
         CUR['root'] = ROOT; pg.goto(f'http://127.0.0.1:{PORT}/index.html'); pg.wait_for_timeout(1200)
         locked = pg.evaluate("!!(SEC.st && SEC.st.locked)")
+        secured = None
         if pin:
             pg.fill('#lpin', '2580'); pg.click('#lgo'); pg.wait_for_timeout(1500)
+        else:   # unprotected profile with paper copies → the required "Secure your papers" step, then everything must still be there
+            secured = pg.is_visible('#secf')
+            pg.fill('#secf [name=a]', '483916'); pg.fill('#secf [name=b]', '483916'); pg.click('#secgo'); pg.wait_for_timeout(5000)
+            secured = secured and pg.evaluate("(()=>{const r=localStorage.getItem(SEC.storageKey());return r.startsWith('{\"enc\":1') && !r.includes('Camry')})()")
         got = pg.evaluate(CHECK, want)
         ok = (got['counts'] == want['counts'] and not got['missingFields'] and got['files'] == len(want['files']) and not got['dup']
-              and got['profile'] == want['profile'] and got['remindDays'] == want['remindDays'] and got['version'] == '5.2' and got['homeOk'] and not errs and (locked == pin))
+              and got['profile'] == want['profile'] and got['remindDays'] == want['remindDays'] and got['version'] == '5.2.1' and got['homeOk'] and not errs and (locked == pin) and (pin or secured))
         allok &= ok; total = sum(want['counts'].values())
-        print(('PASS ' if ok else 'FAIL ') + f"{label} → v5.2: {total} records, {len(want['files'])} photos/copies, {'PIN-locked profile unlocked with the same PIN, ' if pin else ''}"
+        print(('PASS ' if ok else 'FAIL ') + f"{label} → v5.2.1: {total} records, {len(want['files'])} photos/copies, {'PIN-locked profile unlocked with the same PIN, ' if pin else 'unprotected papers secured with a new PIN and encrypted, '}"
               + ('all kept' if ok else json.dumps({k: got[k] for k in ('counts', 'missingFields', 'files', 'filesBad', 'dup', 'homeOk')})[:600] + (' errors: ' + '; '.join(errs[:3]) if errs else '')))
         if old_errs: print(f'  note: the old {label} app itself logged {len(old_errs)} error(s) while being filled: {old_errs[0][:120]}')
         ctx.close()
-print('UPGRADE-DATA: ' + ('all releases upgraded without loss' if allok else 'data loss or errors found'))
+print('UPGRADE-DATA: ' + ('all 6 releases upgraded without loss' if allok else 'data loss or errors found'))
 print('NO ERRORS' if allok else 'FAILED')

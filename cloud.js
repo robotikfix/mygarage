@@ -125,6 +125,7 @@ const MGC = (() => {
   }
   // atomic restore: everything is downloaded, integrity-checked and decrypted first; the phone changes only if ALL of it succeeded
   async function restoreFromCloud(secret, opts = {}) {
+    if (!(await requirePin('Your cloud backup holds your papers and the backup key. They are only kept on this phone in a PIN-protected profile.'))) throw Error('A PIN is needed to restore the backup');
     const raw = opts.raw || await unlockBackup(secret);
     const v = opts.seq ? ((await api('/rest/v1/mg_backup_versions?select=seq,path,sha256,size,device,created_at&seq=eq.' + opts.seq)) || [])[0] : await latestVersion();
     if (!v) throw Error('No backup versions found');
@@ -248,6 +249,7 @@ const MGC = (() => {
   }
   async function renewGrant(force) {
     if (!on() || !S.me || !S.me.server) return;
+    if (!hasPin()) { if (C().grant || C().dk) await purgePapers('no_pin'); return; }   // v5.2.1: owner papers only in a PIN-protected profile
     const c = C(); const g = c.grant;
     if (g && g.jti && !force) {
       const st = await rpc('mg_offline_grant_status', { p_jti: g.jti }).catch(() => 'valid');
@@ -281,11 +283,13 @@ const MGC = (() => {
   function driverDocsCard() {
     if (!S.me || !S.me.server) return '';
     const g = C().grant;
+    if (!hasPin()) return `<div class="card"><h3 style="margin-top:0">Owner's vehicle papers</h3><p class="small">Set a PIN to keep the owner's papers on this phone for offline checkpoints.</p><button class="btn or block" id="gpin">Set a PIN</button></div>`;
     if (!grantValid()) return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small">${S.me.revoked ? 'The owner has ended your access. The papers were removed from this phone.' : C().maxSeen && Date.now() < C().maxSeen - 10 * 60e3 ? 'The phone clock was turned back. Connect to the internet to unlock the papers.' : 'Offline authorization has expired and the papers were locked. Connect to the internet to renew it.'}</p>${!S.me.revoked ? '<button class="btn or block" id="grn">Renew now</button>' : ''}</div>`;
     return `<div class="card"><h3 style="margin-top:0">🔐 Owner's vehicle papers</h3><p class="small muted">Signed by Robotik Fix for this phone · valid offline until ${new Date(g.exp * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
       ${(g.docs || []).map((d, i) => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)"><span><b>${esc(d.kind)}</b> v${d.v}<br><span class="small muted">${d.expires_on ? 'expires ' + fdate(d.expires_on) : ''}</span></span><button class="btn sm" data-gd="${i}">Show</button></div>`).join('') || '<p class="small">No papers shared yet.</p>'}</div>`;
   }
   function wireDriverDocs(el) {
+    if ($('#gpin', el)) $('#gpin', el).onclick = () => requirePin().then(ok => ok && renewGrant(true).then(() => render()).catch(e => toast(e.message)));
     const g = C().grant; if ($('#grn', el)) $('#grn', el).onclick = () => renewGrant(true).then(() => render()).catch(e => toast(e.message));
     $$('[data-gd]', el).forEach(b => b.onclick = async () => {
       if (!grantValid()) { render(); return toast('Authorization expired'); }
@@ -363,7 +367,7 @@ const MGC = (() => {
       <form id="waf"><label class="f">WhatsApp number<input name="ph" inputmode="tel" value="${esc(prof.phone ? '0' + prof.phone.slice(3) : S.profile.phone || '')}"></label><label class="row"><input type="checkbox" name="ok" ${prof.whatsapp_opt_in ? 'checked' : ''} style="width:auto"> I agree to receive these WhatsApp messages</label><button class="btn block">Save</button></form></div>`);
     $('#waf', el).onsubmit = async e => { e.preventDefault(); const ph = intl(e.target.ph.value); if (!/^234[789][01]\d{8}$/.test(ph)) return toast('Enter a valid Nigerian mobile number');
       try { await api('/rest/v1/mg_profiles?on_conflict=user_id', 'POST', { user_id: CLOUD.uid, display_name: (S.profile.name || '').slice(0, 80) || null, phone: ph, whatsapp_opt_in: e.target.ok.checked }); toast(e.target.ok.checked ? 'WhatsApp alerts on' : 'WhatsApp alerts off'); } catch (x) { toast(x.message); } };
-    if ($('#be', el)) $('#be', el).onclick = () => passSheet('Backup password', true, async p => { try { closeSheet(); await enableBackup(p); tabBackup(el); } catch (e) { toast(e.message); } });
+    if ($('#be', el)) $('#be', el).onclick = async () => { if (!(await requirePin('Cloud backup keeps its encryption key on this phone. It is only kept in a PIN-protected profile.'))) return; passSheet('Backup password', true, async p => { try { closeSheet(); await enableBackup(p); tabBackup(el); } catch (e) { toast(e.message); } }); };
     if ($('#br', el)) $('#br', el).onclick = () => restoreFlow(null);
     $$('[data-rv]', el).forEach(b => b.onclick = () => restoreFlow(Number(b.dataset.rv)));
     if ($('#bn', el)) $('#bn', el).onclick = () => backupNow(true).then(() => tabBackup(el));

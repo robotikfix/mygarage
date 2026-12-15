@@ -6,5 +6,8 @@ PASS refunds: 8 simultaneous ₦10,000 requests on ₦25,000 → at most 2 accep
 PASS approvals: double approval → executed once
 PASS backups: 6 phones commit on top of v1 at once → 1 new version, 5 conflicts
 PASS delivery code: brute force in parallel is capped — even the right code is refused after 5 failures
+PASS 9 feedback: 40 simultaneous anonymous reports from one address → exactly 10 accepted, 30 refused, no errors
+PASS 9 feedback: the same report sent 10 times at once is stored once
+PASS 10 partner: the same callback 10 times at once → applied once, 9 duplicates, one audit entry
 
-CONCURRENCY: 8 passed, 0 failed
+CONCURRENCY: 11 passed, 0 failed

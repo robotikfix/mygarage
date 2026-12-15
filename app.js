@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.2';
+const VERSION = '5.2.1';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -58,7 +58,7 @@ function normalize(d) {
   for (const k of Object.keys(b)) if (d[k] === undefined || (Array.isArray(b[k]) && !Array.isArray(d[k]))) d[k] = b[k];
   // beta reports are not a records store, so check their shape here (they can arrive from an imported backup)
   d.feedback = d.feedback.filter(f => f && typeof f === 'object' && typeof f.text === 'string' && SEC.ID_RE.test(String(f.id || ''))).slice(-30)
-    .map(f => ({ id: f.id, date: /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : today(), kind: ['bug', 'idea', 'design', 'praise'].includes(f.kind) ? f.kind : 'idea', severity: ['low', 'medium', 'high', 'critical'].includes(f.severity) ? f.severity : null, where: String(f.where || '').slice(0, 80), text: f.text.slice(0, 2000), contact: String(f.contact || '').slice(0, 40), device: f.device && typeof f.device === 'object' ? f.device : {}, status: f.status === 'sent' ? 'sent' : 'queued', serverId: String(f.serverId || '').slice(0, 64) }));
+    .map(f => ({ id: f.id, date: /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : today(), kind: ['bug', 'idea', 'design', 'praise'].includes(f.kind) ? f.kind : 'idea', severity: ['low', 'medium', 'high', 'critical'].includes(f.severity) ? f.severity : null, where: String(f.where || '').slice(0, 80), text: f.text.slice(0, 2000), contact: String(f.contact || '').slice(0, 40), consent: f.consent === true, ...(f.shot && SEC.ID_RE.test(String(f.shot.id || '')) ? { shot: { id: f.shot.id, pending: true } } : {}), device: f.device && typeof f.device === 'object' ? f.device : {}, status: f.status === 'sent' ? 'sent' : 'queued', serverId: String(f.serverId || '').slice(0, 64) }));
   d.settings = Object.assign(b.settings, d.settings || {});
   d.ui = Object.assign(b.ui, d.ui || {});
   return d;
@@ -66,7 +66,9 @@ function normalize(d) {
 function save() {
   if (SEC.st.locked) return;
   if (SEC.st.key) return void SEC.persist(KEY, S);
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save — device storage is full'); }
+  if (SEC.pendingPin()) return;   // migration in progress: the staged encrypted copy is the source of truth
+  // no PIN: sign-in refresh tokens are never written to storage (v5.2.1); keys only exist in PIN profiles (see requirePin)
+  try { localStorage.setItem(KEY, JSON.stringify(S, (k, v) => k === 'refresh' ? undefined : v)); } catch (e) { toast('Could not save — device storage is full'); }
 }
 S = load();
 
@@ -220,6 +222,7 @@ function openForm(type, rec, preset) {
           const file = inp.files && inp.files[0];
           if (file) {
             if (file.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
+            if (['doc', 'ddoc', 'glove'].includes(type) && !(await requirePin())) return toast('Not saved — a PIN is needed to keep copies of papers');
             const id = (rec[fd.k] && rec[fd.k].id) || uid();
             try { await FILES.put(id, file); out[fd.k] = { id, name: file.name, type: file.type, size: file.size }; } catch (x) { toast('Could not store the file on this device'); }
           }
@@ -429,6 +432,7 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function popupReminders(force) {   // v5.2 notification centre: compact, grouped; the automatic pop-up is only for overdue items
+  if (SEC.st.locked || SEC.pendingPin() || (!SEC.active().lock && sensitivePresent())) return;   // never over the lock / secure screens
   const over = reminders().filter(r => r.level === 'overdue');
   if (!force && (!over.length || S.settings.lastPopup === today())) return;
   S.settings.lastPopup = today(); save();
@@ -485,6 +489,7 @@ function render() {
   document.body.classList.toggle('colour', (S.settings && S.settings.look) !== 'calm');
   const view = $('#view');
   if (SEC.st.locked) { $('#fab').hidden = true; $('#nav').innerHTML = ''; return renderLock(view); }
+  if (SEC.pendingPin() || (!SEC.active().lock && sensitivePresent())) { $('#fab').hidden = true; $('#nav').innerHTML = ''; return renderSecure(view); }
   renderNav();
   if (!S.vehicles.length) { $('#fab').hidden = true; return renderWelcome(view); }
   $('#fab').hidden = !['vehicles', 'records'].includes(nav.page) && !(nav.page === 'more' && nav.sub === 'drivers');
@@ -703,6 +708,52 @@ function renderRecords(view) {
   wireRecent(view);
 }
 
+/* ---------- v5.2.1 mandatory PIN for sensitive data ----------
+   Copies of papers, driver documents/IDs, glovebox files, the owner's offline papers, driver-link and wallet keys and the cloud
+   backup key are only kept in a PIN-encrypted profile. Without a PIN: refresh tokens are never written to storage. */
+const hasPin = () => !!(SEC.active().lock && SEC.st.key);
+function sensitivePresent(d = S) {
+  if (!d) return false; const c = d.cloud || {};
+  return !!(c.backupKey || c.dk || (c.grant && (c.grant.docs || []).length) || (d.me && d.me.secret) || (d.drivers || []).some(x => x && x.secret)
+    || (d.docs || []).some(x => x && x.att) || (d.ddocs || []).length || (d.glovebox || []).some(x => x && x.att) || (d.me && d.me.wallet));
+}
+function requirePin(why) {
+  if (hasPin()) return Promise.resolve(true);
+  return new Promise(res => {
+    let done = false;
+    pinSheet('Protect this with a PIN', () => { done = true; res(true); }, why || 'This keeps copies of papers and IDs. MyGarage only stores them in a profile protected by a PIN, so nobody who picks up this phone can open them.');
+    const t = setInterval(() => { if (done) return clearInterval(t); if (!$('#scrim')) { clearInterval(t); res(false); } }, 250);
+  });
+}
+function renderSecure(view) {   // existing profiles with sensitive data but no PIN (or an interrupted migration): one required step
+  const resume = SEC.pendingPin();
+  view.innerHTML = `<div class="welcome" style="max-width:440px"><div class="wlogo"><img src="logo-tile.png" alt="" width="72" height="72" style="width:72px;height:72px;border-radius:20px;border:1px solid var(--line)"></div>
+  <h1 style="font-size:24px">${resume ? 'Finish securing your profile' : 'Secure your papers'}</h1>
+  <p class="lead">${resume ? 'Securing was interrupted. Enter the <b>new PIN</b> you chose to finish — nothing has been lost.' : 'This profile keeps copies of vehicle papers, driver IDs or keys. From this version they must be protected with a PIN. Your records stay exactly as they are; they are encrypted on this phone.'}</p>
+  <form id="secf" class="card"><label class="f">${resume ? 'New PIN' : 'Choose a PIN (6–12 digits)'}<input name="a" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" required></label>
+  ${resume ? '' : '<label class="f">Repeat PIN<input name="b" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" required></label>'}
+  <button class="btn or block" id="secgo">${resume ? 'Finish' : 'Encrypt and continue'}</button><p id="secm" class="small" style="min-height:1em"></p></form>
+  ${resume ? '' : '<button class="btn ghost block" id="secbk">Make a full backup file first (recommended)</button>'}</div>`;
+  const f = $('#secf', view), m = $('#secm', view);
+  f.onsubmit = async e => {
+    e.preventDefault(); const a = f.a.value;
+    if (!resume) { if (!/^\d{6,12}$/.test(a)) return m.textContent = 'Use 6 to 12 digits'; if (/^(\d)\1+$/.test(a) || '01234567890123'.includes(a) || '98765432109876'.includes(a)) return m.textContent = 'Too easy to guess'; if (a !== f.b.value) return m.textContent = 'PINs do not match'; }
+    $('#secgo', view).disabled = true; m.textContent = 'Encrypting your records and files…';
+    try {
+      if (resume) { const d = await SEC.resumePin(a); if (!d) { $('#secgo', view).disabled = false; return m.textContent = 'That is not the new PIN'; } S = normalize(d); }
+      else await SEC.setPin(a, S);
+      toast('Done — this profile is encrypted'); render();
+    } catch (x) { $('#secgo', view).disabled = false; m.textContent = 'Could not finish — nothing was lost. Try again.'; }
+  };
+  if ($('#secbk', view)) $('#secbk', view).onclick = () => fullBackup();
+}
+/* automatic lock: after N minutes without use (and when the app comes back after N minutes in the background) */
+let lastUse = Date.now();
+['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, () => { lastUse = Date.now(); }, { passive: true, capture: true }));
+const autoLockMs = () => Math.max(1, Number((S && S.settings && S.settings.autoLock) || 5)) * 60000;
+function lockApp() { if (!SEC.active().lock || SEC.st.locked) return; save(); setTimeout(() => { SEC.lockNow(); CLOUD.refresh = ''; closeSheet(); render(); }, 50); }
+setInterval(() => { if (SEC.active().lock && !SEC.st.locked && Date.now() - lastUse > autoLockMs()) lockApp(); }, 15000);
+
 /* ---------- ROBOTIK FIX ---------- */
 const CLOUD = { token: '', uid: '', email: '', busy: false };
 try { const s = JSON.parse(sessionStorage.getItem('mg3-session') || 'null'); if (s && s.token) Object.assign(CLOUD, s); } catch (e) { }
@@ -718,8 +769,8 @@ async function refreshSession() {
 function setSession(a) {
   CLOUD.token = a.access_token; CLOUD.refresh = a.refresh_token || CLOUD.refresh; CLOUD.exp = Date.now() + (Number(a.expires_in) || 3600) * 1000;
   if (a.user) { CLOUD.uid = a.user.id; CLOUD.email = a.user.email; }
-  try { sessionStorage.setItem('mg3-session', JSON.stringify(CLOUD)); } catch (e) { }
-  if (S && !SEC.st.locked) { S.cloud = S.cloud || {}; S.cloud.session = { token: CLOUD.token, refresh: CLOUD.refresh, exp: CLOUD.exp, uid: CLOUD.uid, email: CLOUD.email }; save(); }
+  try { sessionStorage.setItem('mg3-session', JSON.stringify({ token: CLOUD.token, exp: CLOUD.exp, uid: CLOUD.uid, email: CLOUD.email })); } catch (e) { }   // never the refresh token
+  if (S && !SEC.st.locked) { S.cloud = S.cloud || {}; S.cloud.session = { token: CLOUD.token, refresh: hasPin() ? CLOUD.refresh : '', exp: CLOUD.exp, uid: CLOUD.uid, email: CLOUD.email }; save(); setTimeout(() => { try { fbFlush(); } catch (e) { } }, 800); }
 }
 async function api(path, method = 'GET', body, auth = true, retried) {
   if (!cloudOn()) throw Error('Workshop inbox is not configured yet');
@@ -956,7 +1007,7 @@ function feedbackForm(kind) {
   <label class="f" id="fbsev">How bad is it?<select name="sev"><option value="low">Small annoyance</option><option value="medium" selected>Gets in my way</option><option value="high">I can't do what I need</option><option value="critical">Lost data, money or security problem</option></select></label>
   <label class="f">Tell us what happened (required)<textarea name="text" maxlength="2000" required placeholder="What did you do, what did you expect, what happened instead?"></textarea></label>
   <label class="f">Screenshot (optional)<input name="shot" type="file" accept="image/*"></label>
-  <label class="chk"><input type="checkbox" name="contact" ${S.profile.phone ? 'checked' : ''}> You may contact me about this${S.profile.phone ? ' on ' + esc(S.profile.phone) : ''}</label>
+  ${S.profile.phone ? `<label class="chk"><input type="checkbox" name="contact"> I agree that Robotik Fix may contact me about this report on ${esc(S.profile.phone)}</label><p class="small muted" style="margin-top:-4px">Leave it unticked and your phone number is not sent.</p>` : '<input type="hidden" name="contact" value="">'}
   <details class="small muted"><summary>Technical details sent with this report</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(fbDevice(), null, 1))}</pre></details>
   <button class="btn or block" id="fbgo">Send report</button></form>
   ${(S.feedback || []).length ? `<h3>Your reports</h3><div class="menu2">${S.feedback.slice(-5).reverse().map(f => `<div class="drow"><span class="grow">${esc(f.text.slice(0, 60))}<span>${fdate(f.date)} · ${esc(f.kind)}</span></span><i class="tag ${f.status === 'sent' ? 'ok' : 'warn'}">${f.status === 'sent' ? 'Sent' : 'Waiting'}</i></div>`).join('')}</div>` : ''}`, el => {
@@ -964,9 +1015,15 @@ function feedbackForm(kind) {
     const upd = () => { sev.hidden = f.kind.value !== 'bug'; }; f.querySelectorAll('[name=kind]').forEach(r => r.onchange = upd); upd();
     f.onsubmit = async e => {
       e.preventDefault(); const text = f.text.value.trim(); if (text.length < 5) return toast('Please describe it in a few words');
-      const rec = { id: uid(), date: today(), kind: f.kind.value, severity: f.kind.value === 'bug' ? f.sev.value : null, where: f.where.value.trim().slice(0, 80), text: text.slice(0, 2000), contact: f.contact.checked ? (S.profile.phone || '') : '', device: fbDevice(), status: 'queued' };
+      const rec = { id: uid(), date: today(), kind: f.kind.value, severity: f.kind.value === 'bug' ? f.sev.value : null, where: f.where.value.trim().slice(0, 80), text: text.slice(0, 2000), contact: f.contact && f.contact.checked ? (S.profile.phone || '') : '', consent: !!(f.contact && f.contact.checked && S.profile.phone), device: fbDevice(), status: 'queued' };
       let shot = f.shot.files && f.shot.files[0];
       if (shot) { try { shot = await fbShrink(shot); } catch (err) { shot = null; } }
+      // a screenshot can show papers or IDs: if it cannot be uploaded right now it is kept encrypted (PIN profile) until it is sent
+      if (shot && !(CLOUD.token && navigator.onLine && cloudOn())) {
+        if (await requirePin('Your screenshot will wait on this phone until you are online and signed in. Screenshots can show papers, so they are only kept in a PIN-protected profile.')) {
+          rec.shot = { id: 'fbshot' + rec.id.replace(/-/g, '').slice(0, 24), pending: true }; await FILES.put(rec.shot.id, shot);
+        } else { shot = null; toast('Sending the report without the screenshot'); }
+      }
       S.feedback = (S.feedback || []).concat(rec).slice(-30); save();
       $('#fbgo', el).disabled = true; $('#fbgo', el).textContent = 'Sending…';
       const ok = await fbSend(rec, shot);
@@ -979,16 +1036,33 @@ function feedbackForm(kind) {
 function fbShrink(file) {
   return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/jpeg', .75); }; img.onerror = rej; img.src = u; });
 }
-async function fbSend(rec, shot) {   // public RPC: works signed in or not; screenshot only when signed in (private bucket)
+async function fbUpload(rec, shot) {   // private bucket, own folder; true when stored
+  if (!(shot && CLOUD.token && CLOUD.uid)) return null;
+  const path = `${CLOUD.uid}/${rec.id}.jpg`;
+  try { const r = await fetch(CFG.url.replace(/\/$/, '') + '/storage/v1/object/feedback/' + path, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CLOUD.token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: shot }); return r.ok ? path : null; } catch (e) { return null; }
+}
+async function fbSend(rec, shot) {   // public RPC: works signed in or not; the screenshot goes only when signed in
   if (!cloudOn() || !navigator.onLine) return false;
   try {
-    let path = null;
-    if (shot && CLOUD.token && CLOUD.uid) { path = `${CLOUD.uid}/${rec.id}.jpg`; try { await fetch(CFG.url.replace(/\/$/, '') + '/storage/v1/object/feedback/' + path, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CLOUD.token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: shot }).then(r => { if (!r.ok) path = null; }); } catch (e) { path = null; } }
-    const r = await api('/rest/v1/rpc/mg_feedback_submit', 'POST', { p: { client_id: rec.id, kind: rec.kind, severity: rec.severity, location: rec.where, body: rec.text, contact: rec.contact, device: rec.device, screenshot_path: path } }, !!CLOUD.token);
-    rec.status = 'sent'; rec.serverId = typeof r === 'string' ? r : (r && r.id) || ''; save(); return true;
+    if (!shot && rec.shot && rec.shot.pending) shot = await FILES.get(rec.shot.id).catch(() => null);
+    const path = await fbUpload(rec, shot);
+    const r = await api('/rest/v1/rpc/mg_feedback_submit', 'POST', { p: { client_id: rec.id, kind: rec.kind, severity: rec.severity, location: rec.where, body: rec.text, contact: rec.consent ? rec.contact : '', contact_consent: !!rec.consent, device: rec.device, screenshot_path: path } }, !!CLOUD.token);
+    rec.status = 'sent'; rec.serverId = typeof r === 'string' ? r : (r && r.id) || '';
+    if (path && rec.shot) { await FILES.del(rec.shot.id); delete rec.shot; }
+    save(); return true;
   } catch (e) { return false; }
 }
-async function fbFlush() { if (SEC.st.locked || !S || !cloudOn() || !navigator.onLine) return; for (const f of (S.feedback || []).filter(x => x.status === 'queued')) await fbSend(f, null); }
+async function fbAttachPending(rec) {   // report already sent (e.g. before signing in); its screenshot follows once possible
+  if (!(rec.shot && rec.shot.pending && CLOUD.token)) return false;
+  const shot = await FILES.get(rec.shot.id).catch(() => null); if (!shot) { delete rec.shot; save(); return false; }
+  const path = await fbUpload(rec, shot); if (!path) return false;
+  try { await api('/rest/v1/rpc/mg_feedback_attach', 'POST', { p_client_id: rec.id, p_path: path }); await FILES.del(rec.shot.id); delete rec.shot; save(); return true; } catch (e) { return false; }
+}
+async function fbFlush() {
+  if (SEC.st.locked || !S || !cloudOn() || !navigator.onLine) return;
+  for (const f of (S.feedback || []).filter(x => x.status === 'queued')) await fbSend(f, null);
+  for (const f of (S.feedback || []).filter(x => x.status === 'sent' && x.shot && x.shot.pending)) await fbAttachPending(f);
+}
 window.addEventListener('online', () => { try { fbFlush(); } catch (e) { } });
 
 /* ---------- MORE ---------- */
@@ -1176,6 +1250,6 @@ let reloading = false; const hadController = 'serviceWorker' in navigator && !!n
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-  if (SEC.active().lock && !SEC.st.locked && hiddenAt && Date.now() - hiddenAt > 5 * 60000) { try { sessionStorage.removeItem('mg3-session'); } catch (e) { } return location.reload(); }
+  if (SEC.active().lock && !SEC.st.locked && hiddenAt && Date.now() - hiddenAt > autoLockMs()) return lockApp();
   if (!SEC.st.locked && S.vehicles.length) { render(); deviceNotify(); }
 });

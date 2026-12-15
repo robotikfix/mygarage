@@ -1,6 +1,6 @@
-# Robotik MyGarage v5.2 — production deployment
+# Robotik MyGarage v5.2.1 — production deployment
 
-v5.2 adds the redesigned interface and one database migration (20, beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
+v5.2.1 is the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
 
 Everything below goes into a **separate MyGarage Supabase project**. Never use the HQ, Fleet Cloud or Partner Cloud projects. Never put the service-role key in `config.js`, the website or a phone.
 
@@ -15,12 +15,16 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 ## 1. Database
 | Project has | Run once |
 |---|---|
-| nothing (new project) | `sql/install.sql` (01–21) |
-| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–21) |
-| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–21) |
-| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20 beta feedback + 21 security hardening) |
+| nothing (new project) | `sql/install.sql` (01–22) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–22) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–22) |
+| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–22) |
+| first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` — see `docs/MIGRATION_21.md` |
+| v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22) |
 
-All four paths are tested in SIMLAB (164/164 checks each). Take a database backup before upgrading.
+All six paths are tested in SIMLAB (186/186 checks each, PostgreSQL 16 with a Supabase stand-in). Take a database backup before upgrading.
+
+Migration 22 clears any contact details already stored on beta reports, because those were collected before consent was asked. The reports themselves are kept.
 
 ### Staff, roles and the two-person rule (v4.1)
 Every sensitive action needs **two different people**. One person requests it (the maker) and another approves it (the checker). The checker needs the role shown below.
@@ -91,7 +95,16 @@ Upload all files. The pages are:
 
 All five pages share the v5.2 design system (`fonts/` must be uploaded too). The app works the same on phones, tablets and desktops; at 900 px and wider the bottom bar becomes a side rail.
 
-Phones already on v3.9 show **Update now**.
+Phones already on v3.9 show **Update now**. Since v5.2.1, a phone that already holds paper copies without a PIN opens on a short **Secure your papers** step: the owner picks a PIN and every record and file is encrypted on the phone, with nothing lost (tested from v3.0, v3.9, v4.4, v5.1 and v5.2 data).
+
+### 5b. Moving to the VPS (security headers)
+GitHub Pages cannot send HTTP headers, so the page-level frame-buster stays as a fallback. On the VPS, send the real headers:
+1. Edit `deploy/vps/security-headers.json` only if needed: it is the single source for the CSP (with `frame-ancestors 'none'`), HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, COOP/CORP and the cache rules.
+2. Generate the server file: `python3 deploy/vps/gen.py mygarage.robotikfix.com.ng <PROJECT_REF>.supabase.co`. This writes `deploy/vps/Caddyfile.mygarage` and `deploy/vps/nginx-mygarage.conf`.
+3. Install one of them (Caddy gets HTTPS certificates by itself; for nginx use certbot), reload, then check with `curl -sI https://<domain>/ | grep -i -E 'content-security|frame|strict'`.
+4. Set `MYGARAGE_ORIGIN` on the functions to the new domain, and add the domain to Supabase Auth redirect URLs.
+
+SIMLAB serves the app with exactly these headers and checks that another website cannot frame any page (`simlab/ui/headers.py`).
 
 ## 6. WhatsApp message templates (create in WhatsApp Manager, language English)
 Names and the order of `{{n}}` must match exactly. Suggested wording:
@@ -128,6 +141,10 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 
 **Paystack webhook.** The signature is checked and every charge is re-fetched from Paystack before it is recorded once (unique reference). Optionally, also restrict the webhook to Paystack's published IP addresses at your proxy or gateway.
 
+**Partner callbacks (v5.2.1).** Every callback body must also carry a unique `event_id` (callbacks without one get 400). A repeated `event_id` is acknowledged as a duplicate and changes nothing, and status changes must follow the allowed order (for example a *cancelled* referral cannot become *active* again). Rejected changes are answered `rejected_transition` and written to the audit log.
+
+**Beta feedback limits (v5.2.1).** The database itself limits reports: 10 an hour per network address for people not signed in (the address is stored only as a hash), 300 an hour across all anonymous reports, and 30 an hour per signed-in user. The count is atomic, so many reports at once cannot slip past it. Contact details are kept only when the tester ticks the consent box.
+
 **Database hardening (21).** All privileged functions refuse callers who are not signed in, except the beta-feedback form. Every SECURITY DEFINER function searches `pg_temp` last. The ledger, earnings and audit log cannot be edited, deleted or truncated.
 
 ## 6c. Data protection
@@ -136,11 +153,12 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 - Any staff member can report an incident in **admin.html**. The privacy team must notify the NDPC within 72 hours of detecting a personal-data breach. The dashboard counts down, and the incident cannot be closed until the notification is recorded.
 
 ## 7. Go-live checks
-1. Run SIMLAB (`bash simlab/run_all.sh`). All five suites must pass.
+1. Run SIMLAB (`bash simlab/run_all.sh`). Every suite must pass. Then deploy to staging and run `simlab/staging/smoke.py` with two test users (`docs/STAGING.md`).
 2. Paystack **test** keys first: pay ₦100 from a phone. Check `admin.html → Payments` shows *success*, then refund it.
 3. Send a test template to your own number (WhatsApp tab in admin shows *sent → delivered → read*).
-4. Owner + driver on two real phones: secure invite → accept → driver goes offline → papers still open → after 48 h they lock.
-5. Switch Paystack to live keys.
+4. Owner + driver on two real phones: secure invite → accept → driver sets a PIN → driver goes offline → papers still open → after 48 h they lock.
+5. Work through `docs/BETA_ACCEPTANCE.md`.
+6. Switch Paystack to live keys **only after the staging verification is signed off**. Insurance sales stay off; car hire, leasing and hotel integration stay suspended.
 
 ## Rollback
-The app keeps working offline without the cloud. To pause the cloud, set `url: ''` in `config.js`. Database changes are additive (new tables and functions). The only change to v3.9 objects is that `rc_check_event` now refuses a typed "Paid". To restore it, re-run `sql/05_connect.sql`, but that brings back finding 06.
+The app keeps working offline without the cloud. To pause the cloud, set `url: ''` in `config.js`. Database changes are additive (new tables and functions); 22 also clears beta-report contact details stored without consent, which is not reversed. Rolling the app back to v5.2 after phones have run v5.2.1 has **not been tested**; prefer fixing forward, and if you must roll back, try it on a staging phone first. The only change to v3.9 objects is that `rc_check_event` now refuses a typed "Paid". To restore it, re-run `sql/05_connect.sql`, but that brings back finding 06.

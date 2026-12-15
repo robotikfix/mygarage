@@ -92,6 +92,27 @@ burst(10, lambda i: as_user('authenticated', RID, "select mg_confirm_delivery(%s
 st, r = as_user('authenticated', RID, "select mg_confirm_delivery(%s, %s, 'X', %s)", (dl, code, f'{dl}/p.jpg'))
 check('delivery code: brute force in parallel is capped — even the right code is refused after 5 failures', sh(f"select otp_attempts >= 5 and status = 'In transit' from mg_deliveries where id = '{dl}'") == 't' and not (st == 'ok' and r[0][0] is True), (st, r))
 
+# 9. v5.2.1: 40 anonymous beta reports from ONE network address at the same moment → exactly 10 accepted (atomic limit)
+def anon_fb(i):
+    c = psycopg2.connect(DSN); c.autocommit = False
+    try:
+        with c.cursor() as cur:
+            cur.execute('set local role anon'); cur.execute("select set_config('test.uid', '', true), set_config('request.headers', %s, true)", ('{"x-forwarded-for":"197.210.9.9"}',))
+            cur.execute('select public.mg_feedback_submit(%s::jsonb)', (json.dumps({'client_id': f'burst-{i}', 'kind': 'idea', 'body': f'burst report number {i}'}),))
+        c.commit(); return 'ok'
+    except psycopg2.Error as e: c.rollback(); return 'limited' if 'Too many' in (e.diag.message_primary or '') else 'error: ' + str(e)
+out = burst(40, anon_fb)
+check('9 feedback: 40 simultaneous anonymous reports from one address → exactly 10 accepted, 30 refused, no errors', out.count('ok') == 10 and out.count('limited') == 30, out)
+out = burst(10, lambda i: as_user('anon', '', "select public.mg_feedback_submit('{\"client_id\":\"same-tap\",\"kind\":\"bug\",\"body\":\"double tap report\"}')"))
+ids = {o[1][0][0] for o in out if o[0] == 'ok'}
+check('9 feedback: the same report sent 10 times at once is stored once', len(ids) == 1 and sh("select count(*) from mg_feedback where client_id = 'same-tap'") == '1', out[:3])
+# 10. v5.2.1: a partner sends the same callback 10 times at once → applied exactly once
+sh("insert into mg_insurance_partners(id, name, kind, naicom_licence, licence_expires, adapter, checkout_url, status) values ('77777777-0000-0000-0000-000000000077', 'P', 'insurer', 'NAICOM/1', current_date + 300, 'mycover', 'https://p.example/', 'approved')")
+sh(f"insert into mg_insurance_referrals(id, owner, partner_id, product) values ('77777777-1111-0000-0000-000000000077', '{OWN}', '77777777-0000-0000-0000-000000000077', 'comprehensive')")
+out = burst(10, lambda i: as_user('service_role', '', "select public.mg_partner_callback('mycover', 'evt-dup', '77777777-1111-0000-0000-000000000077', 'policy_issued', null, 'POL-1')"))
+res = [o[1][0][0] if o[0] == 'ok' else o[1] for o in out]
+check('10 partner: the same callback 10 times at once → applied once, 9 duplicates, one audit entry', res.count('applied') == 1 and res.count('duplicate') == 9 and sh("select count(*) from mg_audit_log where entity = 'insurance_referral' and action = 'partner:policy_issued'") == '1', res)
+
 sh(f'drop database {DB}', 'postgres')
 os.makedirs(os.path.join(ROOT, 'simlab/results'), exist_ok=True)
 json.dump({'passed': sum(r['pass'] for r in RES), 'failed': sum(not r['pass'] for r in RES), 'results': RES}, open(os.path.join(ROOT, 'simlab/results/concurrency.json'), 'w'), indent=1)

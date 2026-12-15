@@ -37,10 +37,11 @@ export async function verifyCallback(env: (k: string) => string, id: PartnerId, 
   if (!secret || !sig) return false;
   return safeEqual(await hmacHex('SHA-256', secret, raw), sig.replace(/^sha256=/, '').toLowerCase());
 }
-export function parseInsuranceCallback(b: any): { referral: string; status: 'quoted' | 'policy_issued' | 'cancelled'; partner_ref?: string; policy?: string } | null {
+export function parseInsuranceCallback(b: any): { event_id: string; referral: string; status: 'quoted' | 'policy_issued' | 'cancelled'; partner_ref?: string; policy?: string } | null {
   const referral = String(b?.reference || b?.data?.reference || '');
   const st = String(b?.status || b?.data?.status || '').toLowerCase();
   const map: Record<string, 'quoted' | 'policy_issued' | 'cancelled'> = { quoted: 'quoted', active: 'policy_issued', issued: 'policy_issued', policy_issued: 'policy_issued', cancelled: 'cancelled', canceled: 'cancelled' };
-  if (!/^[0-9a-f-]{36}$/.test(referral) || !map[st]) return null;
-  return { referral, status: map[st], partner_ref: b?.id || b?.data?.id, policy: b?.policy_number || b?.data?.policy_number };
+  const event_id = String(b?.event_id || b?.data?.event_id || '');   // inside the signed body, so it cannot be swapped
+  if (!/^[0-9a-f-]{36}$/.test(referral) || !map[st] || !/^[A-Za-z0-9_.:-]{1,120}$/.test(event_id)) return null;
+  return { event_id, referral, status: map[st], partner_ref: b?.id || b?.data?.id, policy: b?.policy_number || b?.data?.policy_number };
 }

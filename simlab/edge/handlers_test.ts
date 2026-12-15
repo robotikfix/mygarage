@@ -222,15 +222,19 @@ Deno.test('insurance: checkout refused by the database until regulatory clearanc
 });
 
 Deno.test('partner-webhook: signed, fresh callback updates the referral; unsigned, unstamped or replayed refused', async () => {
-  const body = JSON.stringify({ reference: '11111111-2222-3333-4444-555555555555', status: 'active', policy_number: 'POL-9', id: 'mc_1' });
+  const body = JSON.stringify({ event_id: 'evt_001', reference: '11111111-2222-3333-4444-555555555555', status: 'active', policy_number: 'POL-9', id: 'mc_1' });
   const now = String(Math.floor(Date.now() / 1000)), old = String(Math.floor(Date.now() / 1000) - 3600);
   const req = (sig: string, ts = now) => new Request('https://x/partner-webhook?partner=mycover', { method: 'POST', body, headers: { 'x-partner-signature': sig, 'x-partner-timestamp': ts } });
   assertEquals((await H.partnerWebhook(req('00'), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401);
   assertEquals((await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401, 'signature without the timestamp refused');
   assertEquals((await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', old + '.' + body), old), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 401, 'replayed (hour-old) callback refused');
   const sc: Call[] = [];
-  const r = await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', now + '.' + body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }, sc, { mg_insurance_referral_update: null }));
-  assertEquals(r.status, 200); assertEquals(sc[0].args, { p_referral: '11111111-2222-3333-4444-555555555555', p_status: 'policy_issued', p_partner_ref: 'mc_1', p_policy: 'POL-9' });
+  const r = await H.partnerWebhook(req(await hmacHex('SHA-256', 'whs', now + '.' + body)), deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }, sc, { mg_partner_callback: 'applied' }));
+  assertEquals(r.status, 200); assertEquals(sc[0].args, { p_partner: 'mycover', p_event_id: 'evt_001', p_referral: '11111111-2222-3333-4444-555555555555', p_status: 'policy_issued', p_partner_ref: 'mc_1', p_policy: 'POL-9' });
+  assertEquals((await r.json()).outcome, 'applied');
+  const nb = JSON.stringify({ reference: '11111111-2222-3333-4444-555555555555', status: 'active' }), ts2 = String(Math.floor(Date.now() / 1000));
+  const noev = new Request('https://x/partner-webhook?partner=mycover', { method: 'POST', body: nb, headers: { 'x-partner-signature': await hmacHex('SHA-256', 'whs', ts2 + '.' + nb), 'x-partner-timestamp': ts2 } });
+  assertEquals((await H.partnerWebhook(noev, deps({ envs: { MYCOVER_WEBHOOK_SECRET: 'whs' } }))).status, 400, 'callback without a signed event id refused');
 });
 
 Deno.test('partner-verify: official links until AutoReg / inspection partners are connected', async () => {

@@ -241,8 +241,9 @@ export async function partnerWebhook(req: Request, d: Deps) {
   try {
     const ev = PT.parseInsuranceCallback(parse(raw));
     if (!ev) return json({ error: 'Unrecognised callback' }, 400);
-    await call(d.service, 'mg_insurance_referral_update', { p_referral: ev.referral, p_status: ev.status, p_partner_ref: ev.partner_ref ?? null, p_policy: ev.policy ?? null });
-    return json({ ok: true });
+    // once per event (deduplicated in the database) and only forward status moves; a rejected move is acknowledged, not retried
+    const outcome = await call(d.service, 'mg_partner_callback', { p_partner: id, p_event_id: ev.event_id, p_referral: ev.referral, p_status: ev.status, p_partner_ref: ev.partner_ref ?? null, p_policy: ev.policy ?? null });
+    return json({ ok: true, outcome });
   } catch (e) { return fail(e); }
 }
 // partner-verify: plate verification / inspection booking through approved partners, otherwise the official links

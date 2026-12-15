@@ -1,0 +1,14 @@
+PASS app_has_all_security_headers
+PASS app_works_under_header_csp
+PASS portal.html_headers
+PASS provider.html_headers
+PASS admin.html_headers
+PASS privacy.html_headers
+PASS web_pages_work_under_header_csp
+PASS framing_blocked/index.html
+PASS framing_blocked/admin.html
+PASS framing_blocked/portal.html
+PASS cache_rules
+PASS generated_configs_match_the_source
+HEADERS: 12 of 12 checks passed
+NO ERRORS

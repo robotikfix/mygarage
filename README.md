@@ -1,4 +1,31 @@
-# Robotik MyGarage v4.1 — corrective release
+# Robotik MyGarage v5.2.1 — security and beta release
+
+A free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
+Live at https://robotikfix.github.io/mygarage/
+
+v5.2.1 changes no screens and removes nothing. All 31 service modules, both looks (Calm and Colour, 50/50) and the database design are kept. It adds:
+- a **mandatory PIN** before paper copies, photos, driver papers, backup keys or restored data are kept on the phone, with a crash-safe **Secure your papers** step for existing phones;
+- no stored refresh token without a PIN; auto-lock (1–15 min) and a growing wait after wrong PINs;
+- server-side, atomic rate limits for beta reports, consent before contact details are sent, and encrypted offline screenshots;
+- partner-callback deduplication and allowed status changes;
+- VPS security headers (CSP `frame-ancestors 'none'`) generated from one file;
+- migration 22, a standalone migration 21, and two new upgrade scripts.
+
+Insurance sales stay off. No live payments until staging is signed off. Car hire, leasing and hotels stay suspended.
+
+| Document | For |
+|---|---|
+| [docs/SECURITY_ASSESSMENT_v5.2.1.md](docs/SECURITY_ASSESSMENT_v5.2.1.md) | The 14 corrections, evidence, residual risks; tested vs simulated vs external |
+| [docs/STAGING.md](docs/STAGING.md) | Staging deployment and the two-user isolation test |
+| [docs/BETA_ACCEPTANCE.md](docs/BETA_ACCEPTANCE.md) | Private beta acceptance checklist |
+| [docs/MIGRATION_21.md](docs/MIGRATION_21.md) | Standalone migration 21 for databases from the first v5.2 package |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Production deployment, upgrade scripts, VPS headers |
+| [docs/BETA.md](docs/BETA.md) | Running the private beta |
+| [simlab/results/REPORT.md](simlab/results/REPORT.md) | Test results — rerun with `bash simlab/run_all.sh` |
+
+---
+
+## Earlier: v4.1 — corrective release
 
 A free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
 Live at https://robotikfix.github.io/mygarage/

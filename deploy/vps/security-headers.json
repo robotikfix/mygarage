@@ -1,0 +1,24 @@
+{
+  "_about": "Single source of the HTTP security headers for MyGarage on a VPS (v5.2.1). gen.py turns it into Caddy and nginx config; simlab/ui/headers.py serves the app with exactly these headers and checks them in a real browser.",
+  "csp_app": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.supabase.co https://SUPABASE_HOST blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; manifest-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
+  "csp_web": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.supabase.co https://SUPABASE_HOST; connect-src 'self' https://*.supabase.co https://SUPABASE_HOST; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+  "common": {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), interest-cohort=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin"
+  },
+  "cache": {
+    "sw.js": "no-cache",
+    "index.html": "no-cache",
+    "admin.html": "no-store",
+    "provider.html": "no-store",
+    "web/admin.js": "no-store",
+    "web/provider.js": "no-store",
+    "default": "public, max-age=600"
+  },
+  "web_pages": ["portal.html", "provider.html", "admin.html", "privacy.html"]
+}

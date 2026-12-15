@@ -1,3 +1,5 @@
+0_secure_screen_for_old_unprotected_papers => True
+0_migrated_encrypted_no_loss => [True, True, 1, 1, True]
 1_migrated => ['p1', 1, True, True, ['mygarage-v3-files:p1']]
 7_injection => [['v1'], [['ok1', None]]]
 2_driver_secret_ok => True
@@ -8,7 +10,7 @@
 2_replay => ✅ Already added  This update from Musa I
 8_after_receipt => [0, 0, 'acked']
 3_wallet_file_has_plaintext => False
-3_wallet_saved => {'ver': 1, 'exp': 1797513807679, 'iat': 1797341007679, 'count': 1}
+3_wallet_saved => {'ver': 1, 'exp': 1797520190949, 'iat': 1797347390949, 'count': 1}
 3_wallet_imgs => 1
 2_after_revoke => ⚠️ Update not added  This link is not from a driver or owner linked on this phon
 2_expired_invite => ⚠️ Invite not valid  This invite has expired. Ask the owner 
@@ -16,6 +18,7 @@
 1_idb_encrypted => True
 1_locked_view => ROBOTIK MyGarage My garage  This profile
 1_wrong_pin => Wrong PIN
+1_old_pin_refused_after_change => Wrong PIN
 1_unlocked => [1, 1, True]
 4_backup_encrypted => True
 5_after_erase => [0, [], 0]

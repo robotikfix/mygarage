@@ -6,6 +6,9 @@ Run it only against a STAGING MyGarage project, never production and never the w
   export MG_EMAIL=<staging test user email> MG_PASSWORD=<their password>     # a normal (non-staff) test account
   export MG_ORIGIN=https://<where the staging app is served>                   # must equal MYGARAGE_ORIGIN on the functions
   export MG_QUOTE=<uuid of an accepted test quotation owned by that user>     # optional: Paystack test checkout
+  export MG_RATE_TEST=1                                                        # optional: proves the anonymous report limit (blocks this network's anonymous reports for 1 h)
+  export MG_EMAIL_B=<second staging test user> MG_PASSWORD_B=<their password> # v5.2.1: two-user account isolation (section 5)
+  # For section 5 to mean something, first use the staging app as user A: register a vehicle paper, turn on backup, send a report.
   python3 simlab/staging/smoke.py
 
 Only the standard library is used. Nothing here needs a service-role key or a Paystack secret: it checks the deployed system from
@@ -83,5 +86,47 @@ if tok and os.environ.get('MG_QUOTE'):
     check('second tap reuses the same checkout (no double charge)', s2 == 200 and (b2 or {}).get('authorization_url') == (b1 or {}).get('authorization_url'), (s2, b2))
     print('  → Now pay with a Paystack TEST card (4084 0840 8408 4081, any future date, CVV 408, PIN 0000, OTP 123456) and check the')
     print('    payment turns "success" once, the quotation is paid, and the control centre ledger shows one charge.')
+# 4b. v5.2.1 anonymous feedback limit cannot be dodged with forged address headers (uses up this network's anonymous quota for 1 hour)
+if os.environ.get('MG_RATE_TEST') == '1':
+    codes = []
+    for i in range(12):
+        fake = f'10.{i}.{i}.{i}'
+        s, b = req('POST', '/rest/v1/rpc/mg_feedback_submit', {'p': {'client_id': 'rl-' + uuid.uuid4().hex[:12], 'kind': 'idea', 'body': 'rate-limit smoke — please ignore', 'device': {'app': 'smoke'}}},
+                   headers={'X-Forwarded-For': fake, 'CF-Connecting-IP': fake, 'X-Real-IP': fake, 'User-Agent': f'smoke-{i}'})
+        codes.append(s)
+    check('anonymous reports are limited per real network address (forged headers ignored)', any(c >= 400 for c in codes), codes)
+
+# 5. v5.2.1 two-user account isolation: user B must not see, change or download anything of user A's
+TABLES = ['mg_profiles', 'mg_documents', 'mg_document_current', 'mg_backup_versions', 'mg_backup_index', 'mg_backup_keys', 'mg_feedback',
+          'mg_invites', 'mg_assignments', 'mg_payments', 'mg_ledger', 'mg_requests', 'mg_complaints', 'mg_reviews', 'mg_insurance_referrals',
+          'mg_workshop_docs', 'mg_garages', 'mg_audit_log', 'mg_partner_events', 'mg_rate_buckets']
+if tok and os.environ.get('MG_EMAIL_B'):
+    s, me = req('GET', '/auth/v1/user', token=tok); a_id = (me or {}).get('id', '')
+    cid = 'iso-' + uuid.uuid4().hex[:12]
+    s, fb = req('POST', '/rest/v1/rpc/mg_feedback_submit', {'p': {'client_id': cid, 'kind': 'bug', 'body': 'isolation smoke — please ignore', 'device': {'app': 'smoke'}}}, token=tok)
+    a_rows = 0
+    for t in TABLES:
+        s, b = req('GET', f'/rest/v1/{t}?select=*&limit=200', token=tok)
+        if s == 200 and isinstance(b, list): a_rows += sum(a_id in json.dumps(r) for r in b)
+    check('user A has rows of their own (so the isolation checks mean something)', a_rows >= 2, a_rows)
+    s, b = req('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['MG_EMAIL_B'], 'password': os.environ['MG_PASSWORD_B']})
+    tokb = (b or {}).get('access_token'); check('user B can sign in', bool(tokb), (s, b))
+    if tokb and a_id:
+        for t in TABLES:
+            s, b = req('GET', f'/rest/v1/{t}?select=*&limit=500', token=tokb)
+            leak = s == 200 and isinstance(b, list) and any(a_id in json.dumps(r) for r in b)
+            check(f'user B sees none of user A\'s rows in {t}', not leak, (s, str(b)[:120]))
+        fid = fb if isinstance(fb, str) else (fb or {}).get('id') if isinstance(fb, dict) else None
+        if fid:
+            s, b = req('PATCH', f'/rest/v1/mg_feedback?id=eq.{fid}', {'body': 'changed by B'}, token=tokb, headers={'Prefer': 'return=representation'})
+            check('user B cannot change user A\'s report', s >= 400 or b == [], (s, b))
+            s, b = req('DELETE', f'/rest/v1/mg_feedback?id=eq.{fid}', token=tokb, headers={'Prefer': 'return=representation'})
+            check('user B cannot delete user A\'s report', s >= 400 or b == [], (s, b))
+        for bucket in ['mg-private', 'mg-docs', 'mg-backups', 'mg-pod', 'feedback']:
+            s, b = req('POST', f'/storage/v1/object/list/{bucket}', {'prefix': a_id + '/', 'limit': 100}, token=tokb)
+            check(f'user B cannot list user A\'s files in {bucket}', s >= 400 or b == [], (s, str(b)[:120]))
+        s, b = req('POST', '/rest/v1/rpc/mg_feedback_attach', {'p_client_id': cid, 'p_path': a_id + '/x.jpg'}, token=tokb)
+        check('user B cannot attach a screenshot to user A\'s report', s >= 400 or b in (False, None), (s, b))
+
 print(f'\n{"ALL PASSED" if not FAILS else str(len(FAILS)) + " FAILED"}')
 sys.exit(1 if FAILS else 0)

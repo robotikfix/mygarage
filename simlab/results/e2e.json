@@ -1,8 +1,20 @@
 {
- "run_at": "2026-12-15 14:23:17",
- "passed": 77,
+ "run_at": "2026-12-15 16:09:28",
+ "passed": 81,
  "failed": 0,
  "results": [
+  {
+   "area": "v5.2.1 pin",
+   "test": "old records holding a paper copy without a PIN open on the required \"Secure your papers\" step",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.2.1 pin",
+   "test": "after securing: records encrypted on the phone, nothing lost",
+   "pass": true,
+   "detail": ""
+  },
   {
    "area": "baseline",
    "test": "v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)",
@@ -11,7 +23,7 @@
   },
   {
    "area": "auth",
-   "test": "owner signs in; session refresh token kept",
+   "test": "owner signs in; refresh token kept only inside the PIN-encrypted profile",
    "pass": true,
    "detail": ""
   },
@@ -66,6 +78,12 @@
   {
    "area": "invites",
    "test": "owner sends a server-issued invite on WhatsApp; only its hash is stored",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.2.1 pin",
+   "test": "driver without a PIN is not given the owner's papers (asked to set a PIN instead)",
    "pass": true,
    "detail": ""
   },
@@ -402,6 +420,12 @@
   {
    "area": "offline",
    "test": "server marks the driver's live grant revoked",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.2.1 pin",
+   "test": "restoring a backup that holds papers and the backup key asks for a PIN first",
    "pass": true,
    "detail": ""
   },

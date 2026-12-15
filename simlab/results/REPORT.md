@@ -1,37 +1,84 @@
-# SIMLAB results — Robotik MyGarage v5.2
+# SIMLAB results — Robotik MyGarage v5.2.1
 
-Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-15 16:17 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install | 164 passed, 0 failed |
-| 1. Database — v3.9 → v5.2 upgrade | 164 passed, 0 failed |
-| 1. Database — v4.0 → v5.2 upgrade | 164 passed, 0 failed |
-| 1. Database — v4.1 → v5.2 upgrade | 164 passed, 0 failed |
-| 2. Concurrency (parallel sessions) | 8 passed, 0 failed |
+| 1. Database — fresh install | 186 passed, 0 failed |
+| 1. Database — v3.9 → v5.2.1 upgrade | 186 passed, 0 failed |
+| 1. Database — v4.0 → v5.2.1 upgrade | 186 passed, 0 failed |
+| 1. Database — v4.1 → v5.2.1 upgrade | 186 passed, 0 failed |
+| 1. Database — v5.2 → v5.2.1 upgrade | 186 passed, 0 failed |
+| 1. Database — first v5.2 package (01–20) → migration 21 → v5.2.1 | 186 passed, 0 failed |
+| 2. Concurrency (parallel sessions) | 11 passed, 0 failed |
 | 3. Edge functions (Deno) | 23 passed, 0 failed |
-| 4. End-to-end (browsers + DB + functions) | 77 passed, 0 failed |
+| 4. End-to-end (browsers + DB + functions) | 81 passed, 0 failed |
 | 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
 | 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 → v5.2 | all releases upgraded without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN → v5.2.1 | all 6 releases upgraded without loss |
+| 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
+| 7. v5.2.1 installed PWA: v5.2 → v5.2.1 cache replacement | 8 of 8 checks passed |
+| 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
+
+## v5.2.1 security controls
+
+- PASS 2_pin_asked_before_copy_is_kept
+- PASS 2_refusing_keeps_no_copy
+- PASS 2_copy_kept_encrypted_after_pin
+- PASS 2_pin_cannot_be_removed_while_papers_are_kept
+- PASS 4_with_pin_refresh_token_only_inside_encrypted_profile
+- PASS 4_without_pin_refresh_token_never_written
+- PASS 3_legacy_key_without_pin_forces_secure_step
+- PASS 3_interrupted_migration_detected
+- PASS 3_wrong_pin_cannot_finish
+- PASS 3_resumed_with_no_loss
+- PASS 5_auto_lock_after_inactivity
+- PASS 5_backoff_after_5_wrong_pins_even_the_right_pin_waits
+- PASS 5_unlocks_after_the_wait
+- PASS 8_contact_consent_unticked_by_default
+- PASS 8_no_contact_without_consent
+- PASS 7_screenshot_kept_encrypted_until_sent
+- PASS 7_screenshot_survives_restart
+- PASS v5.2 installed and controlled by its service worker
+- PASS "Update now" offered
+- PASS running v5.2.1 after the update
+- PASS all v5.2 caches deleted, v5.2.1 caches in place
+- PASS unprotected paper copy → required "Secure your papers" step
+- PASS data kept and now encrypted
+- PASS offline after update: the NEW app shell opens
+- PASS offline unlock shows the records
+- PASS app_has_all_security_headers
+- PASS app_works_under_header_csp
+- PASS portal.html_headers
+- PASS provider.html_headers
+- PASS admin.html_headers
+- PASS privacy.html_headers
+- PASS web_pages_work_under_header_csp
+- PASS framing_blocked/index.html
+- PASS framing_blocked/admin.html
+- PASS framing_blocked/portal.html
+- PASS cache_rules
+- PASS generated_configs_match_the_source
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.2: 661 records, 19 photos/copies, all kept
-- PASS v3.9 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.2.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.2.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
 - PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 97, accessibility 100, best practices 100 (largest paint 2.6 s, layout shift 0.005)
-- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
-- PASS first open downloads 243 KB (JavaScript 133 KB gzip) — budget 400 KB
+- PASS First-run welcome: performance 98, accessibility 100, best practices 100 (largest paint 2.3 s, layout shift 0.005)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0.001)
+- PASS first open downloads 247 KB (JavaScript 137 KB gzip) — budget 400 KB
 
 ## Responsive
 
@@ -170,8 +217,10 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## End-to-end checks
 
+- PASS v5.2.1 pin — old records holding a paper copy without a PIN open on the required "Secure your papers" step
+- PASS v5.2.1 pin — after securing: records encrypted on the phone, nothing lost
 - PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
-- PASS auth — owner signs in; session refresh token kept
+- PASS auth — owner signs in; refresh token kept only inside the PIN-encrypted profile
 - PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 - PASS backup — one-time recovery code shown (key recovery without Robotik Fix)
 - PASS backup — backup on: version 1 + original attachment uploaded and indexed
@@ -181,6 +230,7 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS registry — insurance paper registered (version 1) with file in the private bucket
 - PASS registry — renewed paper becomes version 2; version 1 kept unchanged
 - PASS invites — owner sends a server-issued invite on WhatsApp; only its hash is stored
+- PASS v5.2.1 pin — driver without a PIN is not given the owner's papers (asked to set a PIN instead)
 - PASS invites — driver creates account and accepts → server assignment
 - PASS invites — same link refused on a second phone (globally single-use)
 - PASS offline — driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone
@@ -237,6 +287,7 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS privacy — approved erasure: login anonymised by the privacy worker, request completed
 - PASS invites — owner ends access → driver cannot renew; papers locked and wiped
 - PASS offline — server marks the driver's live grant revoked
+- PASS v5.2.1 pin — restoring a backup that holds papers and the backup key asks for a PIN first
 - PASS backup — new phone: records and original photo restored from the encrypted cloud backup
 - PASS backup — two phones back up from the same version → conflict detected, records joined, nothing lost
 - PASS backup — damaged photo in the cloud → restore refused and the phone left untouched (atomic)
@@ -258,8 +309,11 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS approvals: double approval → executed once
 - PASS backups: 6 phones commit on top of v1 at once → 1 new version, 5 conflicts
 - PASS delivery code: brute force in parallel is capped — even the right code is refused after 5 failures
+- PASS 9 feedback: 40 simultaneous anonymous reports from one address → exactly 10 accepted, 30 refused, no errors
+- PASS 9 feedback: the same report sent 10 times at once is stored once
+- PASS 10 partner: the same callback 10 times at once → applied once, 9 duplicates, one audit entry
 
-## Database checks (fresh install)
+## Database checks (fresh install; the same suite runs on every upgrade path)
 
 - PASS backup — owner cannot write into another owner's backup folder
 - PASS backup — other owner sees no backup keys, index rows or files
@@ -414,7 +468,7 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS feedback — no direct writes to the table
 - PASS feedback — staff see all reports and the summary
 - PASS feedback — triage updates status, priority and note; audited
-- PASS feedback — rate limit: at most 10 anonymous reports an hour from one device
+- PASS feedback — rate limit: at most 10 anonymous reports an hour from one network address
 - PASS hardening — every SECURITY DEFINER function has a fixed search_path with pg_temp last (or empty)
 - PASS hardening — every table in public has row-level security on
 - PASS hardening — ledger rows cannot be edited, even by the database owner
@@ -425,6 +479,28 @@ Run: 2026-12-15 14:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS hardening — not-signed-in callers cannot reach privileged functions (e.g. create a payment)
 - PASS hardening — only the feedback form and RLS helpers remain callable without signing in
 - PASS hardening — signed-in users cannot call it either
+- PASS isolation — owner A really has data in many tables (so the isolation checks mean something)
+- PASS isolation — another owner (B) sees none of owner A's rows in any table
+- PASS isolation — an unassigned driver (E) sees none of owner A's rows
+- PASS isolation — owner A sees none of owner B's rows
+- PASS isolation — a visitor who is not signed in sees no one's rows
+- PASS isolation — published reviews stay public through the view, without account ids
+- PASS rate limit — a different network address has its own allowance
+- PASS rate limit — changing the phone's user-agent does not reset the limit (server decides the bucket)
+- PASS consent — contact details are dropped without explicit consent
+- PASS consent — contact details are kept only with explicit consent
+- PASS rate limit — network addresses are stored only as hashes
+- PASS attach — screenshots cannot be attached without signing in
+- PASS attach — a screenshot path outside the user's own folder is refused
+- PASS attach — a screenshot kept on the phone is attached later to the anonymous report it belongs to
+- PASS attach — it cannot be attached twice or to someone else's report
+- PASS partner — a signed callback is applied once
+- PASS partner — the same event delivered again is ignored (deduplicated)
+- PASS partner — policy issued moves forward
+- PASS partner — an out-of-order "quoted" after the policy is rejected, not applied
+- PASS partner — a cancelled policy cannot come back
+- PASS partner — the direct update path enforces the same rules
+- PASS partner — every event and its outcome is recorded
 
 ## Edge-function checks
 

@@ -503,6 +503,7 @@ SVC.scan = el => {
     const btn = $('#sgo', el), f = $('#sf', el).files[0]; if (!f) return toast('Take a photo or choose a picture first');
     const isImg = (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name || '');
     if (!isImg && f.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
+    if (!(await requirePin())) return toast('Not saved — a PIN is needed to keep copies of papers');
     btn.disabled = true; st.textContent = 'Saving the photo…';
     let type = $('#st', el).value; const vid = $('#vp', el).value, id = uid();
     let keep = f; if (isImg) { try { keep = await shrinkBlob(f, 1800) || f; } catch (e) { keep = f; } }
@@ -731,8 +732,9 @@ function shareApp() {
   if (navigator.share) navigator.share({ title: 'Robotik MyGarage', text: t }).catch(() => { });
   else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
 }
-function inviteDriver(d) {
+async function inviteDriver(d) {
   if (!S.profile.phone) { toast('Add your phone number first so your driver can send updates back'); return go('more', 'settings'); }
+  if (!(await requirePin('Driver invites use a secret key that signs your driver\'s updates. It is only kept in a PIN-protected profile.'))) return;
   const pick = vid => {
     const v = V(vid); if (!v) return toast('Choose a vehicle for this driver');
     if (d.vehicleId !== vid) d.vehicleId = vid;
@@ -769,8 +771,9 @@ function joinAsDriver(p) {
   <p class="small muted">Only join if you know this owner and expected this invite. You can do driver's checks, log fuel, trips and accidents, and send them to ${esc(own.n || 'the owner')} on WhatsApp. ${mine ? 'Your own vehicles on this phone are kept.' : ''}</p>
   <button class="btn or block" id="jgo">Join as driver</button><button class="btn ghost block" id="jno" style="margin-top:8px">Not now</button>`, el => {
     $('#jno', el).onclick = closeSheet;
-    $('#jgo', el).onclick = () => {
+    $('#jgo', el).onclick = async () => {
       if (S.vehicles.length >= MAXV && !V(v.id)) return toast(`This phone already has ${MAXV} vehicles`);
+      if (!(await requirePin('Joining as a driver stores the owner\'s link key and papers on this phone. They are only kept in a PIN-protected profile.'))) return;
       const ex = V(v.id); if (ex) Object.assign(ex, v); else S.vehicles.push(Object.assign({ odoDate: today() }, v));
       for (const x of (p.docs || []).map(r => SEC.cleanRecord(r)).filter(Boolean)) if (!S.docs.some(y => y.id === x.id)) S.docs.push(Object.assign(x, { vehicleId: v.id, fromOwner: true }));
       if (!D(dId)) S.drivers.push({ id: dId, name: dn, phone: String(p.d.phone || '').slice(0, 30), licenceExpiry: /^\d{4}-\d{2}-\d{2}$/.test(p.d.licenceExpiry || '') ? p.d.licenceExpiry : '', vehicleId: v.id });
@@ -1152,12 +1155,12 @@ function renderLock(view) {
   const msg = $('#lmsg', view);
   if (waitUntil > Date.now()) msg.textContent = `Too many wrong tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} s.`;
   $('#lk', view).onsubmit = async e => {
-    e.preventDefault(); if (+(localStorage.getItem('mg3-wait:' + p.id) || 0) > Date.now()) return;
+    e.preventDefault(); const w = +(localStorage.getItem('mg3-wait:' + p.id) || 0); if (w > Date.now()) { msg.textContent = `Too many wrong tries. Wait ${Math.ceil((w - Date.now()) / 1000)} s.`; return; }
     $('#lgo', view).disabled = true; $('#lgo', view).textContent = 'Checking…';
     const data = await SEC.unlock($('#lpin', view).value).catch(() => null);
     if (!data && SEC.st.locked) {
       const t = (+(localStorage.getItem('mg3-tries:' + p.id) || 0)) + 1; localStorage.setItem('mg3-tries:' + p.id, t);
-      if (t >= 5) localStorage.setItem('mg3-wait:' + p.id, Date.now() + Math.min(300, 30 * 2 ** (t - 5)) * 1000);
+      if (t >= 5) localStorage.setItem('mg3-wait:' + p.id, Date.now() + Math.min(3600, 30 * 2 ** (t - 5)) * 1000);   // 30 s, 1, 2, 4, 8, 16, 32 min, then 1 h
       $('#lgo', view).disabled = false; $('#lgo', view).textContent = 'Unlock'; msg.textContent = 'Wrong PIN' + (t >= 5 ? ' — please wait before trying again' : ''); return;
     }
     localStorage.removeItem('mg3-tries:' + p.id); localStorage.removeItem('mg3-wait:' + p.id);
@@ -1176,7 +1179,8 @@ function securityCardHTML() {
   const p = SEC.active(), ps = SEC.profiles();
   return `<div class="card"><h3 style="margin-top:0">🔐 Security & profiles</h3>
   <p class="small">Profile: <b>${esc(p.name)}</b> ${p.lock ? chip('PIN on · encrypted', 'green') : chip('No PIN', 'amber')}${p.cloudUid ? ' ' + chip('Linked to cloud account', 'blue') : ''}</p>
-  <div class="grid2">${p.lock ? '<button class="btn" id="spin">Change PIN</button><button class="btn ghost" id="slock">🔒 Lock now</button><button class="btn ghost" id="sunpin">Remove PIN</button>' : '<button class="btn or" id="spin">Set a PIN (encrypts this profile)</button>'}<button class="btn ghost" id="sren">Rename profile</button></div>
+  <div class="grid2">${p.lock ? '<button class="btn" id="spin">Change PIN</button><button class="btn ghost" id="slock">Lock now</button><button class="btn ghost" id="sunpin">Remove PIN</button>' : '<button class="btn or" id="spin">Set a PIN (encrypts this profile)</button>'}<button class="btn ghost" id="sren">Rename profile</button></div>
+  ${p.lock ? `<label class="f" style="margin-top:10px">Lock automatically after<select id="salock">${[1, 2, 5, 15].map(n => `<option value="${n}" ${Number(S.settings.autoLock || 5) === n ? 'selected' : ''}>${n} minute${n > 1 ? 's' : ''} without use</option>`).join('')}</select></label>` : '<p class="small muted" style="margin-top:8px">A PIN is required before MyGarage keeps copies of papers, driver IDs or keys.</p>'}
   <div style="margin-top:10px"><b class="small">Profiles on this phone</b>${ps.map(x => `<div class="row between" style="margin-top:6px"><span>${x.lock ? '🔒' : '👤'} ${esc(x.name)}${x.id === p.id ? ' <span class="small muted">(this one)</span>' : ''}</span>${x.id === p.id ? '' : `<button class="btn ghost sm" data-swp="${x.id}">Switch</button>`}</div>`).join('')}<button class="btn ghost block" id="sadd" style="margin-top:8px">＋ Add profile</button></div></div>
   <div class="card"><h3 style="margin-top:0">💾 Backup</h3><p class="small muted">The full backup is one encrypted file with your records <b>and</b> photos, receipts and PDFs. Keep it somewhere safe (Google Drive, email to yourself). You need the backup password to restore it.${S.settings.lastFullBackup ? ' Last full backup: ' + fdate(S.settings.lastFullBackup) + '.' : ''}</p>
   <div class="grid2"><button class="btn or" id="sfull">🔐 Full backup</button><button class="btn ghost" id="srest">⬆️ Restore</button></div>
@@ -1185,8 +1189,8 @@ function securityCardHTML() {
   <div class="card"><h3 style="margin-top:0">🗑️ Erase</h3><p class="small muted">Erasing removes records, photos, files, wallet and saved sign-in from this phone. It cannot be undone.</p>
   <div class="grid2"><button class="btn ghost" id="serase" style="color:var(--red)">Erase this profile</button><button class="btn red" id="sall">Erase everything</button></div></div>`;
 }
-function pinSheet(title, after) {
-  sheet(`<h2>${title}</h2><p class="small muted">6–12 digits. If you forget it, this profile can only be erased — make a full backup first.</p><form id="ps"><label class="f">New PIN<input name="a" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><label class="f">Repeat PIN<input name="b" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><button class="btn or block">Save PIN</button></form>`, el => {
+function pinSheet(title, after, why) {
+  sheet(`<h2>${title}</h2>${why ? `<p class="small">${esc(why)}</p>` : ''}<p class="small muted">6–12 digits. If you forget it, this profile can only be erased — make a full backup first.</p><form id="ps"><label class="f">New PIN<input name="a" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><label class="f">Repeat PIN<input name="b" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label><button class="btn or block">Save PIN</button></form>`, el => {
     $('#ps', el).onsubmit = async e => { e.preventDefault(); const a = e.target.a.value, b = e.target.b.value; if (!/^\d{6,12}$/.test(a)) return toast('Use 6 to 12 digits'); if (/^(\d)\1+$/.test(a) || '01234567890123'.includes(a) || '98765432109876'.includes(a)) return toast('Too easy to guess'); if (a !== b) return toast('PINs do not match');
       e.target.querySelector('button').disabled = true; e.target.querySelector('button').textContent = 'Encrypting…';
       try { await SEC.setPin(a, S); closeSheet(); toast('PIN set — this profile is now encrypted'); after && after(); render(); } catch (x) { toast('Could not set PIN'); e.target.querySelector('button').disabled = false; } };
@@ -1214,7 +1218,8 @@ function fullBackup() {
     S.settings.lastFullBackup = today(); save(); closeSheet(); render(); toast(`Backup saved: ${Object.keys(files).length} files, ${(bytes / 1048576).toFixed(1)} MB`);
   });
 }
-function restoreFull(env) {
+async function restoreFull(env) {
+  if (!(await requirePin('A full backup can hold copies of papers and IDs. They are only kept on this phone in a PIN-protected profile.'))) return;
   passSheet('⬆️ Restore full backup', false, async (pass, m) => {
     let payload; try { payload = await SEC.decryptWithPass(pass, env); } catch (e) { throw Error('Wrong password or damaged file'); }
     if (S.vehicles.length && !confirm('Replace the records on this phone with this backup?')) return;
@@ -1226,8 +1231,9 @@ function restoreFull(env) {
 function wireSecurityCard(el) {
   const p = SEC.active();
   $('#spin', el).onclick = () => pinSheet(p.lock ? 'Change PIN' : '🔐 Set a PIN', null);
-  if ($('#slock', el)) $('#slock', el).onclick = () => { try { sessionStorage.removeItem('mg3-session'); } catch (e) { } location.reload(); };
-  if ($('#sunpin', el)) $('#sunpin', el).onclick = async () => { if (!confirm('Remove the PIN? Records and photos on this phone will no longer be encrypted.')) return; await SEC.removePin(S); toast('PIN removed'); render(); };
+  if ($('#slock', el)) $('#slock', el).onclick = () => lockApp();
+  if ($('#salock', el)) $('#salock', el).onchange = e => { S.settings.autoLock = Number(e.target.value); save(); toast('Saved'); };
+  if ($('#sunpin', el)) $('#sunpin', el).onclick = async () => { if (sensitivePresent()) return toast('This profile keeps copies of papers, IDs or keys, so the PIN must stay on'); if (!confirm('Remove the PIN? Records and photos on this phone will no longer be encrypted.')) return; await SEC.removePin(S); toast('PIN removed'); render(); };
   $('#sren', el).onclick = () => { const n = prompt('Profile name', p.name); if (!n) return; const ps = SEC.profiles(); ps.find(x => x.id === p.id).name = n.trim().slice(0, 40); SEC.saveProfiles(ps); render(); };
   $$('[data-swp]', el).forEach(b => b.onclick = () => SEC.setActive(b.dataset.swp));
   $('#sadd', el).onclick = () => newProfile();

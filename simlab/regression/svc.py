@@ -1,6 +1,7 @@
 # SIMLAB v3.9 regression suite (kept unchanged for v4.0): svc
 import sys
 from playwright.sync_api import sync_playwright
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _pin import pin, unlock
 import http.server, threading, functools
 H=functools.partial(http.server.SimpleHTTPRequestHandler, directory=__import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', '..'))); H.log_message=lambda *a:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',8768),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -20,7 +21,8 @@ with sync_playwright() as p:
      S.orders.push({id:uid(),vehicleId:v.id,kind:'Part',title:'Front brake pads',status:'Quoted',amount:38000,supplier:'Robotik Fix',date:today()});
      S.ddocs.push({id:uid(),driverId:d.id,type:'Guarantor form',ref:'G-12'});
      S.garages.push({id:uid(),name:'Mama Tunde Vulcanizer',phone:'0802',area:'Ikate',rating:'★★★★'});
-     S.settings.lastPopup=today();save();location.reload();}""")
+     S.settings.lastPopup=today();save();}""")
+    pg.evaluate("async()=>{await SEC.setPin('482915',S);location.reload()}"); pg.wait_for_timeout(1200); unlock(pg)
     pg.wait_for_timeout(900)
     pg.screenshot(path='/tmp/s-home.png', full_page=True)
     pg.evaluate("go('more')"); pg.wait_for_timeout(200); pg.screenshot(path='/tmp/s-all.png', full_page=True)

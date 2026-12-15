@@ -1,5 +1,7 @@
+PASS v5.2.1 pin — old records holding a paper copy without a PIN open on the required "Secure your papers" step
+PASS v5.2.1 pin — after securing: records encrypted on the phone, nothing lost
 PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
-PASS auth — owner signs in; session refresh token kept
+PASS auth — owner signs in; refresh token kept only inside the PIN-encrypted profile
 PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 PASS backup — one-time recovery code shown (key recovery without Robotik Fix)
 PASS backup — backup on: version 1 + original attachment uploaded and indexed
@@ -20,6 +22,7 @@ Active driver links
 
 None yet.
 PASS invites — owner sends a server-issued invite on WhatsApp; only its hash is stored
+PASS v5.2.1 pin — driver without a PIN is not given the owner's papers (asked to set a PIN instead)
 PASS invites — driver creates account and accepts → server assignment
 PASS invites — same link refused on a second phone (globally single-use)
 PASS offline — driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone
@@ -76,6 +79,7 @@ PASS privacy — customer downloads all their data (server + phone) in one file
 PASS privacy — approved erasure: login anonymised by the privacy worker, request completed
 PASS invites — owner ends access → driver cannot renew; papers locked and wiped
 PASS offline — server marks the driver's live grant revoked
+PASS v5.2.1 pin — restoring a backup that holds papers and the backup key asks for a PIN first
 PASS backup — new phone: records and original photo restored from the encrypted cloud backup
 PASS backup — two phones back up from the same version → conflict detected, records joined, nothing lost
 PASS backup — damaged photo in the cloud → restore refused and the phone left untouched (atomic)
@@ -87,4 +91,4 @@ PASS caching — admin and provider pages are never stored on the device
 PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 PASS quality — no JavaScript errors in any browser
 
-E2E: 77 passed, 0 failed
+E2E: 81 passed, 0 failed

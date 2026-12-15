@@ -1,4 +1,27 @@
-# Robotik MyGarage v5.2 — UI/UX transformation: status of the 20 requirements
+# Robotik MyGarage v5.2.1 — security and beta release: status
+
+| # | Correction | Status | Where |
+|---|---|---|---|
+| 1 | Version 5.2.1 everywhere (app, service worker, caches, asset versions) | Implemented | `app.js`, `sw.js`, `*.html` |
+| 2 | Mandatory PIN before sensitive documents are kept | Implemented | `app.js` (`requirePin`, `renderSecure`), `services.js`, `cloud.js` |
+| 3 | Secure migration of unprotected profiles, no data loss | Implemented | `security.js` (`setPin`, `resumePin`) |
+| 4 | No stored unprotected refresh tokens or keys | Implemented | `app.js` (`setSession`, `save`) |
+| 5 | Auto-lock and wrong-PIN throttling | Implemented | `app.js`, `services.js` |
+| 6 | Server-side atomic anonymous feedback limit | Implemented | `sql/22_beta_security.sql` |
+| 7 | Offline screenshots kept encrypted until sent | Implemented | `app.js` (`fbFlush`), `mg_feedback_attach` |
+| 8 | Explicit consent for contact details | Implemented | `app.js`, `sql/22` |
+| 9 | Partner webhook deduplication and valid transitions | Implemented | `sql/22`, `supabase/functions/_shared` |
+| 10 | VPS HTTP security headers | Prepared — goes live with the VPS | `deploy/vps/` |
+| 11 | Standalone migration 21 documented | Done | `sql/migration_21_standalone.sql`, `docs/MIGRATION_21.md` |
+| 12 | Direct v5.2 → v5.2.1 upgrade tests incl. installed PWA | Done | `simlab/ui/pwa_upgrade.py`, DB paths E and F |
+| 13 | All SIMLAB tests + new security tests | Done | `simlab/results/REPORT.md` |
+| 14 | Staging deployment and two-user isolation | Prepared — needs a staging project | `docs/STAGING.md`, `simlab/staging/smoke.py` |
+
+External dependencies and what remains to prove on staging: `docs/SECURITY_ASSESSMENT_v5.2.1.md` § 5 and `docs/BETA_ACCEPTANCE.md`.
+
+---
+
+## Earlier: Robotik MyGarage v5.2 — UI/UX transformation: status of the 20 requirements
 
 v5.2 is built on v4.1, v5.0 and v5.1. No v4.1 database table, security control, API integration, payment rule or customer record was changed. The only database change is one added migration (20, beta feedback). **Insurance sales stay OFF. Car hire, leasing and hotels remain suspended.**
 

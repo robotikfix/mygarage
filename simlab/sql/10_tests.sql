@@ -432,7 +432,7 @@ select simlab.ok('20 feedback', 'staff see all reports and the summary', (select
 select public.mg_feedback_update(simlab.get('fb1')::uuid, 'triaged', 'p2', 'Dev team', 'Reproduced on Android');
 select simlab.ok('20 feedback', 'triage updates status, priority and note; audited', (select status = 'triaged' and priority = 'p2' from public.mg_feedback where id = simlab.get('fb1')::uuid) and exists (select 1 from public.mg_audit_log where entity = 'feedback' and action = 'status:triaged'));
 reset role; set role anon; select set_config('test.uid', '', false);
-select simlab.fails('20 feedback', 'rate limit: at most 10 anonymous reports an hour from one device', $q$select public.mg_feedback_submit(jsonb_build_object('client_id', 'r-' || g, 'kind', 'idea', 'body', 'flood test number ' || g, 'device', '{"ua":"Flood UA"}'::jsonb)) from generate_series(1, 11) g$q$, 'Too many');
+select simlab.fails('20 feedback', 'rate limit: at most 10 anonymous reports an hour from one network address', $q$select public.mg_feedback_submit(jsonb_build_object('client_id', 'r-' || g, 'kind', 'idea', 'body', 'flood test number ' || g, 'device', '{"ua":"Flood UA"}'::jsonb)) from generate_series(1, 11) g$q$, 'Too many');
 reset role;
 
 -- ===== 21 security hardening (v5.2 review) =====
@@ -455,6 +455,70 @@ select simlab.ok('21 hardening', 'only the feedback form and RLS helpers remain 
   <@ array['mg_doc_visible', 'mg_feedback_submit', 'mg_has_role', 'mg_is_assigned', 'mg_is_provider_member', 'mg_is_staff', 'mg_my_roles', 'mg_provider_compliant']);
 set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
 select simlab.fails('21 hardening', 'signed-in users cannot call it either', $q$select public.mg_setting('insurance_sales')$q$, 'permission');
+reset role;
+
+-- ===== 22 v5.2.1 two-user isolation (every table with an owner/user column, checked as unrelated users) =====
+reset role;
+create or replace function simlab.isolation(victim uuid) returns text[] language plpgsql as $f$
+declare r record; n bigint; out text[] := '{}';
+begin
+  for r in select c.relname as t, a.attname as col from pg_class c join pg_namespace s on s.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid
+           where s.nspname = 'public' and c.relkind in ('r', 'v') and a.attnum > 0 and not a.attisdropped
+             and a.attname in ('owner', 'user_id', 'customer_id', 'created_by', 'driver_user', 'recipient_user', 'requested_by', 'maker')
+             and has_table_privilege(current_user, c.oid, 'select') loop
+    execute format('select count(*) from public.%I where %I = $1', r.t, r.col) into n using victim;
+    if n > 0 then out := out || (r.t || '.' || r.col || '=' || n); end if;
+  end loop;
+  return out;
+end $f$;
+grant usage on schema simlab to authenticated, anon; grant execute on function simlab.isolation(uuid) to authenticated, anon;
+select simlab.ok('22 isolation', 'owner A really has data in many tables (so the isolation checks mean something)', (select count(*) >= 8 from unnest(simlab.isolation('a0000000-0000-0000-0000-00000000000a'))));
+set role authenticated; select set_config('test.uid', 'b0000000-0000-0000-0000-00000000000b', false);
+select simlab.ok('22 isolation', 'another owner (B) sees none of owner A''s rows in any table', simlab.isolation('a0000000-0000-0000-0000-00000000000a') = '{}');
+select set_config('test.uid', 'e0000000-0000-0000-0000-00000000000e', false);
+select simlab.ok('22 isolation', 'an unassigned driver (E) sees none of owner A''s rows', simlab.isolation('a0000000-0000-0000-0000-00000000000a') = '{}');
+select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.ok('22 isolation', 'owner A sees none of owner B''s rows', simlab.isolation('b0000000-0000-0000-0000-00000000000b') = '{}');
+reset role; set role anon; select set_config('test.uid', '', false);
+select simlab.ok('22 isolation', 'a visitor who is not signed in sees no one''s rows', simlab.isolation('a0000000-0000-0000-0000-00000000000a') = '{}' and simlab.isolation('b0000000-0000-0000-0000-00000000000b') = '{}');
+select simlab.ok('22 isolation', 'published reviews stay public through the view, without account ids', exists (select 1 from public.mg_public_reviews) and not exists (select 1 from information_schema.columns where table_name = 'mg_public_reviews' and column_name = 'owner'));
+reset role;
+
+-- ===== 22 v5.2.1 beta security =====
+reset role; set role anon; select set_config('test.uid', '', false);
+select set_config('request.headers', '{"x-forwarded-for":"41.58.200.7, 10.0.0.1"}', false);
+select simlab.ok('22 rate limit', 'a different network address has its own allowance', public.mg_feedback_submit('{"client_id":"ip2-1","kind":"idea","body":"from another address","device":{"ua":"Flood UA"}}') is not null);
+select simlab.fails('22 rate limit', 'changing the phone''s user-agent does not reset the limit (server decides the bucket)', $q$select public.mg_feedback_submit(jsonb_build_object('client_id', 'ua-' || g, 'kind', 'idea', 'body', 'rotate ua ' || g, 'device', jsonb_build_object('ua', 'UA ' || g))) from generate_series(1, 10) g$q$, 'Too many');
+select set_config('request.headers', '{"x-forwarded-for":"102.89.3.3"}', false);
+select simlab.set('cons1', public.mg_feedback_submit('{"client_id":"cons-1","kind":"bug","body":"no consent given here","contact":"08031234567"}')::text);
+select simlab.set('cons2', public.mg_feedback_submit('{"client_id":"cons-2","kind":"bug","body":"consent given here","contact":"08031234567","contact_consent":true}')::text);
+reset role;
+select simlab.ok('22 consent', 'contact details are dropped without explicit consent', (select contact is null and not contact_consent from public.mg_feedback where id = simlab.get('cons1')::uuid));
+select simlab.ok('22 consent', 'contact details are kept only with explicit consent', (select contact = '08031234567' and contact_consent from public.mg_feedback where id = simlab.get('cons2')::uuid));
+select simlab.ok('22 rate limit', 'network addresses are stored only as hashes', not exists (select 1 from public.mg_rate_buckets where bucket like '%41.58%' or bucket like '%102.89%') and exists (select 1 from public.mg_rate_buckets where bucket like 'fb:anon:%' and length(bucket) > 60));
+select set_config('request.headers', '', false);
+set role anon;
+select simlab.fails('22 attach', 'screenshots cannot be attached without signing in', $q$select public.mg_feedback_attach('cons-1', 'a0000000-0000-0000-0000-00000000000a/x.jpg')$q$, 'permission');
+reset role; set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.fails('22 attach', 'a screenshot path outside the user''s own folder is refused', $q$select public.mg_feedback_attach('cons-1', 'd0000000-0000-0000-0000-00000000000d/x.jpg')$q$, 'own folder');
+select simlab.ok('22 attach', 'a screenshot kept on the phone is attached later to the anonymous report it belongs to', public.mg_feedback_attach('cons-1', 'a0000000-0000-0000-0000-00000000000a/cons-1.jpg'));
+select simlab.ok('22 attach', 'it cannot be attached twice or to someone else''s report', not public.mg_feedback_attach('cons-1', 'a0000000-0000-0000-0000-00000000000a/again.jpg'));
+reset role;
+-- partner callbacks
+insert into public.mg_insurance_partners(id, name, kind, naicom_licence, licence_expires, adapter, checkout_url, status) values ('77777777-0000-0000-0000-000000000077', 'Simlab Insurer', 'insurer', 'NAICOM/SIM/1', current_date + 365, 'mycover', 'https://pay.partner.example/', 'approved') on conflict do nothing;
+insert into public.mg_insurance_referrals(id, owner, partner_id, product, status) values ('77777777-1111-0000-0000-000000000077', 'a0000000-0000-0000-0000-00000000000a', '77777777-0000-0000-0000-000000000077', 'comprehensive', 'referred') on conflict do nothing;
+select set_config('test.uid', '', false); select set_config('test.role', 'service_role', false);
+select simlab.ok('22 partner', 'a signed callback is applied once', public.mg_partner_callback('mycover', 'evt-1', '77777777-1111-0000-0000-000000000077', 'quoted', 'mc-1', null) = 'applied');
+select simlab.ok('22 partner', 'the same event delivered again is ignored (deduplicated)', public.mg_partner_callback('mycover', 'evt-1', '77777777-1111-0000-0000-000000000077', 'cancelled', null, null) = 'duplicate'
+  and (select status from public.mg_insurance_referrals where id = '77777777-1111-0000-0000-000000000077') = 'quoted');
+select simlab.ok('22 partner', 'policy issued moves forward', public.mg_partner_callback('mycover', 'evt-2', '77777777-1111-0000-0000-000000000077', 'policy_issued', null, 'POL-1') = 'applied');
+select simlab.ok('22 partner', 'an out-of-order "quoted" after the policy is rejected, not applied', public.mg_partner_callback('mycover', 'evt-3', '77777777-1111-0000-0000-000000000077', 'quoted', null, null) = 'rejected_transition'
+  and (select status from public.mg_insurance_referrals where id = '77777777-1111-0000-0000-000000000077') = 'policy_issued');
+select simlab.ok('22 partner', 'a cancelled policy cannot come back', public.mg_partner_callback('mycover', 'evt-4', '77777777-1111-0000-0000-000000000077', 'cancelled', null, null) = 'applied'
+  and public.mg_partner_callback('mycover', 'evt-5', '77777777-1111-0000-0000-000000000077', 'policy_issued', null, null) = 'rejected_transition');
+select simlab.fails('22 partner', 'the direct update path enforces the same rules', $q$select public.mg_insurance_referral_update('77777777-1111-0000-0000-000000000077', 'quoted', null, null)$q$, 'Invalid status change');
+select simlab.ok('22 partner', 'every event and its outcome is recorded', (select count(*) = 5 from public.mg_partner_events where partner = 'mycover'));
+select set_config('test.role', '', false);
 reset role;
 \o
 \pset format aligned

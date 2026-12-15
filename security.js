@@ -51,7 +51,7 @@ const SEC = (() => {
   const newSecret = () => b64u(rnd(32));
 
   /* ---------- session state for the active profile ---------- */
-  const st = { key: null, locked: false, pending: null, saving: false };
+  const st = { key: null, kid: '', keys: {}, locked: false, pending: null, saving: false };
   function envelope(raw) { try { const o = JSON.parse(raw); return o && o.enc === 1 && o.iv && o.ct ? o : null; } catch (e) { return null; } }
   function isLockedAtStart() { const p = active(); if (!p.lock) return false; const raw = localStorage.getItem(storageKey()); return !!(raw && envelope(raw)) || !!p.lock; }
   st.locked = isLockedAtStart();
@@ -60,28 +60,53 @@ const SEC = (() => {
     try { while (st.pending) { const o = st.pending; st.pending = null; const e = await encJSON(st.key, o); localStorage.setItem(key, JSON.stringify(Object.assign({ enc: 1 }, e))); } }
     catch (e) { console.error(e); } finally { st.saving = false; }
   }
+  async function keyFor(L, pin, id) { const key = await pinKey(pin, ub64(L.salt), L.iter); try { if (td.decode(await decBytes(key, L.check)) !== 'mygarage-ok:' + id) return null; } catch (e) { return null; } return key; }
   async function unlock(pin) {
     const p = active(), L = p.lock; if (!L) return null;
-    const key = await pinKey(pin, ub64(L.salt), L.iter);
-    try { const chk = td.decode(await decBytes(key, L.check)); if (chk !== 'mygarage-ok:' + p.id) throw 0; } catch (e) { return null; }
+    const key = await keyFor(L, pin, p.id); if (!key) return null;
     const raw = localStorage.getItem(storageKey()), env = raw && envelope(raw);
     const data = env ? await decJSON(key, env) : (raw ? JSON.parse(raw) : null);
-    st.key = key; st.locked = false; try { sessionStorage.setItem('mg3-unlocked', p.id); } catch (e) { }
+    st.key = key; st.kid = L.kid || ''; st.keys = { [st.kid]: key }; st.locked = false; try { sessionStorage.setItem('mg3-unlocked', p.id); } catch (e) { }
     return data;
   }
+  /* v5.2.1 crash-safe PIN set / change / migration of an unencrypted profile:
+     1) the new lock is written as lockNext (the old state stays valid)   2) the encrypted records are staged under ':next'
+     3) every file is re-sealed with the new key (files say which key sealed them)   4) commit: records + lock switch, staging removed.
+     If the phone dies or the tab closes in between, nothing is lost: the next start asks for the NEW PIN and finishes. */
   async function setPin(pin, data) {
-    const p = active(), salt = rnd(16), key = await pinKey(pin, salt);
+    const p = active(), salt = rnd(16), key = await pinKey(pin, salt), kid = b64u(rnd(6));
     const check = await encBytes(key, te.encode('mygarage-ok:' + p.id));
-    // re-encrypt every attachment with the new key
-    await reencryptFiles(st.key, key);
-    const ps = profiles(), me = ps.find(x => x.id === p.id); me.lock = { salt: b64(salt), iter: ITER, check }; saveProfiles(ps);
-    st.key = key; const e = await encJSON(key, data); localStorage.setItem(storageKey(), JSON.stringify(Object.assign({ enc: 1 }, e)));
+    let ps = profiles(), me = ps.find(x => x.id === p.id); me.lockNext = { salt: b64(salt), iter: ITER, check, kid }; saveProfiles(ps);
+    await finishPin(key, kid, data);
+  }
+  async function finishPin(key, kid, data) {
+    const p = active();
+    const e = await encJSON(key, data); localStorage.setItem(storageKey() + ':next', JSON.stringify(Object.assign({ enc: 1 }, e)));
+    st.keys[kid] = key;
+    for (const k of await FILESTORE.keys()) { const v = await tx('readonly', s => s.get(k)); if (v && v.enc && v.kid === kid) continue; const blob = await openBlob(st.key, v); const nv = await sealBlob(key, blob, kid); await tx('readwrite', s => s.put(nv, k)); }
+    localStorage.setItem(storageKey(), localStorage.getItem(storageKey() + ':next'));
+    const ps = profiles(), me = ps.find(x => x.id === p.id); me.lock = me.lockNext; delete me.lockNext; saveProfiles(ps);
+    localStorage.removeItem(storageKey() + ':next');
+    st.key = key; st.kid = kid; st.keys = { [kid]: key }; st.locked = false;
+  }
+  // an interrupted migration: the NEW PIN completes it (records come from the staged copy, which is complete)
+  const pendingPin = () => !!active().lockNext;
+  async function resumePin(pin) {
+    const p = active(), L = p.lockNext; if (!L) return null;
+    const key = await keyFor(L, pin, p.id); if (!key) return null;
+    const staged = envelope(localStorage.getItem(storageKey() + ':next') || '');
+    let data = staged ? await decJSON(key, staged) : null;
+    if (!data) { const raw = localStorage.getItem(storageKey()), env = raw && envelope(raw); if (env && p.lock) return null; data = raw ? JSON.parse(raw) : null; }
+    if (p.lock && !st.key) return null;           // changing an existing PIN: unlock with the old PIN first, then the new one
+    await finishPin(key, L.kid, data);
+    return data;
   }
   async function removePin(data) {
     await reencryptFiles(st.key, null);
     const ps = profiles(), me = ps.find(x => x.id === active().id); delete me.lock; saveProfiles(ps);
-    st.key = null; localStorage.setItem(storageKey(), JSON.stringify(data));
+    st.key = null; st.kid = ''; st.keys = {}; localStorage.setItem(storageKey(), JSON.stringify(data));
   }
+  function lockNow() { st.key = null; st.keys = {}; st.locked = true; try { sessionStorage.removeItem('mg3-session'); sessionStorage.removeItem('mg3-unlocked'); } catch (e) { } }
 
   /* ---------- attachment store (per profile, encrypted when PIN is set) ---------- */
   let dbp = null;
@@ -106,8 +131,9 @@ const SEC = (() => {
     return dbp;
   }
   const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('files', mode); const q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
-  async function sealBlob(key, blob) { if (!key) return blob; const e = await encBytes(key, await blob.arrayBuffer()); return { enc: 1, type: blob.type || 'application/octet-stream', iv: e.iv, ct: e.ct }; }
-  async function openBlob(key, v) { if (!v || !v.enc) return v; if (!key) throw Error('Locked'); return new Blob([await decBytes(key, v)], { type: v.type }); }
+  // v5.2.1: sealed files carry the id of the PIN key that sealed them (kid), so an interrupted PIN migration can be resumed
+  async function sealBlob(key, blob, kid) { if (!key) return blob; const e = await encBytes(key, await blob.arrayBuffer()); return { enc: 1, kid: kid || st.kid || '', type: blob.type || 'application/octet-stream', iv: e.iv, ct: e.ct }; }
+  async function openBlob(key, v) { if (!v || !v.enc) return v; const k = v.kid && st.keys[v.kid] ? st.keys[v.kid] : key; if (!k) throw Error('Locked'); return new Blob([await decBytes(k, v)], { type: v.type }); }
   const FILESTORE = {
     async put(id, blob) { if (!ID_RE.test(id)) throw Error('Bad file id'); const v = await sealBlob(st.key, blob); return tx('readwrite', s => s.put(v, id)); },
     async get(id) { if (!ID_RE.test(id)) return null; return openBlob(st.key, await tx('readonly', s => s.get(id))); },
@@ -197,7 +223,7 @@ const SEC = (() => {
   const b64ToBlob = (s, type) => new Blob([ub64(s)], { type });
 
   return {
-    ID_RE, profiles, active, saveProfiles, setActive, storageKey, filesDb, st, unlock, setPin, removePin, persist, envelope,
+    ID_RE, profiles, active, saveProfiles, setActive, storageKey, filesDb, st, unlock, setPin, removePin, persist, envelope, pendingPin, resumePin, lockNow,
     FILESTORE, eraseProfile, eraseEverything, cleanData, cleanRecord, cleanObj, signLink, readSigned, b64e, b64d, newSecret,
     walletKey, encJSON, decJSON, encryptWithPass, decryptWithPass, blobToB64, b64ToBlob, hmac
   };

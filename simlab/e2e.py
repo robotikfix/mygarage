@@ -63,6 +63,14 @@ SEED = """async()=>{localStorage.setItem('robotik-mygarage-v3', JSON.stringify({
   drivers:[{id:'d1',name:'Musa Ibrahim',phone:'08031112222',vehicleId:'v1'}],docs:[{id:'doc1',vehicleId:'v1',type:'Insurance (Comprehensive)',issuer:'AXA Mansard',ref:'POL-77',issueDate:'2025-12-01',expiry:'2026-11-30',att:{id:'f1',name:'ins.png',type:'image/png',size:70}}],fuel:[],trips:[],maint:[],expenses:[],settings:{lastPopup:'2099-01-01',wlOff:true}}));
   const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,30,20);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   await new Promise(res=>{const r=indexedDB.open('mygarage-v3-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>{const t=r.result.transaction('files','readwrite');t.objectStore('files').put(blob,'f1');t.oncomplete=()=>{r.result.close();res()}};});}"""
+# v5.2.1: paper copies, keys and offline papers are only kept in PIN-protected profiles — the flows answer the app's PIN steps
+def secure(pg, code):   # the required "Secure your papers" step for profiles that already held paper copies without a PIN
+    if pg.query_selector('#secf'): pg.fill('#secf [name=a]', code); pg.fill('#secf [name=b]', code); pg.click('#secgo'); pg.wait_for_timeout(3500)
+def pin(pg, code):      # "Protect this with a PIN" sheet
+    pg.wait_for_timeout(400)
+    if pg.query_selector('#ps'): pg.fill('#ps [name=a]', code); pg.fill('#ps [name=b]', code); pg.click('#ps button'); pg.wait_for_timeout(3500)
+def unlock(pg, code):
+    if pg.query_selector('#lpin'): pg.fill('#lpin', code); pg.click('#lgo'); pg.wait_for_timeout(2500)
 def sign_in_app(pg, email):
     pg.evaluate("closeSheet()"); pg.evaluate("go('fix','account')"); pg.wait_for_timeout(300)
     pg.fill('#lf [name=email]', email); pg.fill('#lf [name=password]', 'Simlab-pass-123'); pg.click('#lf button.or'); pg.wait_for_timeout(900)
@@ -77,9 +85,12 @@ try:
     b = p.chromium.launch()
     # ---------- owner: v3.9 data upgrades in place, signs in, turns on automatic encrypted backup ----------
     octx, own, oq = mk(b, 'OWNER'); own.goto(GW + '/manifest.webmanifest'); own.evaluate(SEED); own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
+    check('v5.2.1 pin', 'old records holding a paper copy without a PIN open on the required "Secure your papers" step', own.is_visible('#secf'))
+    secure(own, '480213')
+    check('v5.2.1 pin', 'after securing: records encrypted on the phone, nothing lost', own.evaluate("(async()=>[localStorage.getItem(SEC.storageKey()).startsWith('{\"enc\":1'), S.vehicles.length, S.docs.length, !!(await FILES.get('f1'))])()") == [True, 1, 1, True])
     check('baseline', 'v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 31, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
     sign_in_app(own, 'owner@simlab.ng')
-    check('auth', 'owner signs in; session refresh token kept', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
+    check('auth', 'owner signs in; refresh token kept only inside the PIN-encrypted profile', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
     cloud_tab(own, 'acct')
     own.fill('#waf [name=ph]', '08030000001'); own.check('#waf [name=ok]'); own.click('#waf button'); own.wait_for_timeout(600)
     check('5 whatsapp', 'owner opts in to WhatsApp alerts (consent stored with time)', psql("select whatsapp_opt_in and opt_in_at is not null from mg_profiles where phone='2348030000001'") == 't')
@@ -107,6 +118,9 @@ try:
     check('2 invites', 'owner sends a server-issued invite on WhatsApp; only its hash is stored', psql("select count(*) from mg_invites where used_at is null") == '1' and link.split('=')[-1] not in psql("select token_hash from mg_invites"))
     dctx, drv, dq = mk(b, 'DRIVER'); drv.goto(link); drv.wait_for_timeout(1200)
     drv.fill('#jf [name=email]', 'musa@simlab.ng'); drv.fill('#jf [name=password]', 'Simlab-pass-123'); drv.click('#jf button.or'); drv.wait_for_timeout(2500)
+    drv.evaluate("closeSheet();go('svc','wallet')"); drv.wait_for_timeout(600)
+    check('v5.2.1 pin', 'driver without a PIN is not given the owner\'s papers (asked to set a PIN instead)', drv.is_visible('#gpin') and drv.evaluate("!S.cloud.dk && !(S.cloud.grant && S.cloud.grant.docs && S.cloud.grant.docs.length)"))
+    drv.click('#gpin'); pin(drv, '730561'); drv.wait_for_timeout(2500)
     check('2 invites', 'driver creates account and accepts → server assignment', psql("select count(*) from mg_assignments where status='active'") == '1' and drv.evaluate("!!(S.me && S.me.server && S.me.asg)"))
     xctx, other, _ = mk(b, 'INTRUDER'); other.goto(link); other.wait_for_timeout(900)
     other.fill('#jf [name=email]', 'intruder@simlab.ng'); other.fill('#jf [name=password]', 'Simlab-pass-123'); other.click('#jf button.or'); other.wait_for_timeout(1800)
@@ -206,7 +220,7 @@ try:
     ev = json.dumps({'event': 'charge.success', 'data': {'reference': ref, 'amount': 1}}).encode()
     s, _ = http('POST', '/functions/v1/paystack-webhook', ev, {'x-paystack-signature': hmac.new(PS_SECRET.encode(), ev, hashlib.sha512).hexdigest()})
     check('9 commerce', 'signed Paystack webhook (re-verified with Paystack) marks paid; ledger + receipt', s == 200 and psql("select status from mg_payments where reference='%s'" % ref) == 'success' and psql("select status from mg_quotations") == 'Paid' and psql("select sum(amount_kobo) from mg_ledger") == '2687500')
-    own.goto(GW + '/index.html#paid'); own.wait_for_timeout(1500)
+    own.goto(GW + '/index.html#paid'); own.wait_for_timeout(1500); unlock(own, '480213'); own.wait_for_timeout(1500)
     check('9 commerce', 'back from checkout the app opens Bookings & pay with the paid status', 'success' in own.inner_text('#cb'))
     check('9 commerce', 'forged Paystack webhook rejected', http('POST', '/functions/v1/paystack-webhook', ev, {'x-paystack-signature': 'ab' * 64})[0] == 401)
     sq.extend(['5000', 'Balancing partly done']); stf.click('[data-k=pay]'); stf.wait_for_timeout(1000); stf.click('[data-rf]'); stf.wait_for_timeout(1500)
@@ -222,7 +236,7 @@ try:
     s, r = cron('reconcile'); check('9 commerce', 'hourly reconcile job runs (settlement import)', s == 200, r)
 
     # ---------- 6/8 complaint → provider answer → decision ----------
-    own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
+    own.goto(GW + '/index.html'); own.wait_for_timeout(1200); unlock(own, '480213')
     cloud_tab(own, 'book'); own.click('[data-cpl]'); own.wait_for_timeout(500)
     own.select_option('#cpf [name=c]', 'Poor workmanship'); own.fill('#cpf [name=d]', 'Steering wheel is still off-centre after the alignment.'); own.fill('#cpf [name=o]', 'Redo the alignment'); own.click('#cpf button'); own.wait_for_timeout(1200)
     check('8 complaints', 'customer reports a problem on the booking (7-day answer deadline)', psql("select status||'|'||(sla_due > now() + interval '6 days') from mg_complaints") == 'open|true')
@@ -280,7 +294,8 @@ try:
     # ---------- 1 restore on a new phone, then two phones backing up (conflict → merge) ----------
     nctx, newp, _ = mk(b, 'NEWPHONE'); newp.goto(GW + '/index.html'); newp.wait_for_timeout(900)
     newp.click('#wcr'); newp.fill('#wsf [name=email]', 'owner@simlab.ng'); newp.fill('#wsf [name=password]', 'Simlab-pass-123'); newp.click('#wsf button'); newp.wait_for_timeout(1200)
-    newp.fill('#rf [name=p]', 'my-backup-pass-1'); newp.click('#rf button'); newp.wait_for_timeout(3000)
+    newp.fill('#rf [name=p]', 'my-backup-pass-1'); newp.click('#rf button'); pin(newp, '615204'); newp.wait_for_timeout(3000)
+    check('v5.2.1 pin', 'restoring a backup that holds papers and the backup key asks for a PIN first', newp.evaluate("!!SEC.active().lock"))
     check('1 backup', 'new phone: records and original photo restored from the encrypted cloud backup', newp.evaluate("(async()=>[S.vehicles.map(v=>v.plate).join(), S.fuel.length>=2, !!(await FILES.get('f1'))])()") == ['KJA 301 AB', True, True])
     own.evaluate("S.fuel.push({id:'own-phone-fuel',vehicleId:'v1',date:'2026-12-15',litres:20,cost:23000});"); own.evaluate("MGC.backupNow(false)"); own.wait_for_timeout(2500)
     newp.evaluate("S.fuel.push({id:'new-phone-fuel',vehicleId:'v1',date:'2026-12-15',litres:10,cost:11500});"); newp.evaluate("MGC.backupNow(false)"); newp.wait_for_timeout(3500)
@@ -289,19 +304,19 @@ try:
     rctx2, rec, _ = mk(b, 'RECOVERY'); rec.goto(GW + '/index.html'); rec.wait_for_timeout(900)
     http('POST', '/simlab/corrupt?bucket=mg-backups&path=' + owner['user']['id'] + '/files/f1.bin')
     rec.click('#wcr'); rec.fill('#wsf [name=email]', 'owner@simlab.ng'); rec.fill('#wsf [name=password]', 'Simlab-pass-123'); rec.click('#wsf button'); rec.wait_for_timeout(1200)
-    rec.click('details summary'); rec.fill('#rcf [name=c]', RECOVERY.lower()); rec.fill('#rcf [name=n]', 'brand-new-pass-2'); rec.click('#rcf button'); rec.wait_for_timeout(3500)
+    rec.click('details summary'); rec.fill('#rcf [name=c]', RECOVERY.lower()); rec.fill('#rcf [name=n]', 'brand-new-pass-2'); rec.click('#rcf button'); pin(rec, '615205'); rec.wait_for_timeout(3500)
     check('1 backup', 'damaged photo in the cloud → restore refused and the phone left untouched (atomic)', rec.evaluate("(async()=>[S.vehicles.length, (await FILES.keys()).length])()") == [0, 0])
     check('1 backup', 'recovery code reset the forgotten password (key re-wrapped, version 2)', psql("select key_version from mg_backup_keys") == '2')
     http('POST', '/simlab/corrupt?bucket=mg-backups&path=' + owner['user']['id'] + '/files/f1.bin')
-    rec.evaluate("closeSheet()"); rec.reload(); rec.wait_for_timeout(900)
+    rec.evaluate("closeSheet()"); rec.reload(); rec.wait_for_timeout(900); unlock(rec, '615205')
     rec.click('#wcr'); rec.fill('#wsf [name=email]', 'owner@simlab.ng'); rec.fill('#wsf [name=password]', 'Simlab-pass-123'); rec.click('#wsf button'); rec.wait_for_timeout(1200)
-    rec.fill('#rf [name=p]', 'brand-new-pass-2'); rec.click('#rf button'); rec.wait_for_timeout(3000)
+    rec.fill('#rf [name=p]', 'brand-new-pass-2'); rec.click('#rf button'); pin(rec, '615205'); rec.wait_for_timeout(3000)
     check('1 backup', 'with the new password the full backup restores (records + photo)', rec.evaluate("(async()=>[S.vehicles.length, !!(await FILES.get('f1')), S.fuel.some(f=>f.id==='new-phone-fuel')])()") == [1, True, True])
 
     # ---------- v5.2 beta feedback: from the app to the database, signed in and not signed in ----------
     rec.evaluate("closeSheet();go('account')"); rec.wait_for_timeout(300); rec.click('[data-a=feedback]'); rec.wait_for_timeout(300)
     rec.fill('.sheet textarea[name=text]', 'E2E: wallet badge does not clear'); rec.click('#fbgo'); rec.wait_for_timeout(2000)
-    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.2'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
+    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.2.1'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
     actx = b.new_context(viewport={'width': 390, 'height': 844}); ap = actx.new_page(); ap.on('pageerror', lambda e: ERRS.append('anon ' + str(e)))
     ap.goto(GW + '/index.html'); ap.wait_for_timeout(900)
     ap.evaluate("()=>{S.vehicles.push({id:uid(),name:'Anon car',odo:1});save();render()}"); ap.wait_for_timeout(300)

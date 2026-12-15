@@ -1,5 +1,7 @@
 # Robotik MyGarage v5.2 — security review
 
+> **Update (v5.2.1):** findings 13 and 15 are now addressed — see `docs/SECURITY_ASSESSMENT_v5.2.1.md`. The text below is the original v5.2 review.
+
 Scope: the six areas requested on 15 Dec 2026. Method: static review of every client, edge-function and SQL file, automated scans, and new SIMLAB tests for each fix.
 
 **Severity:**

@@ -1,5 +1,5 @@
 {
- "passed": 8,
+ "passed": 11,
  "failed": 0,
  "results": [
   {
@@ -39,6 +39,21 @@
   },
   {
    "test": "delivery code: brute force in parallel is capped \u2014 even the right code is refused after 5 failures",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "9 feedback: 40 simultaneous anonymous reports from one address \u2192 exactly 10 accepted, 30 refused, no errors",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "9 feedback: the same report sent 10 times at once is stored once",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "10 partner: the same callback 10 times at once \u2192 applied once, 9 duplicates, one audit entry",
    "pass": true,
    "detail": ""
   }
