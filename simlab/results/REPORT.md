@@ -1,28 +1,74 @@
-# SIMLAB results — Robotik MyGarage v5.3
+# SIMLAB results — Robotik MyGarage v5.3.1
 
-Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install | 186 passed, 0 failed |
-| 1. Database — v3.9 → v5.2.1 upgrade | 186 passed, 0 failed |
-| 1. Database — v4.0 → v5.2.1 upgrade | 186 passed, 0 failed |
-| 1. Database — v4.1 → v5.2.1 upgrade | 186 passed, 0 failed |
-| 1. Database — v5.2 → v5.2.1 upgrade | 186 passed, 0 failed |
-| 1. Database — first v5.2 package (01–20) → migration 21 → v5.2.1 | 186 passed, 0 failed |
+| 1. Database — fresh install (01–23) | 196 passed, 0 failed |
+| 1. Database — v3.9 → v5.3.1 upgrade | 196 passed, 0 failed |
+| 1. Database — v4.0 → v5.3.1 upgrade | 196 passed, 0 failed |
+| 1. Database — v4.1 → v5.3.1 upgrade | 196 passed, 0 failed |
+| 1. Database — v5.2 → v5.3.1 upgrade | 196 passed, 0 failed |
+| 1. Database — first v5.2 package (01–20) → migration 21 → v5.3.1 | 196 passed, 0 failed |
+| 1. Database — v5.2.1 / v5.3 → v5.3.1 (staff MFA) | 196 passed, 0 failed |
 | 2. Concurrency (parallel sessions) | 11 passed, 0 failed |
 | 3. Edge functions (Deno) | 23 passed, 0 failed |
-| 4. End-to-end (browsers + DB + functions) | 81 passed, 0 failed |
+| 4. End-to-end (browsers + DB + functions) | 86 passed, 0 failed |
 | 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
 | 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 → v5.3 | all 7 releases upgraded without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 → v5.3.1 | all 8 upgrade scenarios (7 releases) passed without loss |
 | 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
-| 7. Installed PWA: v5.2 and v5.2.1 → v5.3 cache replacement | 16 of 16 checks passed |
+| 7. Installed PWA: v5.2, v5.2.1 and v5.3 → v5.3.1 cache replacement | 24 of 24 checks passed |
 | 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
 | 8. v5.3 user-experience review (9 areas, axe on new screens) | 78 of 78 checks passed (13 screens checked with axe-core) |
+| 9. v5.3.1 corrections 1–5 (Care Score, safety, expiry, defects, confirmation) | 33 of 33 checks passed (3 screens checked with axe-core) |
+
+## v5.3.1 corrections 1–5
+
+- PASS 1 Home says "Care score", nowhere "Health score"
+- PASS 1 breakdown is titled "Vehicle Care Score"
+- PASS 1 vehicle page shows "Vehicle Care Score"
+- PASS 1 Vehicle intelligence uses the same Care Score (one score everywhere)
+- PASS 2 no driver's check recorded → safety 0 of 20 (was 20)
+- PASS 2 only an old check (60 days) → safety 10 of 20
+- PASS 2 recent check with no problems → safety 20 of 20
+- PASS 2 a minor problem → 15 of 20
+- PASS 4 critical defect (brakes) → safety 0 of 20
+- PASS 4 red "Do not drive until fixed" banner at the top of Home, announced to screen readers
+- PASS 4 vehicle card says "Do not drive"
+- PASS 4 first item in Needs attention, marked overdue
+- PASS 4 the bell counts it
+- PASS 4 "Book the repair" opens Robotik Fix with the defect written in
+- PASS 4 the banner is also on the vehicle page
+- PASS 4 "Mark as fixed" clears the warning and restores safety points
+- PASS 4 a new driver's check that finds a defect brings the warning back
+- PASS 4 a later all-OK driver's check resolves it
+- PASS 3 insurance without an expiry date earns 3 of 10, proof of ownership (no expiry) earns 10
+- PASS 3 it does not count as valid in the paper count
+- PASS 3 Wallet shows "Add expiry" on that paper
+- PASS 3 Compliance centre says "Expiry date missing"
+- PASS 3 a reminder asks for the expiry date
+- PASS 3 the setup checklist does not tick it off
+- PASS 5 suggested expiry filled and clearly marked as a suggestion, with a confirm button
+- PASS 5 saving without confirming is stopped
+- PASS 5 after "Yes, the paper says 30/11/2027" it saves
+- PASS 5 typing the date from the paper replaces the suggestion; no extra confirmation needed
+- PASS 5 renewal forms that pre-fill a new expiry also ask for confirmation
+- PASS 5 …and do not save until confirmed
+- PASS axe critical defect banner
+- PASS axe suggested expiry awaiting confirmation
+- PASS axe critical defect banner (dark)
+
+## v5.3.1 staff MFA (end-to-end)
+
+- PASS v5.3.1 staff MFA — staff signing in with a password only get the "set up two-step sign-in" screen, not the control centre
+- PASS v5.3.1 staff MFA — the database gives a password-only staff session no roles and no other customers' data
+- PASS v5.3.1 staff MFA — a wrong authenticator code is refused
+- PASS v5.3.1 staff MFA — with the authenticator code the control centre opens with all roles
+- PASS v5.3.1 staff MFA — next sign-in on another computer asks only for the 6-digit code (no new set-up)
 
 ## v5.3 user-experience review
 
@@ -35,7 +81,7 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 1 nickname optional: name taken from make and model
 - PASS 3 plate tidied to ABC 123 DE form; odometer accepts 88,500
 - PASS 1 after the first vehicle: setup checklist opens (4 papers, last service, backup)
-- PASS 7 health score is earned: a new vehicle with nothing added scores under 50
+- PASS 7 Care Score is earned: a new vehicle with nothing added scores under 50
 - PASS 3 quick add: paper type preset, issue date blank by default
 - PASS 2 no browser date picker anywhere in the form
 - PASS 2 typed 01042026 → 1 April 2026 (day first), shown as 01/04/2026
@@ -62,7 +108,7 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 3 impossible year blocked
 - PASS 3 unusual plate: warning only
 - PASS 2 same dd/mm/yyyy on a US-English and a Nigerian-English phone
-- PASS 7 health score reaches 100 when papers, service, safety and mileage are all in order
+- PASS 7 Care Score reaches 100 when papers, service, safety and mileage are all in order
 - PASS 7 an expired paper costs points
 - PASS 4 setup card gone once the papers and service are in (only backup left → shown as backup card)
 - PASS 6 backup card on Home when records exist only on this phone
@@ -100,7 +146,7 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS axe fuel form with warnings
 - PASS axe home with backup and discovery cards
 - PASS axe what is stored where
-- PASS axe health score breakdown
+- PASS axe Care Score breakdown
 - PASS axe home offline
 - PASS axe Robotik Fix ask
 - PASS axe privacy notice
@@ -126,20 +172,28 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 7_screenshot_survives_restart
 - PASS v5.2 installed and controlled by its service worker
 - PASS v5.2: "Update now" offered
-- PASS v5.2: running v5.3 after the update
-- PASS v5.2: all old caches deleted, v5.3 caches in place
+- PASS v5.2: running v5.3.1 after the update
+- PASS v5.2: all old caches deleted, v5.3.1 caches in place
 - PASS v5.2: unprotected paper copy → required "Secure your papers" step
 - PASS v5.2: data kept and encrypted
 - PASS v5.2: offline after update, the NEW app shell opens
 - PASS v5.2: offline unlock shows the records and the offline notice
 - PASS v5.2.1 installed and controlled by its service worker
 - PASS v5.2.1: "Update now" offered
-- PASS v5.2.1: running v5.3 after the update
-- PASS v5.2.1: all old caches deleted, v5.3 caches in place
+- PASS v5.2.1: running v5.3.1 after the update
+- PASS v5.2.1: all old caches deleted, v5.3.1 caches in place
 - PASS v5.2.1: PIN profile opens on the PIN lock
 - PASS v5.2.1: data kept and encrypted
 - PASS v5.2.1: offline after update, the NEW app shell opens
 - PASS v5.2.1: offline unlock shows the records and the offline notice
+- PASS v5.3 installed and controlled by its service worker
+- PASS v5.3: "Update now" offered
+- PASS v5.3: running v5.3.1 after the update
+- PASS v5.3: all old caches deleted, v5.3.1 caches in place
+- PASS v5.3: PIN profile opens on the PIN lock
+- PASS v5.3: data kept and encrypted
+- PASS v5.3: offline after update, the NEW app shell opens
+- PASS v5.3: offline unlock shows the records and the offline notice
 - PASS app_has_all_security_headers
 - PASS app_works_under_header_csp
 - PASS portal.html_headers
@@ -155,21 +209,22 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v3.9 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v5.2 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2.1 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2.1 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
 - PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.8 s, layout shift 0)
+- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.9 s, layout shift 0)
 - PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
-- PASS first open downloads 265 KB (JavaScript 153 KB gzip) — budget 400 KB
+- PASS first open downloads 267 KB (JavaScript 155 KB gzip) — budget 400 KB
 
 ## Responsive
 
@@ -341,6 +396,11 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS whatsapp — read receipt from Meta updates the message status
 - PASS whatsapp — forged webhook rejected
 - PASS delivery — owner requests delivery of the registered paper
+- PASS v5.3.1 staff MFA — staff signing in with a password only get the "set up two-step sign-in" screen, not the control centre
+- PASS v5.3.1 staff MFA — the database gives a password-only staff session no roles and no other customers' data
+- PASS v5.3.1 staff MFA — a wrong authenticator code is refused
+- PASS v5.3.1 staff MFA — with the authenticator code the control centre opens with all roles
+- PASS v5.3.1 staff MFA — next sign-in on another computer asks only for the 6-digit code (no new set-up)
 - PASS delivery — wrong code refused
 - PASS delivery — code from receiver's WhatsApp + photo → Delivered with proof
 - PASS delivery — owner sees the tracking trail
@@ -592,6 +652,16 @@ Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS partner — a cancelled policy cannot come back
 - PASS partner — the direct update path enforces the same rules
 - PASS partner — every event and its outcome is recorded
+- PASS staff MFA — admin with a password-only session (aal1) has no roles
+- PASS staff MFA — the staff page can still tell the account is staff and needs MFA
+- PASS staff MFA — password-only staff cannot read the staff list
+- PASS staff MFA — password-only staff cannot read other owners' workshop requests
+- PASS staff MFA — password-only staff cannot read the audit log
+- PASS staff MFA — password-only staff cannot change staff roles
+- PASS staff MFA — the same admin after the authenticator code (aal2) has all roles back
+- PASS staff MFA — with MFA the staff list and audit log are readable again
+- PASS staff MFA — a customer with a second factor is still not staff
+- PASS staff MFA — the requirement is recorded in the audit log
 
 ## Edge-function checks
 

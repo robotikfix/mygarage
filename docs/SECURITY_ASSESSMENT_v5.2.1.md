@@ -89,3 +89,9 @@ Every item below is marked with one of three labels:
 - real Android and iPhone devices (PIN, auto-lock, Update now, offline);
 - TalkBack and VoiceOver;
 - the DPO review of `privacy.html`.
+
+## Addendum: v5.3.1 staff MFA (migration 23)
+| Item | What changed | Verification |
+|---|---|---|
+| Privileged staff MFA | Staff roles (`mg_is_staff`, `mg_has_role`, `mg_my_roles`) only count when the token's `aal` is `aal2`, i.e. after an authenticator-app code. The staff-table policy needs `aal2` too, so the older policies that look `mg_staff` up directly (01, 02, 05) are covered. `admin.html` sets up TOTP at the first sign-in, then asks for the code each time. | **Tested (SIMLAB):** DB checks on all 7 paths; end-to-end against a simulated Supabase Auth with real RFC 6238 codes. **External:** Supabase Auth MFA on the staging project, run with `smoke.py` and `MG_STAFF_EMAIL`. |
+| Residual | TOTP only, no SMS (SIM-swap risk). Lost phone means an administrator deletes the factor in the dashboard after confirming identity. Riders and provider users are not privileged staff and are not required to use MFA. | Documented in DEPLOYMENT.md. |

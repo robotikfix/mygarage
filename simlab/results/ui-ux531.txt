@@ -1,0 +1,35 @@
+PASS 1 Home says "Care score", nowhere "Health score"
+PASS 1 breakdown is titled "Vehicle Care Score"
+PASS 1 vehicle page shows "Vehicle Care Score"
+PASS 1 Vehicle intelligence uses the same Care Score (one score everywhere)
+PASS 2 no driver's check recorded → safety 0 of 20 (was 20)
+PASS 2 only an old check (60 days) → safety 10 of 20
+PASS 2 recent check with no problems → safety 20 of 20
+PASS 2 a minor problem → 15 of 20
+PASS 4 critical defect (brakes) → safety 0 of 20
+PASS 4 red "Do not drive until fixed" banner at the top of Home, announced to screen readers
+PASS 4 vehicle card says "Do not drive"
+PASS 4 first item in Needs attention, marked overdue
+PASS 4 the bell counts it
+PASS 4 "Book the repair" opens Robotik Fix with the defect written in
+PASS 4 the banner is also on the vehicle page
+PASS 4 "Mark as fixed" clears the warning and restores safety points
+PASS 4 a new driver's check that finds a defect brings the warning back
+PASS 4 a later all-OK driver's check resolves it
+PASS 3 insurance without an expiry date earns 3 of 10, proof of ownership (no expiry) earns 10
+PASS 3 it does not count as valid in the paper count
+PASS 3 Wallet shows "Add expiry" on that paper
+PASS 3 Compliance centre says "Expiry date missing"
+PASS 3 a reminder asks for the expiry date
+PASS 3 the setup checklist does not tick it off
+PASS 5 suggested expiry filled and clearly marked as a suggestion, with a confirm button
+PASS 5 saving without confirming is stopped
+PASS 5 after "Yes, the paper says 30/11/2027" it saves
+PASS 5 typing the date from the paper replaces the suggestion; no extra confirmation needed
+PASS 5 renewal forms that pre-fill a new expiry also ask for confirmation
+PASS 5 …and do not save until confirmed
+PASS axe critical defect banner
+PASS axe suggested expiry awaiting confirmation
+PASS axe critical defect banner (dark)
+UX-5.3.1: 33 of 33 checks passed (3 screens checked with axe-core)
+NO ERRORS

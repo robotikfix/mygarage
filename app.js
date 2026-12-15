@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.3';
+const VERSION = '5.3.1';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -252,9 +252,17 @@ function openForm(type, rec, preset, opts) {
       const setStart = () => { const v = V(f.vehicleId.value); if (v && !f.startOdo.value) f.startOdo.value = v.odo || ''; };
       f.vehicleId.onchange = () => { f.startOdo.value = ''; setStart(); }; setStart();
     }
-    if (type === 'doc') {   // smart default: most Nigerian vehicle papers run for one year from issue
-      const suggest = () => { if (!f.issueDate.value || f.expiry.value || !/^(Insurance|Vehicle licence|Roadworthiness|Hackney|Local government)/.test(f.type.value)) return; const e = addDays(addMonths(f.issueDate.value, 12), -1); f.expiry.value = e; formMsg(f, 'expiry', 'Set to one year after issue. Change it if your paper says otherwise.', 'info'); };
+    if (type === 'doc') {   // smart default: most Nigerian vehicle papers run for one year from issue. v5.3.1: a suggested expiry must be confirmed
+      const ebox = f.querySelector('[data-fk="expiry"]');
+      const suggestNote = e => { ebox.dataset.suggested = '1'; formMsg(f, 'expiry', 'Suggested: one year. Check the expiry on your paper and confirm it.', 'info');
+        let c = ebox.querySelector('.fconfirm'); if (!c) { c = document.createElement('span'); c.className = 'fconfirm'; ebox.appendChild(c); }
+        c.innerHTML = `<button type="button" class="btn ghost sm">${ico('tick')} Yes, the paper says ${esc(DMY ? DMY.toText(e) : fdate(e))}</button>`;
+        c.querySelector('button').onclick = () => { ebox.dataset.suggested = 'ok'; c.remove(); formMsg(f, 'expiry', 'Expiry date confirmed', 'info'); }; };
+      const clearSuggest = () => { if (ebox.dataset.suggested === '1') { ebox.dataset.suggested = ''; const c = ebox.querySelector('.fconfirm'); if (c) c.remove(); formMsg(f, 'expiry', '', ''); } };
+      const suggest = () => { if (!f.issueDate.value || f.expiry.value || !EXPIRY_REQ.test(f.type.value)) return; const e = addDays(addMonths(f.issueDate.value, 12), -1); f.expiry.value = e; suggestNote(e); };
       f.issueDate.addEventListener('change', suggest);
+      f.expiry.addEventListener('change', clearSuggest);   // typed or picked by the person: their own date, no confirmation needed
+      if (isNew && preset && preset.expiry) suggestNote(preset.expiry);   // renewals pre-fill a new expiry: also only a suggestion
     }
     for (const fd of sc.fields) if (fd.up && f.elements[fd.k]) f.elements[fd.k].addEventListener('blur', e => { e.target.value = e.target.value.toUpperCase(); if (fd.k === 'plate') e.target.value = fmtPlate(e.target.value); });
     f.addEventListener('focusout', e => { if (e.target.name) { const out = readForm(); if (out) showChecks(f, formChecks(type, out, rec), e.target.name); } });
@@ -278,6 +286,8 @@ function openForm(type, rec, preset, opts) {
         if (fd.t === 'number' && inp.value.trim() !== '' && !/^\s*₦?\s*[\d,]*\.?\d+\s*$/.test(inp.value)) { openAdv(f, fd.k); formMsg(f, fd.k, 'Numbers only, e.g. 12500', 'err'); inp.focus(); return toast(fd.l + ': numbers only'); }
         if (fd.req && (out[fd.k] === '' || out[fd.k] == null)) { openAdv(f, fd.k); formMsg(f, fd.k, 'Required', 'err'); (inp.type === 'hidden' ? inp.closest('.dfield').querySelector('.dtext') : inp).focus(); return toast(fd.l.replace(/\s*\(.*\)$/, '') + ' is required'); }
       }
+      const sg = f.querySelector('[data-fk="expiry"][data-suggested="1"]');
+      if (sg && f.elements.expiry.value) { formMsg(f, 'expiry', 'Confirm the suggested expiry date, or type the date on your paper', 'err'); (sg.querySelector('.fconfirm button') || sg.querySelector('.dtext')).focus(); return toast('Please confirm the expiry date on your paper'); }
       const checks = formChecks(type, out, rec), errs = checks.filter(c => c.level === 'err');
       showChecks(f, checks);
       if (errs.length) { openAdv(f, errs[0].k); const i = f.elements[errs[0].k]; if (i) (i.type === 'hidden' ? i.closest('.dfield').querySelector('.dtext') : i).focus(); return toast(errs[0].msg); }
@@ -464,6 +474,7 @@ function reminders(includeAll) {
       const d = S.docs.filter(x => x.vehicleId === v.id && x.type === t && x.expiry).sort((a, b) => b.expiry.localeCompare(a.expiry))[0];
       push({ key: 'doc:' + v.id + ':' + t, sig: d.expiry, icon: /Insurance/.test(t) ? '🛡️' : '📄', title: t + ' renewal', vehicleId: v.id, due: d.expiry, days: daysTo(d.expiry), act: 'renew', ref: d.id });
     }
+    for (const t of ['Insurance', 'Vehicle licence', 'Roadworthiness']) { const d = latestDoc(v.id, t); if (noExpiry(d)) push({ key: 'noexp:' + d.id, sig: 'none', icon: '📄', title: `${t}: add the expiry date`, vehicleId: v.id, level: 'soon', act: 'paper', ref: t, sub: 'Without it MyGarage cannot remind you, and it does not count as valid' }); }
     const miss = ['Insurance', 'Vehicle licence', 'Roadworthiness'].filter(t => !latestDoc(v.id, t));
     if (miss.length) push({ key: 'miss:' + v.id, sig: miss.join(','), icon: '➕', title: miss.length > 1 ? 'Add papers: ' + miss.join(', ').toLowerCase() : `Add ${miss[0].toLowerCase()} details`, vehicleId: v.id, level: 'info', act: 'adddoc', preset: miss[0], sub: 'So we can remind you before they expire' });
     // service
@@ -483,7 +494,8 @@ function reminders(includeAll) {
   }
   for (const d of S.drivers) if (d.licenceExpiry) push({ key: 'drv:' + d.id, sig: d.licenceExpiry, icon: '🪪', title: `${d.name}'s driver's licence`, vehicleId: d.vehicleId, due: d.licenceExpiry, days: daysTo(d.licenceExpiry), act: 'driver', ref: d.id });
   for (const v of S.vehicles) {
-    const c = lastCheck(v.id), p = checkProblems(c);
+    const c = lastCheck(v.id), p = checkProblems(c).filter(x => !CRIT_KEYS.includes(x.k)), cr = critDefects(v.id);
+    if (cr.length) push({ key: 'crit:' + c.id, sig: cr.map(x => x.k).join(','), icon: '🛑', title: 'Do not drive: ' + cr.map(x => x.label.split(' (')[0]).join(', '), vehicleId: v.id, level: 'overdue', act: 'checks', sub: "Critical defect from the driver's check " + fdate(c.date) });
     if (!c) push({ key: 'chk0:' + v.id, sig: 'none', icon: '📋', title: "Do a driver's check", vehicleId: v.id, level: 'info', act: 'check', sub: 'Jack, spanner, extinguisher, spare tyre…' });
     else {
       if (p.length) push({ key: 'chk:' + c.id, sig: c.id, icon: '🧰', title: (p.some(x => KIT_KEYS.includes(x.k)) ? 'Safety kit: ' : 'Check issues: ') + p.slice(0, 3).map(x => x.label.split(' (')[0]).join(', ') + (p.length > 3 ? '…' : ''), vehicleId: v.id, level: 'soon', act: 'checks', sub: plural(p.length, 'issue') + ' from ' + fdate(c.date) });
@@ -515,6 +527,7 @@ function remAction(r) {
   switch (r.act) {
     case 'renewfix': go('svc', 'renew'); break;
     case 'renew': { const d = S.docs.find(x => x.id === r.ref); openForm('doc', null, { vehicleId: r.vehicleId, type: d.type, issuer: d.issuer, issueDate: today(), expiry: addMonths(d.expiry > today() ? d.expiry : today(), 12) }); break; }
+    case 'paper': quickPaper(r.vehicleId, r.ref); break;
     case 'adddoc': openForm('doc', null, { vehicleId: r.vehicleId, type: DOC_TYPES.find(t => t.startsWith(r.preset)) }); break;
     case 'service': { const v = V(r.vehicleId); openForm('maint', null, { vehicleId: r.vehicleId, kind: MAINT_KINDS[0], title: 'Oil & filter service', odo: v.odo }); break; }
     case 'maint': { const m = S.maint.find(x => x.id === r.ref); openForm('maint', null, { vehicleId: m.vehicleId, kind: m.kind, title: m.title, odo: V(m.vehicleId).odo }); break; }
@@ -695,25 +708,57 @@ function importLegacy(L) {
 /* ---------- HOME (v5.2: vehicle-first, after the reviewer's reference) ---------- */
 const ico = g => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G3[g] || G3.sparkle}</svg>`;
 const PAPERS4 = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'];
+/* v5.3.1: papers that legally run out must have an expiry date to count as valid */
+const EXPIRY_REQ = /^(Insurance|Vehicle licence|Roadworthiness|Hackney|Local government)/;
+const noExpiry = d => !!d && !d.expiry && EXPIRY_REQ.test(d.type || '');
+/* v5.3.1: defects found on a driver's check that make the vehicle unsafe to drive until fixed */
+const CRIT_KEYS = ['brakes', 'brakefl', 'tyres', 'nuts', 'lights', 'belts', 'dash'];
+function critDefects(vid) {
+  const c = typeof lastCheck === 'function' ? lastCheck(vid) : null; if (!c) return [];
+  return checkProblems(c).filter(p => CRIT_KEYS.includes(p.k)).map(p => Object.assign(p, { check: c }));
+}
+function markDefectFixed(vid, k) {
+  const c = lastCheck(vid); if (!c || !c.items || !c.items[k]) return;
+  c.items[k].fixed = today(); save(); render(); toast('Marked as fixed. Do a new driver\'s check to confirm');
+}
+function critBannerHTML(vs) {
+  const rows = vs.flatMap(v => critDefects(v.id).map(p => ({ v, p })));
+  if (!rows.length) return '';
+  return `<section class="critb" role="alert" aria-labelledby="crith"><div class="row" style="gap:10px;align-items:flex-start"><span class="critic" aria-hidden="true">${ico('alert')}</span><div class="grow"><h2 id="crith">Do not drive until fixed</h2>
+  <ul>${rows.map(({ v, p }) => `<li><b>${esc(p.label)}</b>: ${p.s === 'missing' ? 'missing' : 'fault reported'}${p.n ? ' (' + esc(p.n) + ')' : ''}${vs.length > 1 || S.vehicles.length > 1 ? ' · ' + esc(v.name) : ''} <span class="small">· driver's check ${fdate(p.check.date)}</span>
+  <div class="row wrap" style="gap:6px;margin-top:6px"><button type="button" class="btn red sm" data-cfix="${v.id}">Book the repair</button><button type="button" class="btn ghost sm" data-cdone="${v.id}|${p.k}">Mark as fixed</button></div></li>`).join('')}</ul></div></div></section>`;
+}
+function wireCrit(root) {
+  $$('[data-cfix]', root).forEach(b => b.onclick = () => { const ps = critDefects(b.dataset.cfix); askFix(b.dataset.cfix, 'Fault report', 'Urgent safety defect from our driver\'s check: ' + ps.map(p => p.label + (p.n ? ' (' + p.n + ')' : '')).join(', ') + '. Please advise.'); });
+  $$('[data-cdone]', root).forEach(b => b.onclick = () => { const [vid, k] = b.dataset.cdone.split('|'); if (confirm('Has this defect been repaired?')) markDefectFixed(vid, k); });
+}
 function papersState(vid) {   // how many of the four key papers are on file and in date
   let ok = 0, bad = 0, soon = 0;
-  for (const t of PAPERS4) { const d = latestDoc(vid, t); if (!d) continue; if (!d.expiry) { ok++; continue; } const n = daysTo(d.expiry); if (n < 0) bad++; else { ok++; if (n <= 30) soon++; } }
-  return { ok, bad, soon, total: PAPERS4.length };
+  let noexp = 0;
+  for (const t of PAPERS4) { const d = latestDoc(vid, t); if (!d) continue; if (!d.expiry) { if (noExpiry(d)) noexp++; else ok++; continue; } const n = daysTo(d.expiry); if (n < 0) bad++; else { ok++; if (n <= 30) soon++; } }
+  return { ok, bad, soon, noexp, total: PAPERS4.length };
 }
-/* v5.3 health score: earned, not given. Papers 40 + service 30 + safety 20 + mileage 10. A new vehicle starts low and rises as
-   papers and the last service are added, and falls as deadlines approach or pass. */
+/* Vehicle Care Score (v5.3, renamed and corrected in v5.3.1): earned, not given. Papers 40 + service 30 + safety 20 + mileage 10.
+   v5.3.1: a paper that must expire but has no expiry date earns 3 of 10, not 10; with no driver's check recorded, safety earns
+   nothing; an old check earns at most half; a critical defect takes all safety points. */
 function vHealthParts(v) {
   const parts = [];
-  let pp = 0; const miss = [], soonL = [], badL = [];
-  for (const t of PAPERS4) { const d = latestDoc(v.id, t); if (!d) { miss.push(t); continue; } if (!d.expiry) { pp += 10; continue; } const n = daysTo(d.expiry); if (n < 0) badL.push(t); else if (n <= 30) { pp += 6; soonL.push(t); } else pp += 10; }
-  parts.push({ k: 'papers', label: 'Papers', got: pp, max: 40, tip: badL.length ? 'Renew: ' + badL.join(', ') : miss.length ? 'Add: ' + miss.join(', ') : soonL.length ? 'Renew soon: ' + soonL.join(', ') : 'All four papers valid', act: badL.length ? 'renew' : miss.length ? 'paper:' + miss[0] : soonL.length ? 'renew' : '' });
+  let pp = 0; const miss = [], soonL = [], badL = [], nexL = [];
+  for (const t of PAPERS4) { const d = latestDoc(v.id, t); if (!d) { miss.push(t); continue; } if (!d.expiry) { if (noExpiry(d)) { pp += 3; nexL.push(t); } else pp += 10; continue; } const n = daysTo(d.expiry); if (n < 0) badL.push(t); else if (n <= 30) { pp += 6; soonL.push(t); } else pp += 10; }
+  parts.push({ k: 'papers', label: 'Papers', got: pp, max: 40, tip: badL.length ? 'Renew: ' + badL.join(', ') : miss.length ? 'Add: ' + miss.join(', ') : nexL.length ? 'Add the expiry date: ' + nexL.join(', ') : soonL.length ? 'Renew soon: ' + soonL.join(', ') : 'All four papers valid', act: badL.length ? 'renew' : miss.length ? 'paper:' + miss[0] : nexL.length ? 'paper:' + nexL[0] : soonL.length ? 'renew' : '' });
   const ns = nextService(v); let sv = 0, stip = 'Log your last service so MyGarage can work out the next one', sact = 'service';
   if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; if (kl < 0 || dl < 0) { sv = 0; stip = 'Service is overdue'; sact = 'book'; } else if (kl <= 1000 || dl <= 30) { sv = 18; stip = 'Service due soon'; sact = 'book'; } else { sv = 30; stip = 'Service up to date'; sact = ''; } }
   parts.push({ k: 'service', label: 'Service', got: sv, max: 30, tip: stip, act: sact });
-  let sf = 20, ftip = 'No open problems';
-  try { const p = checkProblems(lastCheck(v.id)).length; if (p) { sf -= Math.min(20, p * 5); ftip = plural(p, 'issue') + ' from the last check'; } } catch (e) { }
-  try { const o = incOpen().filter(i => i.vehicleId === v.id).length; if (o) { sf -= o * 10; ftip = plural(o, 'open incident'); } } catch (e) { }
-  parts.push({ k: 'safety', label: 'Safety', got: Math.max(0, sf), max: 20, tip: ftip, act: sf < 20 ? 'checks' : '' });
+  let sf = 0, ftip = "No driver's check recorded yet", fact = 'checks';
+  let c = null; try { c = lastCheck(v.id); } catch (e) { }
+  if (c) {
+    const age = -daysTo(c.date), crit = critDefects(v.id), probs = checkProblems(c).filter(p => !CRIT_KEYS.includes(p.k));
+    sf = age <= 30 ? 20 : 10; ftip = age <= 30 ? 'Recent check, no problems' : `Last check ${fdate(c.date)}: do a new one`; fact = age <= 30 ? '' : 'checks';
+    if (probs.length) { sf = Math.max(0, sf - probs.length * 5); ftip = plural(probs.length, 'issue') + ' from the last check'; fact = 'checks'; }
+    if (crit.length) { sf = 0; ftip = 'Critical defect: ' + crit.map(p => p.label).join(', '); fact = 'checks'; }
+  }
+  try { const o = incOpen().filter(i => i.vehicleId === v.id).length; if (o) { sf = Math.max(0, sf - o * 10); ftip = plural(o, 'open incident') + (c ? '' : '; no driver\'s check yet'); fact = 'checks'; } } catch (e) { }
+  parts.push({ k: 'safety', label: 'Safety', got: sf, max: 20, tip: ftip, act: fact });
   const od = v.odoDate ? -daysTo(v.odoDate) : 999, om = od <= 45 ? 10 : od <= 90 ? 5 : 0;
   parts.push({ k: 'odo', label: 'Mileage', got: om, max: 10, tip: om === 10 ? 'Odometer up to date' : 'Update the odometer reading' + (v.odoDate ? ' (last ' + fdate(v.odoDate) + ')' : ''), act: om < 10 ? 'odo' : '' });
   const score = Math.max(0, Math.min(100, Math.round(parts.reduce((a, p) => a + p.got, 0))));
@@ -722,7 +767,7 @@ function vHealthParts(v) {
 function vHealth(v) { return vHealthParts(v).score; }
 function healthSheet(v) {
   const h = vHealthParts(v);
-  sheet(`<h2>Health score: ${h.score}/100</h2><p class="small muted">${esc(v.name)}. The score rises as you add papers and the last service, and falls as deadlines come close or pass.</p>
+  sheet(`<h2>Vehicle Care Score: ${h.score}/100</h2><p class="small muted">${esc(v.name)}. The score rises as you add papers, the last service and a driver's check, and falls as deadlines come close or pass, or a defect is found.</p>
   <div class="hparts">${h.parts.map(p => `<button type="button" class="hpart" data-hp="${p.k}" ${p.act ? '' : 'disabled'}><span class="grow"><b>${p.label}</b><span>${esc(p.tip)}</span></span><span class="hbar" role="img" aria-label="${p.got} of ${p.max} points"><i style="width:${Math.round(p.got / p.max * 100)}%"></i></span><b class="hpts">${p.got}/${p.max}</b></button>`).join('')}</div>`, el => {
     $$('[data-hp]', el).forEach(b => b.onclick = () => { const p = h.parts.find(x => x.k === b.dataset.hp); closeSheet(); healthAct(v, p.act); });
   });
@@ -743,12 +788,13 @@ function lastServiceForm(vid, after) {
 function vHeroHTML(v, i, n) {
   const h = vHealth(v), hc = h >= 75 ? '#2dd4bf' : h >= 50 ? '#fbbf24' : '#f87171';
   const crit = reminders().filter(r => r.vehicleId === v.id && r.level === 'overdue').length, soon = reminders().filter(r => r.vehicleId === v.id && r.level === 'soon').length;
-  const status = crit ? `${plural(crit, 'critical alert')}` : soon ? `${plural(soon, 'item')} due soon` : 'No critical maintenance alerts';
+  const cd = critDefects(v.id).length;
+  const status = cd ? `Do not drive: ${plural(cd, 'critical defect')}` : crit ? `${plural(crit, 'critical alert')}` : soon ? `${plural(soon, 'item')} due soon` : 'No critical maintenance alerts';
   const meta = [v.year, v.bodyType || [v.make].filter(Boolean)[0]].filter(Boolean).join(' · ');
   return `<button class="vhero" data-v="${v.id}" type="button">
   <div class="vtop"><div class="vtxt">${n > 1 ? `<span class="lbl">Vehicle ${i + 1} of ${n}${meta ? ' · ' + esc(meta) : ''}</span>` : meta ? `<span class="lbl">${esc(meta)}</span>` : ''}<span class="nm">${esc(v.name)}</span><span class="pl">${km(v.odo)}${v.plate ? ' · ' + esc(v.plate) : ''}</span></div>
   <div class="vpic" data-photo="${v.photo ? v.photo.id : ''}">${ico('car')}</div></div>
-  <div class="vstat"><span class="hs" style="background:conic-gradient(${hc} 0 ${h}%,rgba(255,255,255,.16) ${h}% 100%)"><span>${h}</span></span><span class="grow"><b class="${crit ? 'bad' : soon ? 'warn' : ''}">${esc(status)}</b><small>Health score ${h}/100</small></span>${ico(crit || soon ? 'alert' : 'tick')}</div></button>`;
+  <div class="vstat"><span class="hs" style="background:conic-gradient(${hc} 0 ${h}%,rgba(255,255,255,.16) ${h}% 100%)"><span>${h}</span></span><span class="grow"><b class="${crit ? 'bad' : soon ? 'warn' : ''}">${esc(status)}</b><small>Care score ${h}/100</small></span>${ico(crit || soon ? 'alert' : 'tick')}</div></button>`;
 }
 function attnRows(list, max) {
   const icon = r => r.act === 'renew' || r.act === 'adddoc' || r.act === 'ddoc' ? 'shield' : r.act === 'service' || r.act === 'maint' ? 'wrench' : r.act === 'check' || r.act === 'checks' ? 'clip' : r.act === 'incident' ? 'crash' : r.act === 'odo' ? 'chart' : 'bell';
@@ -757,7 +803,7 @@ function attnRows(list, max) {
 /* ---------- v5.3 first five minutes: checklist, backup, discovery ---------- */
 function setupItems(v) {
   if (!v) return [];
-  const it = PAPERS4.map(t => ({ k: 'p:' + t, label: t === 'Insurance' ? 'Insurance certificate' : t === 'Roadworthiness' ? 'Roadworthiness certificate' : t, done: !!latestDoc(v.id, t), go: () => quickPaper(v.id, t, () => setupSheet(v.id)) }));
+  const it = PAPERS4.map(t => ({ k: 'p:' + t, label: t === 'Insurance' ? 'Insurance certificate' : t === 'Roadworthiness' ? 'Roadworthiness certificate' : t, done: !!latestDoc(v.id, t) && !noExpiry(latestDoc(v.id, t)), go: () => quickPaper(v.id, t, () => setupSheet(v.id)) }));
   it.push({ k: 'svc', label: 'Last service', done: !!nextService(v), go: () => lastServiceForm(v.id, () => setupSheet(v.id)) });
   it.push({ k: 'bk', label: 'Back up your records', done: !!lastBackupDate(), go: () => backupNow() });
   return it;
@@ -854,12 +900,12 @@ function renderHome(view) {
   const m0 = today().slice(0, 8) + '01', sp = spend(r => (!vid || r.vehicleId === vid) && r.date >= m0);
   const setupV = vid ? V(vid) : (S.vehicles.find(v => setupItems(v).some(x => !x.done && x.k !== 'bk')) || S.vehicles[0]);
   const QA = [['fuel', 'fuel', 'Log fuel', 'amber'], ['expense', 'card', 'Expense', 'lime'], ['book', 'wrench', 'Book service', 'indigo'], ['scan', 'camera', 'Scan', 'purple']];
-  view.innerHTML = installBanner() + `
+  view.innerHTML = critBannerHTML(vs) + (vs.some(v => critDefects(v.id).length) ? '' : installBanner()) + `
   <div class="hello"><small>${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small></div>
   <div class="sechead"><h2>${vs.length > 1 ? 'My vehicles' : 'My vehicle'}</h2><button class="link" id="swv" type="button" aria-haspopup="dialog">${S.vehicles.length > 1 ? 'Switch vehicle' : 'Add vehicle'} <span aria-hidden="true">⌄</span></button></div>
   <div class="vstrip ${vs.length > 1 ? 'multi' : ''}" id="vstrip">${vs.map((v, i) => vHeroHTML(v, i, vs.length)).join('')}</div>
   ${vs.length > 1 ? `<div class="dots" id="vdots" aria-hidden="true">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
-  ${vs.length === 1 && vHealth(vs[0]) < 100 ? `<button type="button" class="hraise" id="hraise">${ico('chart')}<span class="grow">How to raise the health score</span><span class="chev" aria-hidden="true">›</span></button>` : ''}
+  ${vs.length === 1 && vHealth(vs[0]) < 100 ? `<button type="button" class="hraise" id="hraise">${ico('chart')}<span class="grow">How to raise the Care Score</span><span class="chev" aria-hidden="true">›</span></button>` : ''}
   ${setupCardHTML(setupV)}
   <div class="stats2"><button class="stat" id="stdocs" type="button"><span>Vehicle documents</span><b class="${pv.bad ? 'bad' : 'acc'}">${pv.ok} of ${pv.total}</b><small>${pv.bad ? plural(pv.bad, 'expired') : 'valid or on file'}</small></button>
   <button class="stat" id="stexp" type="button"><span>Spent this month</span><b>${money(sp.total)}</b><small>Fuel ${money(sp.fuel)}</small></button></div>
@@ -882,7 +928,7 @@ function renderHome(view) {
   $('#stdocs', view).onclick = () => go('wallet');
   $('#stexp', view).onclick = () => go('more', 'reports');
   if ($('#hraise', view)) $('#hraise', view).onclick = () => healthSheet(vs[0]);
-  wireSetupCard(view, setupV); wireDiscover(view);
+  wireSetupCard(view, setupV); wireDiscover(view); wireCrit(view);
   if ($('#bknow', view)) $('#bknow', view).onclick = backupNow;
   if ($('#bkinfo', view)) $('#bkinfo', view).onclick = backupInfo;
   wireInstall(view); fillPhotos(view);
@@ -954,17 +1000,17 @@ function renderVehicle(view) {
   const sp = spend(r => r.vehicleId === v.id && r.date >= y0), dist = kmDriven(v.id, y0), eco = fuelEconomy(v.id);
   const papers = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'].map(t => { const d = latestDoc(v.id, t); const dd = d && d.expiry ? daysTo(d.expiry) : null; return `<div class="kpi tap" data-paper="${t}"><span>${t}</span><b style="font-size:13.5px">${!d ? chip('Add', 'grey') : dd == null ? chip('On file', 'blue') : dd < 0 ? chip('Expired', 'red') : dd <= 30 ? chip(dd + ' days', 'amber') : chip('to ' + fdate(d.expiry), 'green')}</b></div>`; }).join('');
   const ns = nextService(v), drivers = S.drivers.filter(d => d.vehicleId === v.id);
-  view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Vehicles</button>
+  view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Vehicles</button>${critBannerHTML([v])}
   <div class="card" style="margin-top:10px"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}" style="width:68px;height:68px">${ico('car')}</div><div class="grow"><h2 style="margin:0">${esc(v.name)}</h2><div class="muted small">${esc([v.year, v.make, v.model, v.colour].filter(Boolean).join(' · '))}</div><span class="plate" style="display:inline-block;background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12.5px">${esc(v.plate || '')}</span></div></div>
   <div class="row wrap noprint" style="margin-top:12px"><button class="btn ghost sm" id="odo">${km(v.odo)} · Update</button><button class="btn ghost sm" id="edit">Edit</button><button class="btn ghost sm" id="hist">History</button><button class="btn or sm" id="ask">Book or ask Robotik Fix</button></div></div>
-  ${(() => { const h = vHealthParts(v); return `<h3>Health score <span class="muted small">${h.score}/100</span></h3><div class="card hparts">${h.parts.map(p => `<button type="button" class="hpart" data-hp="${p.k}" ${p.act ? '' : 'disabled'}><span class="grow"><b>${p.label}</b><span>${esc(p.tip)}</span></span><span class="hbar" role="img" aria-label="${p.got} of ${p.max} points"><i style="width:${Math.round(p.got / p.max * 100)}%"></i></span><b class="hpts">${p.got}/${p.max}</b></button>`).join('')}</div>`; })()}
+  ${(() => { const h = vHealthParts(v); return `<h3>Vehicle Care Score <span class="muted small">${h.score}/100</span></h3><div class="card hparts">${h.parts.map(p => `<button type="button" class="hpart" data-hp="${p.k}" ${p.act ? '' : 'disabled'}><span class="grow"><b>${p.label}</b><span>${esc(p.tip)}</span></span><span class="hbar" role="img" aria-label="${p.got} of ${p.max} points"><i style="width:${Math.round(p.got / p.max * 100)}%"></i></span><b class="hpts">${p.got}/${p.max}</b></button>`).join('')}</div>`; })()}
   <h3>Papers</h3><div class="grid2">${papers}</div>
   <h3>This year</h3><div class="grid4"><div class="kpi"><span>Total spend</span><b>${money(sp.total)}</b></div><div class="kpi"><span>Distance</span><b>${km(dist)}</b></div><div class="kpi"><span>Cost per km</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Fuel economy</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div></div>
   <h3>Service</h3><div class="card">${ns ? `<div class="row between"><div><b>Next routine service</b><div class="small muted">Last: ${fdate(ns.last.date)}${ns.last.odo ? ' at ' + km(ns.last.odo) : ''}</div></div><div style="text-align:right">${ns.dueKm ? `<div>${km(ns.dueKm)}</div>` : ''}${ns.dueDate ? `<div class="small muted">${fdate(ns.dueDate)}</div>` : ''}</div></div>${ns.dueKm && num(v.serviceKm) ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, Math.max(0, 100 - (ns.dueKm - num(v.odo)) / num(v.serviceKm) * 100))}%"></i></div>` : ''}` : `<span class="muted">No service recorded. </span><a href="#" id="logsvc">Log last service</a>`}<div class="small muted" style="margin-top:6px">Schedule: every ${km(v.serviceKm || 0)} or ${esc(v.serviceMonths || '—')} months${v.tyreSize ? ' · Tyres ' + esc(v.tyreSize) : ''}</div></div>
   ${drivers.length ? `<h3>Drivers</h3><div class="card list">${drivers.map(d => `<div class="item"><div class="ic">🧑‍✈️</div><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${esc(d.phone || '')}</div></div>${d.phone ? `<a class="btn ghost sm" href="tel:${esc(d.phone)}">Call</a>` : ''}</div>`).join('')}</div>` : ''}
   <h3>History</h3><div class="card list">${recentHTML(v.id, 60) || empty('📒', 'No records yet')}</div>
   <button class="btn ghost block noprint" id="del" style="color:var(--red);margin-top:8px">Delete vehicle</button>`;
-  $('#back').onclick = () => go('vehicles');
+  $('#back').onclick = () => go('vehicles'); wireCrit(view);
   $('#odo').onclick = () => odoPrompt(v.id);
   $('#edit').onclick = () => openForm('vehicle', v);
   $('#hist').onclick = () => window.print();
@@ -1253,7 +1299,7 @@ const WALLET_KEYS = ['wallet', 'docs', 'renew', 'compliance', 'ddocs', 'glovebox
 function renderWallet(view) {
   const vid = curV(), vs = vid ? [V(vid)] : S.vehicles;
   const tot = vs.reduce((a, v) => { const p = papersState(v.id); a.ok += p.ok; a.total += p.total; a.bad += p.bad; a.soon += p.soon; return a; }, { ok: 0, total: 0, bad: 0, soon: 0 });
-  const row = (v, t) => { const d = latestDoc(v.id, t), n = d && d.expiry ? daysTo(d.expiry) : null; return `<button class="drow" data-wv="${v.id}" data-wt="${esc(t)}" type="button"><span class="grow">${esc(t)}<span>${d ? esc(d.issuer || d.ref || (d.expiry ? 'Expires ' + fdate(d.expiry) : 'On file')) : 'Not added yet'}</span></span>${!d ? '<i class="tag">Add</i>' : n == null ? '<i class="tag ok">On file</i>' : n < 0 ? '<i class="tag bad">Expired</i>' : n <= 30 ? `<i class="tag warn">${plural(n, 'day')}</i>` : '<i class="tag ok">Valid</i>'}</button>`; };
+  const row = (v, t) => { const d = latestDoc(v.id, t), n = d && d.expiry ? daysTo(d.expiry) : null; return `<button class="drow" data-wv="${v.id}" data-wt="${esc(t)}" type="button"><span class="grow">${esc(t)}<span>${d ? esc(d.issuer || d.ref || (d.expiry ? 'Expires ' + fdate(d.expiry) : 'On file')) : 'Not added yet'}</span></span>${!d ? '<i class="tag">Add</i>' : n == null && noExpiry(d) ? '<i class="tag warn">Add expiry</i>' : n == null ? '<i class="tag ok">On file</i>' : n < 0 ? '<i class="tag bad">Expired</i>' : n <= 30 ? `<i class="tag warn">${plural(n, 'day')}</i>` : '<i class="tag ok">Valid</i>'}</button>`; };
   const MODS = [['wallet', 'idcard', 'Checkpoint wallet', 'Show papers to an officer, offline'], ['renew', 'renew', 'Renew & verify', 'Licence, roadworthiness and insurance renewals'], ['docs', 'shield', 'Insurance & licences', 'All papers, history and copies'], ['compliance', 'check', 'Compliance centre', 'Is each vehicle road-legal?'], ['ddocs', 'lock', 'Driver documents', 'Licences, IDs, guarantor forms'], ['glovebox', 'folder', 'Glovebox', 'Receipts, manuals, warranties'], ['scan', 'camera', 'Scan a document', 'Photograph and file a paper']];
   view.innerHTML = `<h2>Wallet</h2>
   <div class="wsum ${tot.bad ? 'bad' : tot.soon ? 'warn' : ''}"><span class="rf3d">${ico('shield')}</span><span class="grow"><b>${tot.ok} of ${tot.total} key papers valid or on file</b><span>${tot.bad ? plural(tot.bad, 'paper') + ' expired' : tot.soon ? plural(tot.soon, 'paper') + ' expiring within 30 days' : 'Nothing expiring in the next 30 days'}</span></span></div>

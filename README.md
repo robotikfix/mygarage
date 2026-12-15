@@ -1,4 +1,18 @@
-# Robotik MyGarage v5.3 — user-experience release
+# Robotik MyGarage v5.3.1 — final beta preparation
+
+v5.3.1 builds on v5.3 and adds:
+- the **Vehicle Care Score** (renamed and corrected: no free safety points without a driver's check; no full points for papers missing a required expiry date);
+- red **Do not drive until fixed** warnings for critical defects;
+- confirmation of suggested expiry dates;
+- **MFA for Robotik Fix staff**, enforced by the database (migration 23).
+
+The database design is unchanged apart from migration 23. Read these first:
+- [docs/RELEASE_v5.3.1.md](docs/RELEASE_v5.3.1.md): status of the 11 corrections;
+- [docs/STAGING_ACCEPTANCE_REPORT.md](docs/STAGING_ACCEPTANCE_REPORT.md): **staging and physical-device tests are still to be done**.
+
+---
+
+## v5.3 — user-experience release
 
 v5.3 answers the user-experience review (all 9 areas) on top of the v5.2.1 security and beta release. Nothing was removed and the database is unchanged. Main changes:
 - **dates in dd/mm/yyyy on every phone**, with MyGarage's own calendar;

@@ -9,6 +9,10 @@ end $$;
 create schema if not exists auth;
 create table if not exists auth.users(id uuid primary key, email text, phone text);
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+-- Supabase's auth.jwt(): the token claims. The SIMLAB gateway sets request.jwt.claims like PostgREST does; direct SQL tests that
+-- set no claims get aal2 by default (test.aal = 'aal1' to test a password-only session).
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal2'))) $$;
 create or replace function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('test.role', true), ''), 'authenticated') $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;

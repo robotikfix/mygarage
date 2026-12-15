@@ -14,7 +14,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 NEW = open(os.path.join(ROOT, 'sw.js')).read().split("const V = '")[1].split("'")[0]
-RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True), ('v5.2.1 (PIN)', '7a34292', True)]
+RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True), ('v5.2.1 (PIN)', '7a34292', True), ('v5.3 (PIN)', '7dab8d0', True)]
 def tree(commit):
     d = os.path.join(tempfile.gettempdir(), 'mg-up-' + commit)
     if not os.path.isdir(d):
@@ -79,5 +79,5 @@ with sync_playwright() as p:
               + ('all kept' if ok else json.dumps({k: got[k] for k in ('counts', 'missingFields', 'files', 'filesBad', 'dup', 'homeOk')})[:600] + (' errors: ' + '; '.join(errs[:3]) if errs else '')))
         if old_errs: print(f'  note: the old {label} app itself logged {len(old_errs)} error(s) while being filled: {old_errs[0][:120]}')
         ctx.close()
-print('UPGRADE-DATA: ' + (f'all {len(RELEASES)} releases upgraded without loss' if allok else 'data loss or errors found'))
+print('UPGRADE-DATA: ' + (f'all {len(RELEASES)} upgrade scenarios ({len(set(c for _, c, _ in RELEASES))} releases) passed without loss' if allok else 'data loss or errors found'))
 print('NO ERRORS' if allok else 'FAILED')

@@ -35,5 +35,32 @@ function signInForm(el, title, allowSignup, after) {
   const go = async signup => { const f = $('#lf', el); try { const a = await req('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', { email: f.e.value.trim(), password: f.p.value }, false); if (!a.access_token) return toast('Check your email to confirm, then sign in'); setSes(a); after(); } catch (x) { toast(x.message); } };
   $('#lf', el).onsubmit = e => { e.preventDefault(); go(false); }; if ($('#su', el)) $('#su', el).onclick = () => go(true);
 }
+/* v5.3.1: Robotik Fix staff must complete a second factor (authenticator-app code) before any staff role works. The database
+   enforces it (migration 23: roles only count at aal2); this screen gets the staff member there. Riders and customers skip it. */
+async function staffMfaGate(el, after) {
+  let st = null; try { st = await rpc('mg_staff_mfa_state'); } catch (e) { }
+  if (!st || !st.staff || st.aal === 'aal2') return after();
+  const u = await req('/auth/v1/user'), totp = (u.factors || []).filter(f => f.factor_type === 'totp'), ver = totp.find(f => f.status === 'verified');
+  if (ver) return codeForm(ver.id, null);
+  for (const f of totp) await req('/auth/v1/factors/' + f.id, 'DELETE').catch(() => { });   // an earlier set-up that was never finished
+  const e = await req('/auth/v1/factors', 'POST', { factor_type: 'totp', friendly_name: 'Robotik Fix staff ' + new Date().toISOString().slice(0, 10), issuer: 'Robotik MyGarage' });
+  codeForm(e.id, e.totp);
+  function codeForm(fid, t) {
+    const qr = t && t.qr_code ? (t.qr_code.startsWith('data:') ? t.qr_code : 'data:image/svg+xml;utf-8,' + encodeURIComponent(t.qr_code)) : '';
+    el.innerHTML = `<div class="card" style="max-width:460px;margin:30px auto"><h2 style="margin-top:0">${t ? 'Set up two-step sign-in' : 'Two-step sign-in'}</h2>
+      ${t ? `<p>Staff accounts need a second step. Install an authenticator app (Google Authenticator, Microsoft Authenticator or Authy), then scan this code:</p>
+      <div style="text-align:center"><img src="${qr}" alt="QR code for the authenticator app" width="200" height="200" style="background:#fff;padding:8px;border-radius:12px"></div>
+      <p class="small">Can't scan? Enter this key in the app: <code id="mfasecret" style="word-break:break-all">${esc(t.secret || '')}</code></p>` : '<p>Enter the 6-digit code from your authenticator app.</p>'}
+      <form id="mf"><label>6-digit code<input id="mfac" name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <button class="or" style="width:100%">${t ? 'Turn on and continue' : 'Continue'}</button></form>
+      <p class="small muted">Lost your phone? Another administrator removes the old authenticator in the Supabase dashboard (Authentication → Users), then you set it up again.</p>
+      <button class="ghost sm" id="mfx">Sign out</button></div>`;
+    $('#mfx', el).onclick = signOut;
+    $('#mf', el).onsubmit = async ev => { ev.preventDefault(); const code = $('#mfac', el).value.trim(); if (!/^\d{6}$/.test(code)) return toast('Enter the 6 digits');
+      try { const ch = await req('/auth/v1/factors/' + fid + '/challenge', 'POST', {}); const s = await req('/auth/v1/factors/' + fid + '/verify', 'POST', { challenge_id: ch.id, code }); setSes(s); toast('Two-step sign-in complete'); after(); }
+      catch (x) { toast(/invalid|code/i.test(x.message) ? 'That code is not right. Wait for a new one and try again' : x.message); } };
+    $('#mfac', el).focus();
+  }
+}
 function tabs(el, list, cur, onPick) { el.innerHTML = list.map(([k, l]) => `<button data-k="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join(''); $$('button', el).forEach(b => b.onclick = () => onPick(b.dataset.k)); }
 const CATS = ['Mechanic workshop', 'Tyre & wheel', 'Vulcanizer', 'Panel beater & paint', 'Auto electrician', 'AC specialist', 'Towing', 'Parts dealer', 'Car wash', 'Vehicle papers agent', 'Insurance agent', 'Driving school'];

@@ -1,4 +1,4 @@
-# Robotik MyGarage v5.3 — private beta acceptance checklist
+# Robotik MyGarage v5.3.1 — private beta acceptance checklist
 
 Sign off every line on **staging** (`docs/STAGING.md`) before inviting testers. Repeat section A on production before the first invite.
 
@@ -14,9 +14,9 @@ Tick each box, and put the date and initials in Notes.
 | # | Check | SIMLAB | Notes |
 |---|---|---|---|
 | A1 | `bash simlab/run_all.sh` passes; `simlab/results/REPORT.md` shows no failures | ✅ | |
-| A2 | App version is **5.2.1** (desktop Chrome DevTools console: `VERSION`). `sw.js` cache is `mygarage-v5.2.1` | ✅ | |
+| A2 | App version is **5.3.1** (desktop Chrome DevTools console: `VERSION`). `sw.js` cache is `mygarage-v5.3.1` | ✅ | |
 | A3 | `config.js` holds only the public URL and anon key; no service-role key anywhere in the published files | ✅ (secrets scan) | |
-| A4 | Database at migration 22. The `docs/MIGRATION_21.md` verify queries return the expected results | ✅ (6 paths) | |
+| A4 | Database at migration 23. The `docs/MIGRATION_21.md` verify queries return the expected results | ✅ (7 paths) | |
 | A5 | Functions redeployed. `CRON_SECRET` and `OFFLINE_DATA_SECRET` are each at least 32 characters and different | ✅ | |
 | A6 | Insurance sales OFF (`mg_settings.insurance_sales.enabled = false`). No partner adapter enabled. Car hire, leasing and hotels not configured | ✅ | |
 | A7 | Paystack in **test mode** on staging. Live keys only after this checklist is signed | ⚪ | |
@@ -25,7 +25,7 @@ Tick each box, and put the date and initials in Notes.
 | # | Check | SIMLAB | Notes |
 |---|---|---|---|
 | B1 | A new user can add a vehicle without a PIN. The moment they attach a paper copy or photo, the app asks for a PIN first | ✅ | |
-| B2 | A phone with paper copies from v5.2 (no PIN) opens on **Secure your papers**. After setting a PIN, every vehicle, paper and photo is still there | ✅ (v3.0–v5.2 data) | |
+| B2 | A phone with paper copies from v5.2 or earlier (no PIN) opens on **Secure your papers**. After setting a PIN, every vehicle, paper and photo is still there | ✅ (v3.0–v5.2 data) | |
 | B3 | Interrupting the step (closing the app mid-way) and reopening finishes the encryption with the same PIN, and nothing is lost | ✅ (simulated power cut) | |
 | B4 | Removing the PIN is refused while papers are on the phone | ✅ | |
 | B5 | After being away for the chosen time (1, 2, 5 or 15 minutes), the app is locked when reopened. **Lock now** works | ✅ | |
@@ -64,9 +64,9 @@ Tick each box, and put the date and initials in Notes.
 ## F. Installed app upgrade and headers (items 1, 10, 12)
 | # | Check | SIMLAB | Notes |
 |---|---|---|---|
-| F1 | Android phone with v5.2 **installed**: **Update now** appears → after tapping, the app runs 5.2.1, asks to secure papers if needed, and opens offline | ✅ (headless Chromium) | |
+| F1 | Android phone with an earlier version **installed** (v5.2, v5.2.1 or v5.3): **Update now** appears → after tapping, the app runs 5.3.1, asks to secure papers if needed, and opens offline | ✅ (headless Chromium) | |
 | F2 | Same on an iPhone (home-screen app) | ⚪ | |
-| F3 | Old caches removed (desktop Chrome DevTools → Application → Cache storage: only `mygarage-v5.2.1` and `mygarage-public-v5.2.1`) | ✅ | |
+| F3 | Old caches removed (desktop Chrome DevTools → Application → Cache storage: only `mygarage-v5.3.1` and `mygarage-public-v5.3.1`) | ✅ | |
 | F4 | VPS: response headers include the CSP with `frame-ancestors 'none'`, HSTS, nosniff and X-Frame-Options DENY. Another site cannot frame any page | ✅ (local server with the same headers) | |
 | F5 | GitHub Pages (until the VPS): the frame-buster keeps the app out of other sites' frames | ✅ | |
 
@@ -86,11 +86,24 @@ Tick each box, and put the date and initials in Notes.
 | H2 | Dates: typing 15032027 on the Android and the iPhone number keyboard gives 15/03/2027. The calendar opens, and the right date is chosen with one thumb | ✅ / ⚪ | |
 | H3 | A phone set to English (US) still shows dd/mm/yyyy everywhere, including the staff and provider pages | ✅ | |
 | H4 | The + button can be reached one-handed on a large phone (6.5 inch or more), and nothing important is hidden under it | ✅ (position) / ⚪ (hand) | |
-| H5 | Health score: a new vehicle starts low, rises as papers and the service are added, and "How to raise it" opens the right form | ✅ | |
+| H5 | Vehicle Care Score: a new vehicle starts low, rises as papers and the service are added, and "How to raise it" opens the right form | ✅ | |
 | H6 | Back up now is on Home (when needed), in More and in Settings. The backup file restores on a second phone | ✅ / ⚪ (second phone) | |
 | H7 | Airplane mode: the offline notice appears, records still save, and "Back online" shows when the connection returns | ✅ / ⚪ | |
 | H8 | TalkBack (Android) and VoiceOver (iPhone): setup checklist, calendar, a form error and the document preview are read out sensibly | ⚪ | |
 | H9 | Robotik Fix: the WhatsApp message opens exactly as described in "What happens when you ask" | ✅ (text) / ⚪ (WhatsApp) | |
+
+## I. v5.3.1 final corrections
+| # | Check | SIMLAB | Notes |
+|---|---|---|---|
+| I1 | Everywhere says **Vehicle Care Score** / **Care score**; nothing says Health score | ✅ | |
+| I2 | A vehicle with no driver's check gets 0 of 20 safety points; after an all-OK check, 20 | ✅ | |
+| I3 | Insurance, licence or roadworthiness without an expiry date: "Add expiry" in Wallet, "Expiry date missing" in Compliance, a reminder, and only 3 of 10 points | ✅ | |
+| I4 | A driver's check that reports brakes, tyres, wheel nuts, lights, seat belts, brake fluid or dashboard warning lights shows a red **Do not drive until fixed** banner on Home and the vehicle page. Book the repair and Mark as fixed both work | ✅ | |
+| I5 | An expiry filled in automatically (one year after issue, or on renewal) cannot be saved until it is confirmed or replaced by the date on the paper | ✅ | |
+| I6 | **Staff MFA:** a staff account with only a password sees the set-up screen, not the control centre; after scanning the QR code and entering the code, the control centre opens; the next sign-in asks only for the code | ✅ (simulated auth) | |
+| I7 | **Staff MFA on staging:** `smoke.py` with `MG_STAFF_EMAIL` shows no roles and no privileged data for a password-only session | ⚪ | |
+| I8 | **Trusted headers on staging:** `smoke.py` with `MG_RATE_TEST=1`: reports with forged `X-Forwarded-For` / `CF-Connecting-IP` are still limited | ⚪ | |
+| I9 | Lost-phone procedure tried once: an administrator deletes the staff member's factor in the dashboard, and the staff member sets it up again | ⚪ | |
 
 ## Sign-off
 | Role | Name | Date | Signature |

@@ -75,8 +75,18 @@ def sign_in_app(pg, email):
     pg.evaluate("closeSheet()"); pg.evaluate("go('fix','account')"); pg.wait_for_timeout(300)
     pg.fill('#lf [name=email]', email); pg.fill('#lf [name=password]', 'Simlab-pass-123'); pg.click('#lf button.or'); pg.wait_for_timeout(900)
 def cloud_tab(pg, t): pg.evaluate(f"closeSheet();nav.ctab='{t}';go('svc','cloud')"); pg.wait_for_timeout(1200)
-def sign_in_web(pg, page, email):
+MFA = {}   # staff email -> authenticator secret (what the staff member's phone app would hold)
+def totp(secret, t=None):
+    import base64, hmac, struct
+    k = base64.b32decode(secret + '=' * (-len(secret) % 8)); c = int((t or time.time()) // 30)
+    h = hmac.new(k, struct.pack('>Q', c), 'sha1').digest(); o = h[-1] & 15
+    return '%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000)
+def sign_in_web(pg, page, email, mfa=True):
     pg.goto(GW + '/' + page); pg.fill('#lf [name=e]', email); pg.fill('#lf [name=p]', 'Simlab-pass-123'); pg.click('#lf button.or'); pg.wait_for_timeout(1000)
+    if mfa and pg.is_visible('#mfac'):   # v5.3.1: staff complete the second step with their authenticator app
+        kind = 'setup' if pg.is_visible('#mfasecret') else 'code'
+        if kind == 'setup': MFA[email] = pg.inner_text('#mfasecret')
+        pg.fill('#mfac', totp(MFA[email])); pg.click('#mf button'); pg.wait_for_timeout(1000); return kind
 def wa_state(): return json.loads(urllib.request.urlopen(DN + '/__simlab/state').read())
 def cron(fn): return http('POST', '/functions/v1/' + fn, {}, {'x-cron-secret': CRON})
 
@@ -167,7 +177,18 @@ try:
     # ---------- 6 delivery with OTP + photo proof ----------
     cloud_tab(own, 'del'); own.fill('#dlf [name=desc]', 'New insurance certificate'); own.fill('#dlf [name=phone]', '08030000001'); own.fill('#dlf [name=addr]', '12 Admiralty Way, Lekki Phase 1'); own.fill('#dlf [name=area]', 'Lekki'); own.click('#dlf button'); own.wait_for_timeout(1000)
     check('6 delivery', 'owner requests delivery of the registered paper', psql("select status from mg_deliveries") == 'Pending')
-    sctx, stf, sq = mk(b, 'STAFF'); sign_in_web(stf, 'admin.html', 'staff@simlab.ng'); stf.click('[data-k=disp]'); stf.wait_for_timeout(900)
+    mctx, mpg, _ = mk(b, 'STAFF-NOMFA'); sign_in_web(mpg, 'admin.html', 'staff@simlab.ng', mfa=False)
+    check('v5.3.1 staff MFA', 'staff signing in with a password only get the "set up two-step sign-in" screen, not the control centre', mpg.is_visible('#mfac') and mpg.is_visible('#mfasecret') and not mpg.is_visible('#tb'))
+    pw = http('POST', '/auth/v1/token?grant_type=password', {'email': 'staff@simlab.ng', 'password': 'Simlab-pass-123'})[1]['access_token']
+    check('v5.3.1 staff MFA', 'the database gives a password-only staff session no roles and no other customers\' data', http('POST', '/rest/v1/rpc/mg_my_roles', {}, {'Authorization': 'Bearer ' + pw})[1] == [] and http('GET', '/rest/v1/mg_deliveries?select=id', None, {'Authorization': 'Bearer ' + pw})[1] == [])
+    MFA['staff@simlab.ng'] = mpg.inner_text('#mfasecret'); mpg.fill('#mfac', '000000' if totp(MFA['staff@simlab.ng']) != '000000' else '111111'); mpg.click('#mf button'); mpg.wait_for_timeout(800)
+    check('v5.3.1 staff MFA', 'a wrong authenticator code is refused', mpg.is_visible('#mfac') and not mpg.is_visible('#tb'))
+    mpg.fill('#mfac', totp(MFA['staff@simlab.ng'])); mpg.click('#mf button'); mpg.wait_for_timeout(1200)
+    check('v5.3.1 staff MFA', 'with the authenticator code the control centre opens with all roles', mpg.is_visible('#tb') and 'admin' in mpg.inner_text('#app'))
+    mctx.close()
+    sctx, stf, sq = mk(b, 'STAFF'); kind = sign_in_web(stf, 'admin.html', 'staff@simlab.ng')
+    check('v5.3.1 staff MFA', 'next sign-in on another computer asks only for the 6-digit code (no new set-up)', kind == 'code' and stf.is_visible('#tb'))
+    stf.click('[data-k=disp]'); stf.wait_for_timeout(900)
     stf.select_option('[data-r]', rider['user']['id']); stf.wait_for_timeout(900)
     rctx, rid, rq = mk(b, 'RIDER'); sign_in_web(rid, 'admin.html', 'rider@simlab.ng'); rid.wait_for_timeout(600)
     rid.click('[data-v="Picked up"]'); rid.wait_for_timeout(800); rid.click('[data-v="In transit"]'); rid.wait_for_timeout(900)
@@ -316,7 +337,7 @@ try:
     # ---------- v5.2 beta feedback: from the app to the database, signed in and not signed in ----------
     rec.evaluate("closeSheet();go('account')"); rec.wait_for_timeout(300); rec.click('[data-a=feedback]'); rec.wait_for_timeout(300)
     rec.fill('.sheet textarea[name=text]', 'E2E: wallet badge does not clear'); rec.click('#fbgo'); rec.wait_for_timeout(2000)
-    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.3'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
+    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.3.1'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
     actx = b.new_context(viewport={'width': 390, 'height': 844}); ap = actx.new_page(); ap.on('pageerror', lambda e: ERRS.append('anon ' + str(e)))
     ap.goto(GW + '/index.html'); ap.wait_for_timeout(900)
     ap.evaluate("()=>{S.vehicles.push({id:uid(),name:'Anon car',odo:1});save();render()}"); ap.wait_for_timeout(300)

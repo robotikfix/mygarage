@@ -1,4 +1,24 @@
-# Robotik MyGarage v5.3 — user-experience review: status
+# Robotik MyGarage v5.3.1 — final beta preparation: status
+
+| # | Correction | Status |
+|---|---|---|
+| 1 | Vehicle Care Score (renamed) | Implemented, tested |
+| 2 | Safety scoring with no inspection | Implemented, tested |
+| 3 | No full points for missing mandatory expiry | Implemented, tested |
+| 4 | Critical defect warnings | Implemented, tested |
+| 5 | Suggested expiry must be confirmed | Implemented, tested |
+| 6 | Trusted headers and rate limit on staging | Script ready; **not run: no staging project** |
+| 7 | Staff MFA | Implemented (migration 23 and `admin.html`), tested in SIMLAB |
+| 8 | Outdated version references in docs | Corrected |
+| 9 | Versions 5.3.1 | Done |
+| 10 | All SIMLAB tests repeated | Done: `simlab/results/REPORT.md` |
+| 11 | Staging and physical Android/iPhone tests | **Not done**: needs a staging project and testers with phones |
+
+Details: `docs/RELEASE_v5.3.1.md`.
+
+---
+
+## v5.3 — user-experience review: status
 
 | # | Area | Status | Where |
 |---|---|---|---|

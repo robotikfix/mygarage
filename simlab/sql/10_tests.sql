@@ -518,6 +518,23 @@ select simlab.ok('22 partner', 'a cancelled policy cannot come back', public.mg_
   and public.mg_partner_callback('mycover', 'evt-5', '77777777-1111-0000-0000-000000000077', 'policy_issued', null, null) = 'rejected_transition');
 select simlab.fails('22 partner', 'the direct update path enforces the same rules', $q$select public.mg_insurance_referral_update('77777777-1111-0000-0000-000000000077', 'quoted', null, null)$q$, 'Invalid status change');
 select simlab.ok('22 partner', 'every event and its outcome is recorded', (select count(*) = 5 from public.mg_partner_events where partner = 'mycover'));
+
+-- ===== 23 v5.3.1 staff MFA =====
+reset role; set role authenticated; select set_config('test.uid', '50000000-0000-0000-0000-000000000005', false);
+select set_config('test.aal', 'aal1', false);
+select simlab.ok('23 staff MFA', 'admin with a password-only session (aal1) has no roles', public.mg_my_roles() = '{}' and not public.mg_is_staff() and not public.mg_has_role('admin'));
+select simlab.ok('23 staff MFA', 'the staff page can still tell the account is staff and needs MFA', public.mg_staff_mfa_state() = '{"staff": true, "aal": "aal1"}'::jsonb);
+select simlab.ok('23 staff MFA', 'password-only staff cannot read the staff list', (select count(*) = 0 from public.mg_staff));
+select simlab.ok('23 staff MFA', 'password-only staff cannot read other owners'' workshop requests', (select count(*) = 0 from public.mg_requests where owner <> auth.uid()));
+select simlab.ok('23 staff MFA', 'password-only staff cannot read the audit log', (select count(*) = 0 from public.mg_audit_log));
+select simlab.fails('23 staff MFA', 'password-only staff cannot change staff roles', $q$select public.mg_set_staff_roles('60000000-0000-0000-0000-000000000006', '{support}')$q$, 'Admin only');
+select set_config('test.aal', 'aal2', false);
+select simlab.ok('23 staff MFA', 'the same admin after the authenticator code (aal2) has all roles back', public.mg_has_role('admin') and public.mg_is_staff() and cardinality(public.mg_my_roles()) = 6);
+select simlab.ok('23 staff MFA', 'with MFA the staff list and audit log are readable again', (select count(*) >= 2 from public.mg_staff) and (select count(*) >= 1 from public.mg_audit_log));
+select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.ok('23 staff MFA', 'a customer with a second factor is still not staff', not public.mg_is_staff() and public.mg_staff_mfa_state() ->> 'staff' = 'false');
+select set_config('test.aal', '', false); reset role;
+select simlab.ok('23 staff MFA', 'the requirement is recorded in the audit log', exists (select 1 from public.mg_audit_log where action = 'staff_mfa_required'));
 select set_config('test.role', '', false);
 reset role;
 \o

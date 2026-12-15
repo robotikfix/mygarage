@@ -1,6 +1,6 @@
-# Robotik MyGarage v5.2.1 — production deployment
+# Robotik MyGarage v5.3.1 — production deployment
 
-v5.2.1 is the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
+v5.3.1 is the final beta preparation. It adds migration 23: **staff MFA**, so staff roles work only after an authenticator-app code. It also corrects the Vehicle Care Score. v5.3 added the user-experience changes and needed no database change. v5.2.1 was the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
 
 Everything below goes into a **separate MyGarage Supabase project**. Never use the HQ, Fleet Cloud or Partner Cloud projects. Never put the service-role key in `config.js`, the website or a phone.
 
@@ -15,14 +15,15 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 ## 1. Database
 | Project has | Run once |
 |---|---|
-| nothing (new project) | `sql/install.sql` (01–22) |
-| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–22) |
-| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–22) |
-| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–22) |
-| first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` — see `docs/MIGRATION_21.md` |
-| v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22) |
+| nothing (new project) | `sql/install.sql` (01–23) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–23) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–23) |
+| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–23) |
+| first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–23). See `docs/MIGRATION_21.md` |
+| v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–23) |
+| v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23, staff MFA) |
 
-All six paths are tested in SIMLAB (186/186 checks each, PostgreSQL 16 with a Supabase stand-in). Take a database backup before upgrading.
+All seven paths are tested in SIMLAB (196/196 checks each, PostgreSQL 16 with a Supabase stand-in). Take a database backup before upgrading.
 
 Migration 22 clears any contact details already stored on beta reports, because those were collected before consent was asked. The reports themselves are kept.
 
@@ -93,7 +94,7 @@ Upload all files. The pages are:
 - `admin.html` — Robotik Fix staff and riders
 - `privacy.html` — privacy notice (v5.2 adds beta reports). **Have it reviewed by your DPO or lawyer before go-live.**
 
-All five pages share the v5.2 design system (`fonts/` must be uploaded too). The app works the same on phones, tablets and desktops; at 900 px and wider the bottom bar becomes a side rail.
+All five pages share the same design system (introduced in v5.2) (`fonts/` must be uploaded too). The app works the same on phones, tablets and desktops; at 900 px and wider the bottom bar becomes a side rail.
 
 Phones already on v3.9 show **Update now**. Since v5.2.1, a phone that already holds paper copies without a PIN opens on a short **Secure your papers** step: the owner picks a PIN and every record and file is encrypted on the phone, with nothing lost (tested from v3.0, v3.9, v4.4, v5.1 and v5.2 data).
 
@@ -145,6 +146,12 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 
 **Beta feedback limits (v5.2.1).** The database itself limits reports: 10 an hour per network address for people not signed in (the address is stored only as a hash), 300 an hour across all anonymous reports, and 30 an hour per signed-in user. The count is atomic, so many reports at once cannot slip past it. Contact details are kept only when the tester ticks the consent box.
 
+**Staff MFA (23, v5.3.1).** A staff account's roles only work when the session was completed with a second factor: an authenticator-app code (TOTP), recorded by Supabase as `aal2`. With a password alone the account has no staff access at all; the database enforces this, not only the page.
+1. In the Supabase dashboard, check **Authentication → Multi-Factor (MFA)**: TOTP must be enabled. It is on by default.
+2. Each staff member signs in at `admin.html`, scans the QR code with Google Authenticator, Microsoft Authenticator or Authy, and types the 6-digit code. From then on, every sign-in asks for a code.
+3. **Lost phone:** an administrator removes the person's authenticator in the dashboard (**Authentication → Users → the user → MFA factors → delete**); the person then sets it up again. Do this only after confirming who is asking, by phone or in person.
+4. Riders, providers and customers are not affected.
+
 **Database hardening (21).** All privileged functions refuse callers who are not signed in, except the beta-feedback form. Every SECURITY DEFINER function searches `pg_temp` last. The ledger, earnings and audit log cannot be edited, deleted or truncated.
 
 ## 6c. Data protection
@@ -153,7 +160,7 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 - Any staff member can report an incident in **admin.html**. The privacy team must notify the NDPC within 72 hours of detecting a personal-data breach. The dashboard counts down, and the incident cannot be closed until the notification is recorded.
 
 ## 7. Go-live checks
-1. Run SIMLAB (`bash simlab/run_all.sh`). Every suite must pass. Then deploy to staging and run `simlab/staging/smoke.py` with two test users (`docs/STAGING.md`).
+1. Run SIMLAB (`bash simlab/run_all.sh`). Every suite must pass. Then deploy to staging and run `simlab/staging/smoke.py --report …` with two test users and a staff test account (`docs/STAGING.md`). Attach the report to `docs/STAGING_ACCEPTANCE_REPORT.md`.
 2. Paystack **test** keys first: pay ₦100 from a phone. Check `admin.html → Payments` shows *success*, then refund it.
 3. Send a test template to your own number (WhatsApp tab in admin shows *sent → delivered → read*).
 4. Owner + driver on two real phones: secure invite → accept → driver sets a PIN → driver goes offline → papers still open → after 48 h they lock.
@@ -161,4 +168,4 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 6. Switch Paystack to live keys **only after the staging verification is signed off**. Insurance sales stay off; car hire, leasing and hotel integration stay suspended.
 
 ## Rollback
-The app keeps working offline without the cloud. To pause the cloud, set `url: ''` in `config.js`. Database changes are additive (new tables and functions); 22 also clears beta-report contact details stored without consent, which is not reversed. Rolling the app back to v5.2 after phones have run v5.2.1 has **not been tested**; prefer fixing forward, and if you must roll back, try it on a staging phone first. The only change to v3.9 objects is that `rc_check_event` now refuses a typed "Paid". To restore it, re-run `sql/05_connect.sql`, but that brings back finding 06.
+The app keeps working offline without the cloud. To pause the cloud, set `url: ''` in `config.js`. Database changes are additive (new tables and functions); 22 also clears beta-report contact details stored without consent, which is not reversed. Migration 23 can be undone only by re-running the helper functions from 15 and the staff policy from 15, which removes the MFA requirement; do not do this in production. Rolling the app back to an earlier version after phones have run a newer one has **not been tested**; prefer fixing forward, and if you must roll back, try it on a staging phone first. The only change to v3.9 objects is that `rc_check_event` now refuses a typed "Paid". To restore it, re-run `sql/05_connect.sql`, but that brings back finding 06.

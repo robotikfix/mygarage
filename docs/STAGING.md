@@ -1,4 +1,4 @@
-# Robotik MyGarage v5.2.1 — staging deployment
+# Robotik MyGarage v5.3.1 — staging deployment
 
 Staging is a **separate, throw-away copy** of MyGarage. It has its own Supabase project, Paystack in **test mode** and the WhatsApp **test number**. Everything in `docs/BETA_ACCEPTANCE.md` is checked here before anything touches production.
 
@@ -16,7 +16,7 @@ Paystack test mode and the Meta WhatsApp test number are free.
 
 ## 1. Supabase staging project
 1. In supabase.com, create a new project, `mygarage-staging`, in the region nearest Lagos (for example eu-west). Save the database password in your password manager.
-2. **SQL editor:** paste and run `sql/install.sql` (migrations 01–22).
+2. **SQL editor:** paste and run `sql/install.sql` (migrations 01–23).
 3. **Rehearse the real upgrade too.** In a second staging project, or after a reset, recreate what production has and run its upgrade script from `docs/DEPLOYMENT.md` § 1. For the first v5.2 package (01–20), that is `migration_21_standalone.sql` and then `upgrade_v5_2_1.sql`, with the verify queries in `docs/MIGRATION_21.md`.
 4. **Auth → URL configuration:**
    - Site URL: the staging app address (step 4).
@@ -76,9 +76,13 @@ export MG_URL=https://<STAGING_REF>.supabase.co MG_ANON=<staging anon key> MG_OR
 export MG_EMAIL=you+a@gmail.com MG_PASSWORD=...         # user A
 export MG_EMAIL_B=you+b@gmail.com MG_PASSWORD_B=...     # user B (two-user isolation)
 export MG_QUOTE=<accepted test quotation id of user A>  # optional: Paystack test checkout
-export MG_RATE_TEST=1                                   # optional: anonymous report limit with forged headers (blocks your network's anonymous reports for 1 h)
-python3 simlab/staging/smoke.py
+export MG_RATE_TEST=1                                   # anonymous report limit with forged headers (blocks your network's anonymous reports for 1 h)
+export MG_STAFF_EMAIL=you+staff1@gmail.com MG_STAFF_PASSWORD=...   # a staff test account: proves a password alone gives no staff access
+export MG_APP=https://<staging app address>             # the VPS: proves the security headers are sent
+python3 simlab/staging/smoke.py --report simlab/results/staging-acceptance.md
 ```
+
+The report file is the automated part of `docs/STAGING_ACCEPTANCE_REPORT.md`: attach it there.
 
 **Before running it,** use the staging app as **user A**:
 1. Add a vehicle and an insurance paper with a photo.
@@ -112,7 +116,7 @@ Use one Android phone (Chrome) and one iPhone (Safari), both installed to the ho
 
 The ones only a real phone can prove:
 - PIN set, auto-lock after the chosen minutes, and the wrong-PIN wait;
-- upgrading an installed v5.2 app to v5.2.1 with **Update now**;
+- upgrading an installed earlier version (v5.2, v5.2.1 or v5.3) to v5.3.1 with **Update now**;
 - an offline screenshot report that is sent later;
 - driver papers offline for 24 hours.
 

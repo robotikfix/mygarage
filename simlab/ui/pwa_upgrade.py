@@ -1,6 +1,6 @@
 # SIMLAB v5.3 — installed-app upgrade on the same phone, with the service worker running (as an installed PWA), from
 #   v5.2   (no PIN: the new version must ask to secure the unprotected paper copy) and
-#   v5.2.1 (PIN set: the new version opens on the PIN lock).
+#   v5.2.1 and v5.3 (PIN set: the new version opens on the PIN lock).
 # The phone has the old release cached; the new release is published; the app must offer "Update now", switch to the new
 # version, delete every old cache, keep working offline on the NEW files, and keep the user's data.
 import os, sys, tempfile, subprocess, threading, http.server
@@ -52,6 +52,7 @@ def run(p, label, commit, oldv, pin):
 with sync_playwright() as p:
     run(p, 'v5.2', '7fe10e4', '5.2', False)
     run(p, 'v5.2.1', '7a34292', '5.2.1', True)
+    run(p, 'v5.3', '7dab8d0', '5.3', True)
 for k, v in R.items(): print(('PASS ' if v else 'FAIL ') + k)
 for k, (a, b) in CACHES.items(): print(f'  {k} caches before:', a, '→ after:', b)
 ok = all(R.values()) and not errs

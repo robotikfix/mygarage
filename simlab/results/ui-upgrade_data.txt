@@ -1,9 +1,10 @@
-PASS v3.0 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-PASS v3.9 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-PASS v4.4 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-PASS v5.1 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-PASS v5.2 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-PASS v5.2 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-PASS v5.2.1 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-UPGRADE-DATA: all 7 releases upgraded without loss
+PASS v3.0 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+PASS v3.9 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v4.4 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v5.1 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v5.2 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+PASS v5.2 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v5.2.1 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+PASS v5.3 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+UPGRADE-DATA: all 8 upgrade scenarios (7 releases) passed without loss
 NO ERRORS

@@ -1,7 +1,7 @@
 assigned ['colour', True]
 assign_ok True
 split_about_half True
-colour_picks_of_2000 992
+colour_picks_of_2000 984
 colour_class True
 calm_class True
 settings_switch True

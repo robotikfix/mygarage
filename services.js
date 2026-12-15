@@ -395,6 +395,7 @@ function complianceRows(v) {
     if (!d) { state = needed ? 'bad' : 'opt'; text = needed ? 'Not recorded' : 'Optional'; }
     else if (d.expiry && daysTo(d.expiry) < 0) { state = 'bad'; text = 'Expired ' + fdate(d.expiry); }
     else if (d.expiry && daysTo(d.expiry) <= 30) { state = 'warn'; text = daysTo(d.expiry) + ' days left'; }
+    else if (noExpiry(d)) { state = 'warn'; text = 'Expiry date missing'; }
     else text = d.expiry ? 'Valid to ' + fdate(d.expiry) : 'On file';
     rows.push({ label, d, state, text, needed });
   };
@@ -552,7 +553,8 @@ function fuelCycles(vid) {
   }
   return out;
 }
-function healthScore(v) {
+function healthScore(v) { return vHealth(v); }   // v5.3.1: one Vehicle Care Score everywhere
+function healthScoreV4(v) {
   const rows = complianceRows(v).filter(r => r.needed); let s = 100;
   s -= rows.filter(r => r.state === 'bad').length * 15 + rows.filter(r => r.state === 'warn').length * 5;
   const ns = nextService(v);
@@ -571,7 +573,7 @@ SVC.intel = el => {
     const hc = hs >= 85 ? '#16884a' : hs >= 60 ? '#c77700' : '#d93636';
     const pts = cyc.slice(-10), mx = Math.max(...pts.map(c => c.eco), 1), mn = Math.min(...pts.map(c => c.eco), mx);
     const spark = pts.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:60px"><polyline fill="none" stroke="var(--accent-ui)" stroke-width="3" stroke-linejoin="round" points="${pts.map((c, i) => `${(i / (pts.length - 1) * 290 + 5).toFixed(1)},${(55 - (c.eco - mn) / Math.max(mx - mn, .1) * 48).toFixed(1)}`).join(' ')}"/></svg>` : '';
-    return `<div class="card"><div class="row"><div class="ring" style="--p:${hs};--c:${hc}"><span>${hs}</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">Health score · papers, service and mileage</div></div></div>
+    return `<div class="card"><div class="row"><div class="ring" style="--p:${hs};--c:${hc}"><span>${hs}</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">Vehicle Care Score · papers, service, safety and mileage</div></div></div>
     ${worse ? `<div class="answer" style="background:var(--amberbg);margin-top:10px">⚠️ Fuel economy has dropped ${Math.round((1 - eco / base) * 100)}% (${eco.toFixed(1)} vs ${base.toFixed(1)} km/L). Check tyre pressure, air filter, plugs and dragging brakes. <a href="#" data-ask="${v.id}">Ask Robotik Fix</a></div>` : ''}
     <div class="grid2" style="margin-top:10px"><div class="kpi"><span>Fuel economy (recent)</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div><div class="kpi"><span>Consumption</span><b>${eco ? (100 / eco).toFixed(1) + ' L/100km' : '—'}</b></div>
     <div class="kpi"><span>Cost per km (this year)</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Projected yearly cost</span><b>${sp.total ? money(sp.total / dayOfYear * 365) : '—'}</b></div></div>
@@ -641,7 +643,7 @@ const CHECK_ITEMS = [
 const CHECK_ALL = CHECK_ITEMS.flatMap(g => g[1]);
 const KIT_KEYS = CHECK_ITEMS[0][1].map(i => i[0]);
 const lastCheck = vid => (S.checks || []).filter(c => c.vehicleId === vid).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
-const checkProblems = c => c ? Object.entries(c.items || {}).filter(([k, v]) => v.s !== 'ok').map(([k, v]) => ({ k, s: v.s, n: v.n, label: (CHECK_ALL.find(i => i[0] === k) || [k, (S.settings.checkExtra || []).find(x => x.k === k)?.l || k])[1] })) : [];
+const checkProblems = c => c ? Object.entries(c.items || {}).filter(([k, v]) => v.s !== 'ok' && !v.fixed).map(([k, v]) => ({ k, s: v.s, n: v.n, label: (CHECK_ALL.find(i => i[0] === k) || [k, (S.settings.checkExtra || []).find(x => x.k === k)?.l || k])[1] })) : [];
 const itemsFor = () => [...CHECK_ITEMS.map(g => [g[0], g[1]]), ...((S.settings.checkExtra || []).length ? [['Your own items', S.settings.checkExtra.map(x => [x.k, x.l])]] : [])];
 
 SVC.checks = el => {

@@ -6,6 +6,7 @@ that has the real migrations installed. Every REST/RPC/storage call runs as the 
 ones being tested — not a mock. Edge functions are forwarded to the real handler code running in Deno (serve.ts).
 
   /auth/v1/signup · /auth/v1/token (password, refresh_token) · /auth/v1/user
+  /auth/v1/factors (TOTP enrol) · /factors/<id>/challenge · /factors/<id>/verify (real RFC 6238 codes → aal2 session) · DELETE /factors/<id>
   /rest/v1/<table>  GET (select, embedding, filters, order, limit) · POST (insert / upsert) · PATCH
   /rest/v1/rpc/<fn> POST
   /storage/v1/object/<bucket>/<path> POST · /object/authenticated/... GET · /object/sign/... POST · /object/signed/... GET
@@ -29,6 +30,15 @@ REFRESH = {}           # refresh token -> uid
 FILES = {}             # (bucket, path) -> (bytes, mime)
 SIGNED = {}            # signed token -> (bucket, path)
 LOCK = threading.Lock()
+AAL = {}               # access/refresh token -> 'aal1' | 'aal2' (what Supabase Auth puts in the token's aal claim)
+FACTORS = {}           # uid -> [{id, secret, status}]
+CHALLENGES = {}        # challenge id -> factor id
+CTX = threading.local()
+import base64, hmac, struct, time
+def totp(secret, t=None, step=30):
+    k = base64.b32decode(secret + '=' * (-len(secret) % 8)); c = int((t or time.time()) // step)
+    h = hmac.new(k, struct.pack('>Q', c), 'sha1').digest(); o = h[-1] & 15
+    return '%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000)
 psycopg2.extras.register_uuid()
 
 def db():
@@ -40,7 +50,8 @@ def run(role, uid, q, args=None, fetch=True):
     try:
         with c.cursor() as cur:
             cur.execute(sql.SQL('set local role {}').format(sql.Identifier(role)))
-            cur.execute("select set_config('test.uid', %s, true), set_config('test.role', %s, true)", (uid or '', role if role != 'authenticated' else ''))
+            cur.execute("select set_config('test.uid', %s, true), set_config('test.role', %s, true), set_config('request.jwt.claims', %s, true)",
+                        (uid or '', role if role != 'authenticated' else '', json.dumps({'sub': uid, 'role': role, 'aal': getattr(CTX, 'aal', 'aal1') if uid else 'aal1'})))
             cur.execute(q, args)
             rows = cur.fetchall() if fetch and cur.description else None
             cols = [d[0] for d in cur.description] if cur.description else []
@@ -58,7 +69,7 @@ def caller(headers):
     key = headers.get('apikey') or ''
     auth = (headers.get('Authorization') or '').replace('Bearer ', '')
     if auth == SERVICE or key == SERVICE and not auth: return 'service_role', None
-    if auth in TOKENS: return 'authenticated', TOKENS[auth]
+    if auth in TOKENS: CTX.aal = AAL.get(auth, 'aal1'); return 'authenticated', TOKENS[auth]
     if auth in ('', ANON) and key in (ANON, SERVICE): return 'anon', None
     return None, None
 
@@ -220,15 +231,38 @@ class H(http.server.BaseHTTPRequestHandler):
         ctype = {'.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml'}.get(ext, 'application/octet-stream')
         self.send(200, open(f, 'rb').read(), ctype)
     # ---- auth ----
-    def issue(self, uid, email):
+    def issue(self, uid, email, aal='aal1'):
         at, rt = 'at_' + secrets.token_urlsafe(24), 'rt_' + secrets.token_urlsafe(24)
-        TOKENS[at] = uid; REFRESH[rt] = uid
+        TOKENS[at] = uid; REFRESH[rt] = uid; AAL[at] = AAL[rt] = aal
         return {'access_token': at, 'refresh_token': rt, 'expires_in': 3600, 'token_type': 'bearer', 'user': {'id': uid, 'email': email}}
     def auth(self, method, p, params):
         if method == 'GET' and p == 'user':
             role, uid = caller(self.headers)
             if role != 'authenticated': return self.err(401, 'invalid JWT')
-            _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,)); return self.send(200, {'id': uid, 'email': r[0][0]})
+            _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,))
+            return self.send(200, {'id': uid, 'email': r[0][0], 'factors': [{'id': f['id'], 'factor_type': 'totp', 'status': f['status']} for f in FACTORS.get(uid, [])]})
+        if p.startswith('factors'):
+            role, uid = caller(self.headers); tok = (self.headers.get('Authorization') or '').replace('Bearer ', '')
+            if role != 'authenticated': return self.err(401, 'invalid JWT')
+            b = json.loads(self.body() or b'{}'); parts = p.split('/'); mine = FACTORS.setdefault(uid, [])
+            if p == 'factors' and method == 'POST':
+                if any(f['status'] == 'verified' for f in mine) and AAL.get(tok) != 'aal2': return self.err(422, 'AAL2 required to enroll a new factor')
+                f = {'id': secrets.token_hex(8), 'secret': base64.b32encode(secrets.token_bytes(20)).decode().rstrip('='), 'status': 'unverified'}; mine.append(f)
+                uri = f"otpauth://totp/Robotik%20MyGarage:{uid}?secret={f['secret']}&issuer=Robotik%20MyGarage"
+                return self.send(200, {'id': f['id'], 'type': 'totp', 'totp': {'qr_code': 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', 'secret': f['secret'], 'uri': uri}})
+            f = next((x for x in mine if len(parts) > 1 and x['id'] == parts[1]), None)
+            if not f: return self.err(404, 'Factor not found')
+            if method == 'DELETE':
+                if f['status'] == 'verified' and AAL.get(tok) != 'aal2': return self.err(422, 'AAL2 required')
+                mine.remove(f); return self.send(200, {'id': f['id']})
+            if parts[-1] == 'challenge': cid = secrets.token_hex(8); CHALLENGES[cid] = f['id']; return self.send(200, {'id': cid, 'expires_at': int(time.time()) + 300})
+            if parts[-1] == 'verify':
+                if CHALLENGES.pop(b.get('challenge_id', ''), None) != f['id']: return self.err(422, 'Challenge not found')
+                code = str(b.get('code', ''))
+                if code not in {totp(f['secret'], time.time() + d) for d in (-30, 0, 30)}: return self.err(422, 'Invalid TOTP code entered')
+                f['status'] = 'verified'
+                _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,)); return self.send(200, self.issue(uid, r[0][0], 'aal2'))
+            return self.err(404, 'factor route')
         b = json.loads(self.body() or b'{}')
         if p == 'signup':
             email = b.get('email', '').lower(); pw = hashlib.sha256(b.get('password', '').encode()).hexdigest()
@@ -242,9 +276,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if not r: return self.err(400, 'Invalid login credentials')
             return self.send(200, self.issue(str(r[0][0]), email))
         if p == 'token' and params.get('grant_type') == ['refresh_token']:
-            uid = REFRESH.pop(b.get('refresh_token', ''), None)
+            rt = b.get('refresh_token', ''); uid = REFRESH.pop(rt, None)
             if not uid: return self.err(400, 'Invalid Refresh Token')
-            _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,)); return self.send(200, self.issue(uid, r[0][0]))
+            _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,)); return self.send(200, self.issue(uid, r[0][0], AAL.pop(rt, 'aal1')))
         return self.err(404, 'auth route')
     # ---- rest ----
     def restapi(self, method, p, params):

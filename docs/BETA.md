@@ -1,18 +1,19 @@
-# Robotik MyGarage v5.3 — private beta: deployment and running the test
+# Robotik MyGarage v5.3.1 — private beta: deployment and running the test
 
 ## 1. Before you invite anyone
-1. **Staging first.** Deploy v5.2.1 to a staging MyGarage project and pass `docs/BETA_ACCEPTANCE.md` (`docs/STAGING.md` has the steps). Only then repeat on the production MyGarage project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
+1. **Staging first.** Deploy v5.3.1 to a staging MyGarage project and pass `docs/BETA_ACCEPTANCE.md` (`docs/STAGING.md` has the steps). Only then repeat on the production MyGarage project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
 
    **Database:**
 
    | Project has | Run |
    |---|---|
-   | v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22) |
-   | first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (`docs/MIGRATION_21.md`) |
-   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–22) |
-   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–22) |
-   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–22) |
-   | nothing | `sql/install.sql` (01–22) |
+   | nothing (new project) | `sql/install.sql` (01–23) |
+   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–23) |
+   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–23) |
+   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–23) |
+   | first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–23). See `docs/MIGRATION_21.md` |
+   | v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–23) |
+   | v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23, staff MFA) |
 
    Migration 20 created the private `feedback` bucket, the `mg_feedback` table, `mg_feedback_submit`, `mg_feedback_update`, the summary view and a 2-year retention rule. Migration 22 (v5.2.1) adds:
    - server-side rate limits, counted atomically (10 an hour per network address when not signed in, 300 an hour for all anonymous reports, 30 an hour per signed-in user);
@@ -20,7 +21,7 @@
    - `mg_feedback_attach`, so a screenshot kept on the phone while offline is attached later to the same report;
    - partner-callback deduplication (`mg_partner_events`) and allowed status changes for insurance referrals;
    - reviews readable by the public only through `mg_public_reviews` (no owner ids).
-2. **Edge functions:** redeploy all functions (v5.2 hardening is in the shared code). Make sure `CRON_SECRET` and `OFFLINE_DATA_SECRET` are each at least 32 random characters; shorter values are now refused.
+2. **Edge functions:** redeploy all functions (the v5.2 and v5.2.1 hardening is in the shared code). **Staff:** each staff member sets up the authenticator app at their first sign-in (migration 23). Make sure `CRON_SECRET` and `OFFLINE_DATA_SECRET` are each at least 32 random characters; shorter values are now refused.
 3. **App:** publish the files (GitHub Pages: push to `main`). Phones that already have MyGarage show **Update now**. New testers go through the three setup steps and the setup checklist; ask them in feedback whether it was clear and whether they finished it. Phones holding paper copies without a PIN then ask the tester to set one (**Secure your papers**); nothing is lost. Tell testers to expect this and to choose a PIN they will remember — **a forgotten PIN cannot be recovered**, only the cloud backup (with its own password or recovery code) can bring the records back.
 4. **Staff:** give the people who will triage reports the `support` role (More → control centre → Staff & roles; it needs a second admin's approval). Reports appear in the control centre under **Beta feedback**.
 5. **Insurance sales stay OFF** (`mg_settings.insurance_sales.enabled = false`). Car hire, leasing and hotels remain suspended.

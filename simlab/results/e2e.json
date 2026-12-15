@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-15 23:33:41",
- "passed": 81,
+ "run_at": "2026-12-16 00:31:12",
+ "passed": 86,
  "failed": 0,
  "results": [
   {
@@ -198,6 +198,36 @@
   {
    "area": "delivery",
    "test": "owner requests delivery of the registered paper",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.1 staff MFA",
+   "test": "staff signing in with a password only get the \"set up two-step sign-in\" screen, not the control centre",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.1 staff MFA",
+   "test": "the database gives a password-only staff session no roles and no other customers' data",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.1 staff MFA",
+   "test": "a wrong authenticator code is refused",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.1 staff MFA",
+   "test": "with the authenticator code the control centre opens with all roles",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.1 staff MFA",
+   "test": "next sign-in on another computer asks only for the 6-digit code (no new set-up)",
    "pass": true,
    "detail": ""
   },

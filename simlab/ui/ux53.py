@@ -1,6 +1,6 @@
 # SIMLAB v5.3 — the 9 areas of the user-experience review, tested in headless Chromium on a 390 × 844 phone screen:
 #  1 onboarding  2 dd/mm/yyyy dates  3 validation, quick add, document view/replace  4 empty states & discovery
-#  5 mobile primary action  6 backup  7 banners & health score  8 accessibility (axe on every new screen, dialogs, keyboard)
+#  5 mobile primary action  6 backup  7 banners & Vehicle Care Score  8 accessibility (axe on every new screen, dialogs, keyboard)
 #  9 trust copy (Robotik Fix, privacy)
 import json
 from playwright.sync_api import sync_playwright
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     check('1 after the first vehicle: setup checklist opens (4 papers, last service, backup)', pg.is_visible('#scrim .setup') and pg.evaluate("document.querySelectorAll('#scrim [data-su]').length") == 6)
     run_axe(pg, 'setup checklist')
     h0 = pg.evaluate("vHealth(S.vehicles[0])")
-    check('7 health score is earned: a new vehicle with nothing added scores under 50', h0 < 50)
+    check('7 Care Score is earned: a new vehicle with nothing added scores under 50', h0 < 50)
     # quick add from the checklist
     pg.click('[data-su="1"]'); pg.wait_for_timeout(400)
     check('3 quick add: paper type preset, issue date blank by default', pg.evaluate("document.querySelector('#ff [name=type]').value") == 'Vehicle licence' and pg.input_value('#ff [name=issueDate]') == '')
@@ -111,9 +111,10 @@ with sync_playwright() as p:
     check('2 same dd/mm/yyyy on a US-English and a Nigerian-English phone', t_ng == t_us == f"{tdy[8:10]}/{tdy[5:7]}/{tdy[:4]}")
     # ---------- 7 health score rises; 4 discovery after setup ----------
     pg.evaluate("""()=>{const v=S.vehicles[0];for(const t of ['Insurance (Comprehensive)','Vehicle licence','Roadworthiness certificate','Proof of ownership'])S.docs.push({id:uid(),vehicleId:v.id,type:t,issueDate:addDays(today(),-30),expiry:t.startsWith('Proof')?'':addDays(today(),300)});
-      S.maint.push({id:uid(),vehicleId:v.id,date:addDays(today(),-20),kind:'Service (oil & filters)',title:'Service',odo:v.odo});save();render()}""")
+      S.maint.push({id:uid(),vehicleId:v.id,date:addDays(today(),-20),kind:'Service (oil & filters)',title:'Service',odo:v.odo});
+      const items={};for(const [k] of CHECK_ALL)items[k]={s:'ok'};S.checks=[{id:uid(),vehicleId:v.id,date:addDays(today(),-3),time:'08:00',items}];save();render()}""")
     pg.wait_for_timeout(300)
-    check('7 health score reaches 100 when papers, service, safety and mileage are all in order', pg.evaluate("vHealth(S.vehicles[0])") == 100)
+    check('7 Care Score reaches 100 when papers, service, safety and mileage are all in order', pg.evaluate("vHealth(S.vehicles[0])") == 100)
     pg.evaluate("S.docs.filter(d=>d.type.startsWith('Insurance')).forEach(d=>d.expiry=addDays(today(),-2));save()")
     check('7 an expired paper costs points', pg.evaluate("vHealth(S.vehicles[0])") == 90)
     pg.evaluate("go('home')"); pg.wait_for_timeout(300)
@@ -157,7 +158,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     check('8 Escape closes the dialog and focus goes back to the button that opened it', not pg.is_visible('#scrim') and pg.evaluate("document.activeElement.dataset.qa") == 'fuel')
     check('8 every dialog with a title has a labelled close button', pg.evaluate("(()=>{openForm('expense');const x=document.querySelector('#scrim .sheetx');const ok=!!x && x.getAttribute('aria-label')==='Close';closeSheet();return ok})()"))
-    pg.evaluate("healthSheet(S.vehicles[0])"); pg.wait_for_timeout(200); run_axe(pg, 'health score breakdown'); pg.evaluate("closeSheet()")
+    pg.evaluate("healthSheet(S.vehicles[0])"); pg.wait_for_timeout(200); run_axe(pg, 'Care Score breakdown'); pg.evaluate("closeSheet()")
     # ---------- 7 banners ----------
     ctx.set_offline(True); pg.wait_for_timeout(300)
     check('7 offline notice: says records are saved on the phone', pg.is_visible('#net') and 'saved on this phone' in pg.inner_text('#net'))

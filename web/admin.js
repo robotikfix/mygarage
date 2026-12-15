@@ -5,6 +5,7 @@ const has = r => A.roles.includes(r);
 async function boot() {
   const app = $('#app');
   if (!SES.token) return signInForm(app, 'Staff / rider sign in', false, boot);
+  if (!A.mfa) { A.mfa = true; return staffMfaGate(app, boot); }   // v5.3.1: staff roles only work after the second factor
   $('#who').innerHTML = `${esc(SES.email)} <button class="sm" id="so">Sign out</button>`; $('#so').onclick = signOut;
   A.roles = (await rpc('mg_my_roles').catch(() => [])) || [];
   A.staff = A.roles.length > 0;

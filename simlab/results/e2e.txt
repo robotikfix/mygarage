@@ -42,6 +42,11 @@ PASS whatsapp — wa-send delivers approved templates via the Cloud API (inciden
 PASS whatsapp — read receipt from Meta updates the message status
 PASS whatsapp — forged webhook rejected
 PASS delivery — owner requests delivery of the registered paper
+PASS v5.3.1 staff MFA — staff signing in with a password only get the "set up two-step sign-in" screen, not the control centre
+PASS v5.3.1 staff MFA — the database gives a password-only staff session no roles and no other customers' data
+PASS v5.3.1 staff MFA — a wrong authenticator code is refused
+PASS v5.3.1 staff MFA — with the authenticator code the control centre opens with all roles
+PASS v5.3.1 staff MFA — next sign-in on another computer asks only for the 6-digit code (no new set-up)
 PASS delivery — wrong code refused
 PASS delivery — code from receiver's WhatsApp + photo → Delivered with proof
 PASS delivery — owner sees the tracking trail
@@ -91,4 +96,4 @@ PASS caching — admin and provider pages are never stored on the device
 PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 PASS quality — no JavaScript errors in any browser
 
-E2E: 81 passed, 0 failed
+E2E: 86 passed, 0 failed

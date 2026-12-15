@@ -9,7 +9,9 @@ Run it only against a STAGING MyGarage project, never production and never the w
   export MG_RATE_TEST=1                                                        # optional: proves the anonymous report limit (blocks this network's anonymous reports for 1 h)
   export MG_EMAIL_B=<second staging test user> MG_PASSWORD_B=<their password> # v5.2.1: two-user account isolation (section 5)
   # For section 5 to mean something, first use the staging app as user A: register a vehicle paper, turn on backup, send a report.
-  python3 simlab/staging/smoke.py
+  export MG_STAFF_EMAIL=<staging staff account> MG_STAFF_PASSWORD=<its password> # v5.3.1: staff MFA enforced (section 6)
+  export MG_APP=https://<staging app address>                                  # v5.3.1: HTTP security headers on the VPS (section 7)
+  python3 simlab/staging/smoke.py --report simlab/results/staging-acceptance.md
 
 Only the standard library is used. Nothing here needs a service-role key or a Paystack secret: it checks the deployed system from
 the outside, the way an attacker or a phone would see it. Every check prints PASS/FAIL; exit code 1 if anything fails.
@@ -26,8 +28,11 @@ def req(method, path, body=None, token=None, headers=None):
         t = e.read().decode();
         try: return e.code, json.loads(t)
         except Exception: return e.code, t
+    except Exception as e: return 0, 'no response: ' + str(e)   # network failure is a FAIL, not a crash
+LOG = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else f'  [{str(detail)[:200]}]'))
+    LOG.append((name, bool(ok), '' if ok else str(detail)[:200]))
     if not ok: FAILS.append(name)
 
 # 1. anonymous visitors: no data, no privileged functions
@@ -127,6 +132,37 @@ if tok and os.environ.get('MG_EMAIL_B'):
             check(f'user B cannot list user A\'s files in {bucket}', s >= 400 or b == [], (s, str(b)[:120]))
         s, b = req('POST', '/rest/v1/rpc/mg_feedback_attach', {'p_client_id': cid, 'p_path': a_id + '/x.jpg'}, token=tokb)
         check('user B cannot attach a screenshot to user A\'s report', s >= 400 or b in (False, None), (s, b))
+# 6. v5.3.1 staff MFA: a staff password alone gives no staff powers
+if os.environ.get('MG_STAFF_EMAIL'):
+    s, b = req('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['MG_STAFF_EMAIL'], 'password': os.environ['MG_STAFF_PASSWORD']})
+    st = (b or {}).get('access_token'); check('staff test account signs in with its password', bool(st), (s, b))
+    if st:
+        s, b = req('POST', '/rest/v1/rpc/mg_staff_mfa_state', {}, token=st)
+        check('staff MFA: the account is staff and the password-only session is aal1', s == 200 and b == {'staff': True, 'aal': 'aal1'}, (s, b))
+        s, b = req('POST', '/rest/v1/rpc/mg_my_roles', {}, token=st); check('staff MFA: no roles without the second factor', s == 200 and b == [], (s, b))
+        for t in ['mg_staff', 'mg_audit_log', 'mg_approvals', 'mg_payments']:   # a staff account owns none of these rows itself
+            s, b = req('GET', f'/rest/v1/{t}?select=*&limit=5', token=st)
+            check(f'staff MFA: password-only session reads nothing from {t}', s >= 400 or b == [], (s, str(b)[:120]))
+
+# 7. v5.3.1 HTTP security headers where the app is served (the VPS). GitHub Pages cannot send them: expect FAIL there.
+if os.environ.get('MG_APP'):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(os.environ['MG_APP'].rstrip('/') + '/index.html', method='GET'), timeout=30) as x: H = {k.lower(): v for k, v in x.headers.items()}
+    except urllib.error.HTTPError as e: H = {k.lower(): v for k, v in e.headers.items()}
+    csp = H.get('content-security-policy', '')
+    check("headers: Content-Security-Policy with frame-ancestors 'none'", "frame-ancestors 'none'" in csp, csp[:150] or 'no CSP header')
+    check('headers: Strict-Transport-Security (HSTS)', 'max-age=' in H.get('strict-transport-security', ''), H.get('strict-transport-security'))
+    check('headers: X-Frame-Options DENY', H.get('x-frame-options', '').upper() == 'DENY', H.get('x-frame-options'))
+    check('headers: X-Content-Type-Options nosniff', H.get('x-content-type-options', '').lower() == 'nosniff', H.get('x-content-type-options'))
+    check('headers: Referrer-Policy set', bool(H.get('referrer-policy')), H.get('referrer-policy'))
+
+if '--report' in sys.argv:
+    out = sys.argv[sys.argv.index('--report') + 1]
+    with open(out, 'w') as f:
+        f.write(f"# Staging acceptance — automated part\n\nTarget: `{URL}`{(' · app `' + os.environ.get('MG_APP') + '`') if os.environ.get('MG_APP') else ''}\n\nRun: {time.strftime('%Y-%m-%d %H:%M %Z')}\n\n"
+                f"**Result: {'ALL PASSED' if not FAILS else str(len(FAILS)) + ' FAILED'}** ({len(LOG) - len(FAILS)} of {len(LOG)} checks)\n\n| Check | Result | Detail |\n|---|---|---|\n")
+        for n, ok, d in LOG: f.write(f"| {n} | {'PASS' if ok else 'FAIL'} | {d.replace('|', '/')} |\n")
+    print('Report written to', out)
 
 print(f'\n{"ALL PASSED" if not FAILS else str(len(FAILS)) + " FAILED"}')
 sys.exit(1 if FAILS else 0)

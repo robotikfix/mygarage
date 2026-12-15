@@ -7,7 +7,7 @@ PASS 1 step 2: Back returns to step 1 with the name kept
 PASS 1 nickname optional: name taken from make and model
 PASS 3 plate tidied to ABC 123 DE form; odometer accepts 88,500
 PASS 1 after the first vehicle: setup checklist opens (4 papers, last service, backup)
-PASS 7 health score is earned: a new vehicle with nothing added scores under 50
+PASS 7 Care Score is earned: a new vehicle with nothing added scores under 50
 PASS 3 quick add: paper type preset, issue date blank by default
 PASS 2 no browser date picker anywhere in the form
 PASS 2 typed 01042026 → 1 April 2026 (day first), shown as 01/04/2026
@@ -34,7 +34,7 @@ PASS 3 warnings do not block saving
 PASS 3 impossible year blocked
 PASS 3 unusual plate: warning only
 PASS 2 same dd/mm/yyyy on a US-English and a Nigerian-English phone
-PASS 7 health score reaches 100 when papers, service, safety and mileage are all in order
+PASS 7 Care Score reaches 100 when papers, service, safety and mileage are all in order
 PASS 7 an expired paper costs points
 PASS 4 setup card gone once the papers and service are in (only backup left → shown as backup card)
 PASS 6 backup card on Home when records exist only on this phone
@@ -72,7 +72,7 @@ PASS axe document preview
 PASS axe fuel form with warnings
 PASS axe home with backup and discovery cards
 PASS axe what is stored where
-PASS axe health score breakdown
+PASS axe Care Score breakdown
 PASS axe home offline
 PASS axe Robotik Fix ask
 PASS axe privacy notice
