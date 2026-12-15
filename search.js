@@ -35,6 +35,7 @@ const MGS = (() => {
     finder: 'garage mechanic near me nearby workshop near me map find garage',
     info: 'road info trip tips traffic speed limit road safety',
     settings: 'backup restore pin password lock profile dark mode erase install settings',
+    warnlights: 'dashboard warning light lights sign signs signal symbol meaning check engine oil light battery light abs airbag red light orange light',
     cloud: 'cloud online backup booking book provider pay payment paystack delivery dispatch complaint privacy review rating buy insurance'
   };
   const ACTIONS = [
@@ -103,6 +104,7 @@ const MGS = (() => {
   function index() {
     const out = [];
     for (const [k, t] of Object.entries(TILE)) out.push({ kind: 'Service', icon: null, tile: k, title: t[2], extra: (SVC_INTRO[k] || '') + ' ' + (WORDS[k] || ''), go: () => openTile(k) });
+    if (typeof MGW !== 'undefined') for (const x of MGW.list) out.push({ kind: 'Warning light', icon: '🚦', title: x[3], sub: x[4].slice(0, 70) + '…', extra: x[4] + ' warning light dashboard ' + x[0], go: () => MGW.show(x[0], false) });
     for (const [icon, title, extra, fn] of ACTIONS) out.push({ kind: 'Action', icon, title, extra, go: fn });
     for (const [store, [form, icon, label, short]] of Object.entries(REC)) for (const r of (S[store] || [])) {
       const v = r.vehicleId && V(r.vehicleId);

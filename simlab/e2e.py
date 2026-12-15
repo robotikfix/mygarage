@@ -60,7 +60,7 @@ def mk(b, name, dialogs=None):
     pg.add_init_script("window.open=(u)=>{window.__opened=(window.__opened||[]).concat([u]);return null}")
     return ctx, pg, q
 SEED = """async()=>{localStorage.setItem('robotik-mygarage-v3', JSON.stringify({ver:3,profile:{name:'Abiodun',phone:'08030000001'},vehicles:[{id:'v1',name:'Office Corolla',make:'Toyota',model:'Corolla',plate:'KJA 301 AB',odo:150000,odoDate:'2026-12-01'}],
-  drivers:[{id:'d1',name:'Musa Ibrahim',phone:'08031112222',vehicleId:'v1'}],docs:[{id:'doc1',vehicleId:'v1',type:'Insurance (Comprehensive)',issuer:'AXA Mansard',ref:'POL-77',issueDate:'2025-12-01',expiry:'2026-11-30',att:{id:'f1',name:'ins.png',type:'image/png',size:70}}],fuel:[],trips:[],maint:[],expenses:[],settings:{lastPopup:'2099-01-01'}}));
+  drivers:[{id:'d1',name:'Musa Ibrahim',phone:'08031112222',vehicleId:'v1'}],docs:[{id:'doc1',vehicleId:'v1',type:'Insurance (Comprehensive)',issuer:'AXA Mansard',ref:'POL-77',issueDate:'2025-12-01',expiry:'2026-11-30',att:{id:'f1',name:'ins.png',type:'image/png',size:70}}],fuel:[],trips:[],maint:[],expenses:[],settings:{lastPopup:'2099-01-01',wlOff:true}}));
   const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,30,20);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   await new Promise(res=>{const r=indexedDB.open('mygarage-v3-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>{const t=r.result.transaction('files','readwrite');t.objectStore('files').put(blob,'f1');t.oncomplete=()=>{r.result.close();res()}};});}"""
 def sign_in_app(pg, email):
@@ -77,7 +77,7 @@ try:
     b = p.chromium.launch()
     # ---------- owner: v3.9 data upgrades in place, signs in, turns on automatic encrypted backup ----------
     octx, own, oq = mk(b, 'OWNER'); own.goto(GW + '/manifest.webmanifest'); own.evaluate(SEED); own.goto(GW + '/index.html'); own.wait_for_timeout(1200)
-    check('baseline', 'v3.9 records, all 30 service tiles and 3D interface intact', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 30, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
+    check('baseline', 'v3.9 records, all 31 service tiles and 3D interface intact', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 31, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
     sign_in_app(own, 'owner@simlab.ng')
     check('auth', 'owner signs in; session refresh token kept', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
     cloud_tab(own, 'acct')
@@ -97,7 +97,7 @@ try:
     # ---------- 3 registry: register, new version on change, history ----------
     cloud_tab(own, 'reg'); own.wait_for_timeout(1500)
     check('3 registry', 'insurance paper registered (version 1) with file in the private bucket', psql("select version from mg_document_current where local_id='doc1'") == '1')
-    own.wait_for_timeout(1500); own.evaluate("S.docs[0].issueDate='2026-12-01';S.docs[0].expiry='2026-12-21';S.docs[0].ref='POL-78';save()"); own.evaluate("MGC.syncAll()"); own.wait_for_timeout(2000)
+    own.wait_for_timeout(1500); own.evaluate("S.docs[0].issueDate=today();S.docs[0].expiry=new Date(Date.now()+7*864e5+3600e3).toISOString().slice(0,10);S.docs[0].ref='POL-78';save()"); own.evaluate("MGC.syncAll()"); own.wait_for_timeout(2000)
     wait_until(lambda: psql("select count(*) from mg_document_versions") == '2', 25)
     check('3 registry', 'renewed paper becomes version 2; version 1 kept unchanged', psql("select string_agg(version::text||':'||coalesce(ref_no,''), ',' order by version) from mg_document_versions") == '1:POL-77,2:POL-78', [psql("select string_agg(version::text||':'||coalesce(ref_no,''), ',' order by version) from mg_document_versions"), own.evaluate("JSON.stringify([S.docs[0].regId,S.docs[0].regVer,S.docs[0].regError])"), psql("select string_agg(id||':'||current_version||':'||status, ' ; ') from mg_documents"), psql("select string_agg(action||coalesce(version::text,''), ',' order by id) from mg_document_events")])
 
@@ -185,7 +185,7 @@ try:
     check('7 portal', 'verified provider and price appear on the public portal (no sign-in)', 'Ikate Tyre Hub' in anon.inner_text('#list') and '15,000' in anon.inner_text('#list'))
 
     # ---------- 9 booking → quotation (WhatsApp buttons) → Paystack → refund → reconciliation ----------
-    cloud_tab(own, 'book'); own.fill('#bkf [name=slot]', '2026-12-20T10:00'); own.fill('#bkf [name=notes]', 'Alignment and balancing'); own.click('#bkf button'); own.wait_for_timeout(1200)
+    cloud_tab(own, 'book'); own.fill('#bkf [name=slot]', time.strftime('%Y-%m-%dT10:00', time.localtime(time.time() + 5 * 86400))); own.fill('#bkf [name=notes]', 'Alignment and balancing'); own.click('#bkf button'); own.wait_for_timeout(1200)
     check('9 commerce', 'owner books the verified provider', psql("select status from mg_bookings") == 'Requested')
     prv.click('[data-k=bookings]'); prv.wait_for_timeout(800); prv.click('[data-s=Confirmed]'); prv.wait_for_timeout(900); prv.click('[data-q]'); prv.wait_for_timeout(1200)
     prv.fill('#lines .ds', '3D alignment'); prv.fill('#lines .qt', '1'); prv.fill('#lines .up', '15000'); prv.click('#add'); prv.fill('#lines .row:nth-child(2) .ds', 'Balancing'); prv.fill('#lines .row:nth-child(2) .qt', '4'); prv.fill('#lines .row:nth-child(2) .up', '2500')

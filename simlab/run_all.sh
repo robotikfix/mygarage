@@ -18,7 +18,7 @@ echo "2/5 concurrency…"; python3 simlab/concurrency.py > $OUT/concurrency.txt 
 echo "3/5 edge functions…"; $DENO test --no-prompt simlab/edge/handlers_test.ts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > $OUT/edge.txt; EDGE=${PIPESTATUS[0]}
 echo "4/5 end-to-end…"; python3 simlab/e2e.py > $OUT/e2e.txt 2>&1; E2E=$?
 echo "5/5 v3.9 regression…"; REG=0
-for t in sec svc inc chk link swt search; do timeout 300 python3 simlab/regression/$t.py 2>/dev/null | grep -v '^127.0.0.1' > $OUT/regression-$t.txt; grep -q "NO ERRORS\|offline app shell" $OUT/regression-$t.txt || REG=1; done
+for t in sec svc inc chk link swt search warnlights; do timeout 300 python3 simlab/regression/$t.py 2>/dev/null | grep -v '^127.0.0.1' > $OUT/regression-$t.txt; grep -q "NO ERRORS\|offline app shell" $OUT/regression-$t.txt || REG=1; done
 {
   echo "# SIMLAB results — Robotik MyGarage v4.1"; echo; echo "Run: $(date '+%Y-%m-%d %H:%M %Z') on $(uname -sm), PostgreSQL $($PGBIN/postgres --version | awk '{print $3}'), $($DENO --version | head -1)"; echo
   echo "| Suite | Result |"; echo "|---|---|"
@@ -28,7 +28,7 @@ for t in sec svc inc chk link swt search; do timeout 300 python3 simlab/regressi
   echo "| 2. Concurrency (parallel sessions) | $(grep -Eo 'CONCURRENCY: .*' $OUT/concurrency.txt | sed 's/CONCURRENCY: //') |"
   echo "| 3. Edge functions (Deno) | $(grep -Eo '[0-9]+ passed \| [0-9]+ failed' $OUT/edge.txt | tail -1 | sed 's/ | /, /') |"
   echo "| 4. End-to-end (browsers + DB + functions) | $(grep -Eo 'E2E: .*' $OUT/e2e.txt | sed 's/E2E: //') |"
-  echo "| 5. App regression (7 suites incl. search) | $([ $REG = 0 ] && echo 'all passed, no JavaScript errors' || echo 'see regression-*.txt') |"
+  echo "| 5. App regression (8 suites incl. search, warning lights) | $([ $REG = 0 ] && echo 'all passed, no JavaScript errors' || echo 'see regression-*.txt') |"
   echo; echo "## End-to-end checks"; echo; grep -E '^(PASS|FAIL) ' $OUT/e2e.txt | sed 's/^/- /'
   echo; echo "## Concurrency checks"; echo; grep -E '^(PASS|FAIL) ' $OUT/concurrency.txt | sed 's/^/- /'
   echo; echo "## Database checks (fresh install)"; echo; sed -n '/path A/,/path B/p' $OUT/database.txt | grep -E '\| (PASS|FAIL)' | awk -F'|' '{gsub(/^ +| +$/,"",$1);gsub(/^ +| +$/,"",$2);gsub(/^ +| +$/,"",$3); print "- "$3" "$1" — "$2}'
