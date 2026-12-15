@@ -1,6 +1,6 @@
-# SIMLAB results — Robotik MyGarage v5.2.1
+# SIMLAB results — Robotik MyGarage v5.3
 
-Run: 2026-12-15 16:17 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-15 23:42 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
@@ -18,10 +18,92 @@ Run: 2026-12-15 16:17 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN → v5.2.1 | all 6 releases upgraded without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 → v5.3 | all 7 releases upgraded without loss |
 | 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
-| 7. v5.2.1 installed PWA: v5.2 → v5.2.1 cache replacement | 8 of 8 checks passed |
+| 7. Installed PWA: v5.2 and v5.2.1 → v5.3 cache replacement | 16 of 16 checks passed |
 | 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
+| 8. v5.3 user-experience review (9 areas, axe on new screens) | 78 of 78 checks passed (13 screens checked with axe-core) |
+
+## v5.3 user-experience review
+
+- PASS 1 first run: three steps shown, no tabs or header buttons that lead nowhere
+- PASS 1 first run: no install banner during setup
+- PASS 1 step 2: vehicle form inline on the page (not a pop-up over the marketing page)
+- PASS 1 step 2: only plate and odometer required, clearly marked
+- PASS 1 step 2: extra details folded away
+- PASS 1 step 2: Back returns to step 1 with the name kept
+- PASS 1 nickname optional: name taken from make and model
+- PASS 3 plate tidied to ABC 123 DE form; odometer accepts 88,500
+- PASS 1 after the first vehicle: setup checklist opens (4 papers, last service, backup)
+- PASS 7 health score is earned: a new vehicle with nothing added scores under 50
+- PASS 3 quick add: paper type preset, issue date blank by default
+- PASS 2 no browser date picker anywhere in the form
+- PASS 2 typed 01042026 → 1 April 2026 (day first), shown as 01/04/2026
+- PASS 3 smart default: expiry set one year after issue, with a note
+- PASS 2 "15/3/27" understood as 2027-03-15
+- PASS 2 "1.3.2027" understood as 2027-03-01
+- PASS 2 "2027-03-15" understood as 2027-03-15
+- PASS 2 "150327" understood as 2027-03-15
+- PASS 2 31/02/2027 rejected with a clear message
+- PASS 2 a form with an impossible date is not saved
+- PASS 2 own calendar opens on the chosen date, week starts Monday
+- PASS 8 calendar works by keyboard (arrows + Enter), focus returns to the button
+- PASS 8 Escape closes the calendar but not the form
+- PASS 3 chosen photo previewed before saving
+- PASS 3 paper saved with dates and copy
+- PASS 1 checklist reopens after each step (strong guidance)
+- PASS 3 existing copy shown with View, Replace and Remove
+- PASS 3 View opens the photo inside the app, over the form
+- PASS 8 Escape closes the preview and keeps the form open
+- PASS 3 Remove deletes the copy on save
+- PASS 3 a fuel date in the future is stopped, with the reason next to the field
+- PASS 3 odometer lower than the current reading is pointed out (warning, not a block)
+- PASS 3 warnings do not block saving
+- PASS 3 impossible year blocked
+- PASS 3 unusual plate: warning only
+- PASS 2 same dd/mm/yyyy on a US-English and a Nigerian-English phone
+- PASS 7 health score reaches 100 when papers, service, safety and mileage are all in order
+- PASS 7 an expired paper costs points
+- PASS 4 setup card gone once the papers and service are in (only backup left → shown as backup card)
+- PASS 6 backup card on Home when records exist only on this phone
+- PASS 4 "Do more" shows two relevant features
+- PASS 4 a suggestion can be dismissed
+- PASS 6 "What is stored where" explains phone, backup file, cloud and what is never sent
+- PASS 6 Back up now offers the encrypted backup file
+- PASS 6 Backup is the first item in More
+- PASS 6 Backup is the first card in Settings
+- PASS 6 backup reminder in Needs attention
+- PASS 6 backup card and reminder go away after a backup
+- PASS 5 the + button is on every section where you add things (Home, Vehicles, Wallet, Records) and not on Services or More
+- PASS 5 the + button says what it adds
+- PASS 5 + button is 56 px and within thumb reach (bottom right, above the tab bar)
+- PASS 5 content is not hidden under the + button at the end of the page
+- PASS 8 form dialogs are modal and named by their title
+- PASS 8 Tab stays inside the open dialog
+- PASS 8 Escape closes the dialog and focus goes back to the button that opened it
+- PASS 8 every dialog with a title has a labelled close button
+- PASS 7 offline notice: says records are saved on the phone
+- PASS 7 one banner at a time: no install banner while offline
+- PASS 7 back online is announced, then the notice goes
+- PASS 7 online notice disappears by itself
+- PASS 9 Robotik Fix: what happens after you ask, in 3 steps
+- PASS 9 Robotik Fix: says exactly what a message contains and that papers stay on the phone
+- PASS 9 privacy notice: plain "stays on your phone / leaves only when you choose" table
+- PASS 2 provider.html: date fields use dd/mm/yyyy too
+- PASS 2 admin.html: date fields use dd/mm/yyyy too
+- PASS axe welcome step 1
+- PASS axe welcome step 2 (vehicle)
+- PASS axe setup checklist
+- PASS axe paper form with date error
+- PASS axe calendar open
+- PASS axe document preview
+- PASS axe fuel form with warnings
+- PASS axe home with backup and discovery cards
+- PASS axe what is stored where
+- PASS axe health score breakdown
+- PASS axe home offline
+- PASS axe Robotik Fix ask
+- PASS axe privacy notice
 
 ## v5.2.1 security controls
 
@@ -43,13 +125,21 @@ Run: 2026-12-15 16:17 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 7_screenshot_kept_encrypted_until_sent
 - PASS 7_screenshot_survives_restart
 - PASS v5.2 installed and controlled by its service worker
-- PASS "Update now" offered
-- PASS running v5.2.1 after the update
-- PASS all v5.2 caches deleted, v5.2.1 caches in place
-- PASS unprotected paper copy → required "Secure your papers" step
-- PASS data kept and now encrypted
-- PASS offline after update: the NEW app shell opens
-- PASS offline unlock shows the records
+- PASS v5.2: "Update now" offered
+- PASS v5.2: running v5.3 after the update
+- PASS v5.2: all old caches deleted, v5.3 caches in place
+- PASS v5.2: unprotected paper copy → required "Secure your papers" step
+- PASS v5.2: data kept and encrypted
+- PASS v5.2: offline after update, the NEW app shell opens
+- PASS v5.2: offline unlock shows the records and the offline notice
+- PASS v5.2.1 installed and controlled by its service worker
+- PASS v5.2.1: "Update now" offered
+- PASS v5.2.1: running v5.3 after the update
+- PASS v5.2.1: all old caches deleted, v5.3 caches in place
+- PASS v5.2.1: PIN profile opens on the PIN lock
+- PASS v5.2.1: data kept and encrypted
+- PASS v5.2.1: offline after update, the NEW app shell opens
+- PASS v5.2.1: offline unlock shows the records and the offline notice
 - PASS app_has_all_security_headers
 - PASS app_works_under_header_csp
 - PASS portal.html_headers
@@ -65,20 +155,21 @@ Run: 2026-12-15 16:17 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.2.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v3.9 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2 → v5.2.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v5.2 (PIN) → v5.2.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.3: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2.1 (PIN) → v5.3: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
 - PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 98, accessibility 100, best practices 100 (largest paint 2.3 s, layout shift 0.005)
-- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0.001)
-- PASS first open downloads 247 KB (JavaScript 137 KB gzip) — budget 400 KB
+- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.8 s, layout shift 0)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
+- PASS first open downloads 265 KB (JavaScript 153 KB gzip) — budget 400 KB
 
 ## Responsive
 

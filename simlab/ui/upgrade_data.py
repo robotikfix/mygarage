@@ -13,7 +13,8 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
-RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True)]
+NEW = open(os.path.join(ROOT, 'sw.js')).read().split("const V = '")[1].split("'")[0]
+RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True), ('v5.2.1 (PIN)', '7a34292', True)]
 def tree(commit):
     d = os.path.join(tempfile.gettempdir(), 'mg-up-' + commit)
     if not os.path.isdir(d):
@@ -72,11 +73,11 @@ with sync_playwright() as p:
             secured = secured and pg.evaluate("(()=>{const r=localStorage.getItem(SEC.storageKey());return r.startsWith('{\"enc\":1') && !r.includes('Camry')})()")
         got = pg.evaluate(CHECK, want)
         ok = (got['counts'] == want['counts'] and not got['missingFields'] and got['files'] == len(want['files']) and not got['dup']
-              and got['profile'] == want['profile'] and got['remindDays'] == want['remindDays'] and got['version'] == '5.2.1' and got['homeOk'] and not errs and (locked == pin) and (pin or secured))
+              and got['profile'] == want['profile'] and got['remindDays'] == want['remindDays'] and got['version'] == NEW and got['homeOk'] and not errs and (locked == pin) and (pin or secured))
         allok &= ok; total = sum(want['counts'].values())
-        print(('PASS ' if ok else 'FAIL ') + f"{label} → v5.2.1: {total} records, {len(want['files'])} photos/copies, {'PIN-locked profile unlocked with the same PIN, ' if pin else 'unprotected papers secured with a new PIN and encrypted, '}"
+        print(('PASS ' if ok else 'FAIL ') + f"{label} → v{NEW}: {total} records, {len(want['files'])} photos/copies, {'PIN-locked profile unlocked with the same PIN, ' if pin else 'unprotected papers secured with a new PIN and encrypted, '}"
               + ('all kept' if ok else json.dumps({k: got[k] for k in ('counts', 'missingFields', 'files', 'filesBad', 'dup', 'homeOk')})[:600] + (' errors: ' + '; '.join(errs[:3]) if errs else '')))
         if old_errs: print(f'  note: the old {label} app itself logged {len(old_errs)} error(s) while being filled: {old_errs[0][:120]}')
         ctx.close()
-print('UPGRADE-DATA: ' + ('all 6 releases upgraded without loss' if allok else 'data loss or errors found'))
+print('UPGRADE-DATA: ' + (f'all {len(RELEASES)} releases upgraded without loss' if allok else 'data loss or errors found'))
 print('NO ERRORS' if allok else 'FAILED')

@@ -1,4 +1,4 @@
-# Robotik MyGarage v5.2.1 — private beta: deployment and running the test
+# Robotik MyGarage v5.3 — private beta: deployment and running the test
 
 ## 1. Before you invite anyone
 1. **Staging first.** Deploy v5.2.1 to a staging MyGarage project and pass `docs/BETA_ACCEPTANCE.md` (`docs/STAGING.md` has the steps). Only then repeat on the production MyGarage project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
@@ -21,7 +21,7 @@
    - partner-callback deduplication (`mg_partner_events`) and allowed status changes for insurance referrals;
    - reviews readable by the public only through `mg_public_reviews` (no owner ids).
 2. **Edge functions:** redeploy all functions (v5.2 hardening is in the shared code). Make sure `CRON_SECRET` and `OFFLINE_DATA_SECRET` are each at least 32 random characters; shorter values are now refused.
-3. **App:** publish the files (GitHub Pages: push to `main`). Phones that already have MyGarage show **Update now**. Phones holding paper copies without a PIN then ask the tester to set one (**Secure your papers**); nothing is lost. Tell testers to expect this and to choose a PIN they will remember — **a forgotten PIN cannot be recovered**, only the cloud backup (with its own password or recovery code) can bring the records back.
+3. **App:** publish the files (GitHub Pages: push to `main`). Phones that already have MyGarage show **Update now**. New testers go through the three setup steps and the setup checklist; ask them in feedback whether it was clear and whether they finished it. Phones holding paper copies without a PIN then ask the tester to set one (**Secure your papers**); nothing is lost. Tell testers to expect this and to choose a PIN they will remember — **a forgotten PIN cannot be recovered**, only the cloud backup (with its own password or recovery code) can bring the records back.
 4. **Staff:** give the people who will triage reports the `support` role (More → control centre → Staff & roles; it needs a second admin's approval). Reports appear in the control centre under **Beta feedback**.
 5. **Insurance sales stay OFF** (`mg_settings.insurance_sales.enabled = false`). Car hire, leasing and hotels remain suspended.
 

@@ -1,4 +1,18 @@
-# Robotik MyGarage v5.2.1 — security and beta release
+# Robotik MyGarage v5.3 — user-experience release
+
+v5.3 answers the user-experience review (all 9 areas) on top of the v5.2.1 security and beta release. Nothing was removed and the database is unchanged. Main changes:
+- **dates in dd/mm/yyyy on every phone**, with MyGarage's own calendar;
+- **guided first five minutes**: three setup steps, then a checklist for the 4 papers, the last service and a backup;
+- **inline checks** (plate, odometer, dates, fuel price) and **document View / Replace / Remove**;
+- a **health score that is earned**: papers, service, safety and mileage;
+- **Back up now** on Home, at the top of More and Settings, and in reminders, with "What is stored where";
+- the same **+** button on every main section; one banner at a time; an offline notice; accessible dialogs; clearer Robotik Fix and privacy text.
+
+See [docs/UX_v5.3.md](docs/UX_v5.3.md) for what changed and how each item was tested.
+
+---
+
+## v5.2.1 — security and beta release
 
 A free app for owners of 1–10 vehicles, by Robotik Fix Automobile Services Ltd., 142 Lekki-Epe Expressway, Ikate, Lekki, Lagos · 0803 251 6258.
 Live at https://robotikfix.github.io/mygarage/

@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.2.1';
+const VERSION = '5.3';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -80,9 +80,15 @@ const forV = arr => curV() ? arr.filter(r => r.vehicleId === curV()) : arr;
 
 /* ---------- file attachments (IndexedDB, this device only) ---------- */
 const FILES = SEC.FILESTORE;
-async function openAttachment(id) {
-  try { const b = await FILES.get(id); if (!b) return toast('File not found on this device'); const u = URL.createObjectURL(b); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-  catch (e) { toast('Could not open file'); }
+async function openAttachment(id) {   // v5.3: photos open in the app (over any open form); PDFs open in the phone's viewer
+  try {
+    const b = await FILES.get(id); if (!b) return toast('File not found on this device'); const u = URL.createObjectURL(b);
+    if (!/^image\//.test(b.type)) { window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
+    const back = document.activeElement, o = document.createElement('div'); o.className = 'pview'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Document preview');
+    o.innerHTML = `<div class="pvbar"><span>Preview</span><button type="button" class="btn sm" id="pvx">Close</button></div><img alt="Attached document" src="${u}">`;
+    const close = () => { o.remove(); URL.revokeObjectURL(u); back && back.focus && back.focus(); };
+    document.body.appendChild(o); $('#pvx', o).onclick = close; o.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }); $('#pvx', o).focus();
+  } catch (e) { toast('Could not open file'); }
 }
 
 /* ---------- schemas ---------- */
@@ -97,12 +103,15 @@ const ASK_KINDS = ['Question', 'Book a service', 'Fault report', 'Pickup request
 
 const SCHEMA = {
   vehicle: { title: 'Vehicle', icon: '🚗', store: 'vehicles', fields: [
-    { k: 'name', l: 'Nickname (e.g. My Camry)', req: 1 }, { k: 'make', l: 'Make' }, { k: 'model', l: 'Model' },
-    { k: 'year', l: 'Year', t: 'number' }, { k: 'plate', l: 'Plate number', req: 1 }, { k: 'vin', l: 'VIN / chassis number' },
-    { k: 'colour', l: 'Colour' }, { k: 'fuelType', l: 'Fuel', t: 'select', o: ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric'] },
-    { k: 'odo', l: 'Current odometer (km)', t: 'number', req: 1 }, { k: 'tyreSize', l: 'Tyre size (e.g. 215/60R16)' },
-    { k: 'serviceKm', l: 'Service every (km)', t: 'number', def: 5000 }, { k: 'serviceMonths', l: 'or every (months)', t: 'number', def: 6 },
-    { k: 'photo', l: 'Photo (optional)', t: 'file', accept: 'image/*' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+    { k: 'make', l: 'Make', ph: 'e.g. Toyota', g: 'id' }, { k: 'model', l: 'Model', ph: 'e.g. Camry', g: 'id' },
+    { k: 'year', l: 'Year', t: 'number', ph: 'e.g. 2015', g: 'id' }, { k: 'plate', l: 'Plate number', req: 1, ph: 'e.g. ABC 123 DE', up: 1 },
+    { k: 'odo', l: 'Current odometer (km)', t: 'number', req: 1, ph: 'Reading on the dashboard', int: 1 },
+    { k: 'name', l: 'Nickname (optional)', ph: 'e.g. Mummy\'s car', hint: 'What you call it. Leave blank to use make and model' },
+    { k: 'vin', l: 'VIN / chassis number', adv: 1, up: 1 },
+    { k: 'colour', l: 'Colour', adv: 1 }, { k: 'fuelType', l: 'Fuel', t: 'select', o: ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric'], adv: 1 },
+    { k: 'tyreSize', l: 'Tyre size (e.g. 215/60R16)', adv: 1, up: 1 },
+    { k: 'serviceKm', l: 'Service every (km)', t: 'number', def: 5000, adv: 1, int: 1 }, { k: 'serviceMonths', l: 'or every (months)', t: 'number', def: 6, adv: 1, int: 1 },
+    { k: 'photo', l: 'Photo (optional)', t: 'file', accept: 'image/*', adv: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', adv: 1 }] },
   driver: { title: 'Driver', icon: '🧑‍✈️', store: 'drivers', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'phone', l: 'Phone', t: 'tel' }, { k: 'licenceNo', l: "Driver's licence number" },
     { k: 'licenceExpiry', l: 'Licence expiry', t: 'date' }, { k: 'vehicleId', l: 'Usually drives', t: 'vehicle', opt: 1 },
@@ -110,8 +119,8 @@ const SCHEMA = {
   fuel: { title: 'Fuel', icon: '⛽', store: 'fuel', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
     { k: 'litres', l: 'Litres', t: 'number', req: 1 }, { k: 'cost', l: 'Amount paid (₦)', t: 'number', req: 1 },
-    { k: 'odo', l: 'Odometer (km)', t: 'number', hint: 'Needed for km per litre' }, { k: 'full', l: 'Filled the tank', t: 'check', def: true },
-    { k: 'station', l: 'Station' }, { k: 'driverId', l: 'Driver', t: 'driver' }, { k: 'att', l: 'Receipt photo', t: 'file' }] },
+    { k: 'odo', l: 'Odometer (km)', t: 'number', hint: 'Needed for km per litre', int: 1 }, { k: 'full', l: 'Filled the tank', t: 'check', def: true },
+    { k: 'station', l: 'Station', adv: 1 }, { k: 'driverId', l: 'Driver', t: 'driver', adv: 1 }, { k: 'att', l: 'Receipt photo', t: 'file', adv: 1 }] },
   trip: { title: 'Trip', icon: '🛣️', store: 'trips', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
     { k: 'driverId', l: 'Driver', t: 'driver' }, { k: 'from', l: 'From' }, { k: 'to', l: 'To', req: 1 },
@@ -121,17 +130,18 @@ const SCHEMA = {
   maint: { title: 'Maintenance / repair', icon: '🔧', store: 'maint', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
     { k: 'kind', l: 'Type', t: 'select', o: MAINT_KINDS }, { k: 'title', l: 'What was done', req: 1 },
-    { k: 'odo', l: 'Odometer (km)', t: 'number' }, { k: 'cost', l: 'Cost (₦)', t: 'number' }, { k: 'workshop', l: 'Workshop', def: 'Robotik Fix' },
-    { k: 'nextDate', l: 'Next due date', t: 'date', hint: 'Leave blank for service: we use your vehicle schedule' }, { k: 'nextKm', l: 'Next due odometer (km)', t: 'number' },
-    { k: 'att', l: 'Receipt / photo', t: 'file' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+    { k: 'odo', l: 'Odometer (km)', t: 'number', int: 1 }, { k: 'cost', l: 'Cost (₦)', t: 'number' }, { k: 'workshop', l: 'Workshop', def: 'Robotik Fix', adv: 1 },
+    { k: 'nextDate', l: 'Next due date', t: 'date', hint: 'Leave blank for service: we use your vehicle schedule', adv: 1 }, { k: 'nextKm', l: 'Next due odometer (km)', t: 'number', adv: 1, int: 1 },
+    { k: 'att', l: 'Receipt / photo', t: 'file', adv: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', adv: 1 }] },
   doc: { title: 'Insurance / licence paper', icon: '📄', store: 'docs', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'type', l: 'Paper', t: 'select', o: DOC_TYPES, req: 1 },
-    { k: 'ref', l: 'Policy / certificate number' }, { k: 'issuer', l: 'Insurer / issuer' },
-    { k: 'issueDate', l: 'Issue / renewal date', t: 'date', def: 'today' }, { k: 'expiry', l: 'Expiry date', t: 'date' },
-    { k: 'cost', l: 'Amount paid (₦)', t: 'number' }, { k: 'att', l: 'Copy (photo or PDF)', t: 'file' }, { k: 'notes', l: 'Notes', t: 'textarea' }] },
+    { k: 'issueDate', l: 'Issue / renewal date', t: 'date', hint: 'On the paper. Leave blank if unsure' }, { k: 'expiry', l: 'Expiry date', t: 'date' },
+    { k: 'att', l: 'Copy (photo or PDF)', t: 'file' },
+    { k: 'ref', l: 'Policy / certificate number', adv: 1 }, { k: 'issuer', l: 'Insurer / issuer', adv: 1 },
+    { k: 'cost', l: 'Amount paid (₦)', t: 'number', adv: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', adv: 1 }] },
   expense: { title: 'Other expense', icon: '💳', store: 'expenses', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'date', l: 'Date', t: 'date', req: 1, def: 'today' },
-    { k: 'category', l: 'Category', t: 'select', o: EXP_CATS }, { k: 'amount', l: 'Amount (₦)', t: 'number', req: 1 }, { k: 'notes', l: 'Details' }, { k: 'att', l: 'Receipt photo', t: 'file' }] },
+    { k: 'category', l: 'Category', t: 'select', o: EXP_CATS }, { k: 'amount', l: 'Amount (₦)', t: 'number', req: 1 }, { k: 'notes', l: 'Details' }, { k: 'att', l: 'Receipt photo', t: 'file', adv: 1 }] },
   fixdoc: { title: 'Document from Robotik Fix', icon: '🧾', store: 'fixdocs', fields: [
     { k: 'vehicleId', l: 'Vehicle', t: 'vehicle', req: 1 }, { k: 'kind', l: 'Document', t: 'select', o: FIX_KINDS, req: 1 },
     { k: 'ref', l: 'Number (JC-, QT-, INV-)' }, { k: 'date', l: 'Date', t: 'date', def: 'today' }, { k: 'amount', l: 'Amount (₦)', t: 'number' },
@@ -155,24 +165,41 @@ const STORE_COST = { fuel: 'cost', trips: 'cost', maint: 'cost', docs: 'cost', e
 /* ---------- UI primitives ---------- */
 let toastT;
 function toast(m) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = m; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
-function sheet(html, onMount) {
-  closeSheet();
+let sheetBack = null;
+function sheet(html, onMount) {   // v5.3: modal dialog with focus kept inside, Escape to close and focus returned to what opened it
+  const back = $('#scrim') ? sheetBack : document.activeElement;
+  closeSheet(true); sheetBack = back;
   const s = document.createElement('div'); s.className = 'scrim'; s.id = 'scrim';
-  s.innerHTML = `<div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
+  s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   s.addEventListener('click', e => { if (e.target === s) closeSheet(); });
+  const sh = s.firstElementChild, h = sh.querySelector('h2');
+  if (h) { if (!h.id) h.id = 'sh-' + uid(); sh.setAttribute('aria-labelledby', h.id); }
+  if (sh.querySelector(':scope > h2')) { sh.insertAdjacentHTML('beforeend', `<button type="button" class="sheetx" aria-label="Close">${ico('x')}</button>`); sh.querySelector('.sheetx').onclick = () => closeSheet(); }   // sheets with their own header row (search) keep theirs
+  s.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.target.closest('.dpop')) { e.preventDefault(); return closeSheet(); }
+    if (e.key !== 'Tab') return;
+    const fs = [...sh.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]):not(.sr),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(x => x.offsetParent !== null);
+    if (!fs.length) return; const a = fs[0], z = fs[fs.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  });
   document.body.appendChild(s); document.body.style.overflow = 'hidden';
-  onMount && onMount(s.firstElementChild);
-  return s.firstElementChild;
+  onMount && onMount(sh);
+  const first = (!matchMedia('(pointer:coarse)').matches && sh.querySelector('form input:not([type=hidden]):not(.sr):not([type=checkbox]),form select,form textarea')) || sh.querySelector('h2');   // phones: no keyboard popping up over the form
+  if (first) { if (first.tagName === 'H2') first.tabIndex = -1; try { first.focus({ preventScroll: true }); } catch (e) { } }
+  return sh;
 }
-function closeSheet() { const s = $('#scrim'); if (s) s.remove(); document.body.style.overflow = ''; }
+function closeSheet(keep) {
+  const s = $('#scrim'); if (s) s.remove(); document.body.style.overflow = '';
+  if (!keep && sheetBack) { const b = sheetBack; sheetBack = null; if (document.contains(b) && b.focus) try { b.focus({ preventScroll: true }); } catch (e) { } }
+}
 const chip = (t, c) => `<span class="chip c-${c}">${esc(t)}</span>`;
 const empty = (ic, t, btn) => `<div class="empty"><b>${ic}</b>${esc(t)}${btn ? `<div style="margin-top:10px">${btn}</div>` : ''}</div>`;
 const vOpts = (sel, opt) => (opt ? '<option value="">— None —</option>' : '') + S.vehicles.map(v => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.name)} · ${esc(v.plate || '')}</option>`).join('');
 const dOpts = sel => '<option value="">— Owner / none —</option>' + S.drivers.map(d => `<option value="${d.id}" ${d.id === sel ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
 
 /* ---------- generic form ---------- */
-function openForm(type, rec, preset) {
-  const sc = SCHEMA[type]; const isNew = !rec; rec = rec || {};
+function openForm(type, rec, preset, opts) {
+  const sc = SCHEMA[type]; const isNew = !rec; rec = rec || {}; opts = opts || {};
   if (type === 'vehicle' && isNew && S.vehicles.length >= MAXV) return toast(`MyGarage manages up to ${MAXV} vehicles`);
   if (!['vehicle', 'driver', 'garage', 'ddoc'].includes(type) && !S.vehicles.length) return openForm('vehicle');
   if (type === 'ddoc' && !S.drivers.length) { toast('Add a driver first'); return openForm('driver'); }
@@ -183,56 +210,91 @@ function openForm(type, rec, preset) {
     if (f.t === 'vehicle' && !f.opt) return curV() || (S.vehicles[0] || {}).id;
     return f.def ?? '';
   };
+  const fid = f => 'ff-' + f.k;
   const field = f => {
-    const v = val(f), lab = `<span class="${f.req ? 'req' : ''}">${esc(f.l)}</span>`, hint = f.hint ? `<span class="small muted" style="font-weight:400"> — ${esc(f.hint)}</span>` : '';
+    const v = val(f), req = f.req ? ' aria-required="true"' : '';
+    const lab = `<span class="${f.req ? 'req' : ''}">${esc(f.l)}</span>${f.req ? '<span class="sr"> (required)</span>' : ''}`;
+    const hint = f.hint ? `<span class="fhint" id="${fid(f)}-h">${esc(f.hint)}</span>` : '';
+    const desc = ` aria-describedby="${fid(f)}-m${f.hint ? ' ' + fid(f) + '-h' : ''}"`;
+    const msg = `<span class="fmsg" id="${fid(f)}-m" aria-live="polite"></span>`;
     switch (f.t) {
-      case 'vehicle': return `<label class="f">${lab}<select name="${f.k}">${vOpts(v, f.opt)}</select></label>`;
+      case 'vehicle': return `<label class="f">${lab}<select name="${f.k}"${req}>${vOpts(v, f.opt)}</select></label>`;
       case 'driver': return `<label class="f">${lab}<select name="${f.k}">${dOpts(v)}</select></label>`;
-      case 'driverreq': return `<label class="f">${lab}<select name="${f.k}">${S.drivers.map(d => `<option value="${d.id}" ${d.id === v ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
-      case 'select': return `<label class="f">${lab}<select name="${f.k}">${f.o.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+      case 'driverreq': return `<label class="f">${lab}<select name="${f.k}"${req}>${S.drivers.map(d => `<option value="${d.id}" ${d.id === v ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
+      case 'select': return `<label class="f">${lab}<select name="${f.k}"${req}>${f.o.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
       case 'textarea': return `<label class="f">${lab}<textarea name="${f.k}">${esc(v)}</textarea></label>`;
       case 'check': return `<label class="chk"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}> ${esc(f.l)}</label>`;
-      case 'file': return `<label class="f">${lab}${(rec[f.k] || (preset && preset[f.k])) && !rec[f.k] ? ` <span class="small">(📎 ${esc(preset[f.k].name)} attached)</span>` : ''}${rec[f.k] ? ` <span class="small">(${esc(rec[f.k].name)} attached — choose to replace)</span>` : ''}<input type="file" name="${f.k}" accept="${f.accept || 'image/*,application/pdf'}"></label>`;
-      default: return `<label class="f">${lab}${hint}<input name="${f.k}" type="${f.t === 'number' ? 'number' : f.t || 'text'}" ${f.t === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} value="${esc(v)}"></label>`;
+      case 'file': return fileFieldHTML(f, rec[f.k] || (preset && preset[f.k]) || null);
+      case 'date': return `<label class="f" data-fk="${f.k}">${lab}${hint}<input name="${f.k}" type="date" value="${esc(v)}"${req}${desc}>${msg}</label>`;
+      default: return `<label class="f" data-fk="${f.k}">${lab}${hint}<input name="${f.k}" id="${fid(f)}" type="${f.t === 'number' ? 'text' : f.t || 'text'}" ${f.t === 'number' ? `inputmode="${f.int ? 'numeric' : 'decimal'}" autocomplete="off"` : ''} ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''} value="${esc(v)}"${req}${desc}>${msg}</label>`;
     }
   };
+  const main = sc.fields.filter(f => !f.adv), adv = sc.fields.filter(f => f.adv);
+  const advOpen = !isNew && adv.some(f => { const x = rec[f.k]; return x !== undefined && x !== '' && x !== null && String(x) !== String(f.def ?? ''); });
+  const grouped = list => { let h = '', idg = []; const flush = () => { if (idg.length) { h += `<div class="fgrid">${idg.map(field).join('')}</div>`; idg = []; } }; for (const f of list) { if (f.g === 'id') idg.push(f); else { flush(); h += field(f); } } flush(); return h; };
   let extra = '';
-  if (type === 'fuel') extra = '<p class="small muted" id="fuelcalc"></p>';
-  sheet(`<h2>${sc.icon} ${isNew ? 'Add' : 'Edit'} ${esc(sc.title.toLowerCase())}</h2>
-    <form id="ff" novalidate>${sc.fields.map(field).join('')}${extra}
-    <div class="row" style="margin-top:6px"><button type="button" class="btn ghost grow" id="ffx">Cancel</button><button class="btn or grow">Save</button></div>
-    ${!isNew ? `<button type="button" class="btn ghost block" style="margin-top:10px;color:var(--red)" id="ffdel">Delete</button>` : ''}</form>`, el => {
+  if (type === 'fuel') extra = '<p class="small muted" id="fuelcalc" aria-live="polite"></p>';
+  const hasReq = sc.fields.some(f => f.req);
+  const title = opts.title || `${sc.icon} ${isNew ? 'Add' : 'Edit'} ${esc(sc.title.toLowerCase())}`;
+  const html = `<h2 id="fft">${title}</h2>${opts.intro ? `<p class="small muted" style="margin-top:-4px">${opts.intro}</p>` : ''}
+    <form id="ff" novalidate aria-labelledby="fft">${hasReq ? '<p class="flegend"><span class="req"></span> Required</p>' : ''}${grouped(main)}${extra}
+    ${adv.length ? `<details class="fmore" ${advOpen ? 'open' : ''}><summary>${esc(opts.moreLabel || 'More details (optional)')}</summary>${grouped(adv)}</details>` : ''}
+    <div class="row fbtns" style="margin-top:6px"><button type="button" class="btn ghost grow" id="ffx">${esc(opts.cancelLabel || 'Cancel')}</button><button class="btn or grow">${esc(opts.saveLabel || 'Save')}</button></div>
+    ${!isNew ? `<button type="button" class="btn ghost block" style="margin-top:10px;color:var(--red)" id="ffdel">Delete</button>` : ''}</form>`;
+  const mount = el => {
     const f = $('#ff', el);
-    $('#ffx', el).onclick = closeSheet;
+    $('#ffx', el).onclick = () => opts.onCancel ? opts.onCancel() : closeSheet();
     if (type === 'fuel') {
       const upd = () => { const l = num(f.litres.value), c = num(f.cost.value); $('#fuelcalc', el).textContent = l && c ? `Price: ${money(c / l)} per litre` : ''; };
-      f.litres.oninput = f.cost.oninput = upd; upd();
+      f.litres.addEventListener('input', upd); f.cost.addEventListener('input', upd); upd();
     }
     if (type === 'trip' && isNew) {
       const setStart = () => { const v = V(f.vehicleId.value); if (v && !f.startOdo.value) f.startOdo.value = v.odo || ''; };
       f.vehicleId.onchange = () => { f.startOdo.value = ''; setStart(); }; setStart();
     }
+    if (type === 'doc') {   // smart default: most Nigerian vehicle papers run for one year from issue
+      const suggest = () => { if (!f.issueDate.value || f.expiry.value || !/^(Insurance|Vehicle licence|Roadworthiness|Hackney|Local government)/.test(f.type.value)) return; const e = addDays(addMonths(f.issueDate.value, 12), -1); f.expiry.value = e; formMsg(f, 'expiry', 'Set to one year after issue. Change it if your paper says otherwise.', 'info'); };
+      f.issueDate.addEventListener('change', suggest);
+    }
+    for (const fd of sc.fields) if (fd.up && f.elements[fd.k]) f.elements[fd.k].addEventListener('blur', e => { e.target.value = e.target.value.toUpperCase(); if (fd.k === 'plate') e.target.value = fmtPlate(e.target.value); });
+    f.addEventListener('focusout', e => { if (e.target.name) { const out = readForm(); if (out) showChecks(f, formChecks(type, out, rec), e.target.name); } });
+    f.addEventListener('change', e => { if (e.target.type === 'hidden' && e.target.name) { const out = readForm(); if (out) showChecks(f, formChecks(type, out, rec), e.target.name); } });
+    wireFileFields(f);
     if ($('#ffdel', el)) $('#ffdel', el).onclick = () => removeRecord(type, rec.id);
-    f.onsubmit = async e => {
-      e.preventDefault();
+    function readForm() {
       const out = Object.assign({}, rec);
       for (const fd of sc.fields) {
-        const inp = f.elements[fd.k]; if (!inp) continue;
-        if (fd.t === 'file') {
-          const file = inp.files && inp.files[0];
-          if (file) {
-            if (file.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
-            if (['doc', 'ddoc', 'glove'].includes(type) && !(await requirePin())) return toast('Not saved — a PIN is needed to keep copies of papers');
-            const id = (rec[fd.k] && rec[fd.k].id) || uid();
-            try { await FILES.put(id, file); out[fd.k] = { id, name: file.name, type: file.type, size: file.size }; } catch (x) { toast('Could not store the file on this device'); }
-          }
-          continue;
-        }
-        out[fd.k] = fd.t === 'check' ? inp.checked : fd.t === 'number' ? (inp.value === '' ? '' : num(inp.value)) : inp.value.trim();
-        if (fd.req && (out[fd.k] === '' || out[fd.k] == null)) { inp.focus(); return toast(fd.l + ' is required'); }
+        const inp = f.elements[fd.k]; if (!inp || fd.t === 'file') continue;
+        out[fd.k] = fd.t === 'check' ? inp.checked : fd.t === 'number' ? (inp.value.trim() === '' ? '' : num(inp.value.replace(/[,\s₦]/g, ''))) : inp.value.trim();
       }
+      return out;
+    }
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (window.DMY && !DMY.commitAll(f)) return toast('Check the date: use day/month/year, e.g. 15/03/2027');
+      const out = readForm();
+      for (const fd of sc.fields) {
+        const inp = f.elements[fd.k]; if (!inp || fd.t === 'file') continue;
+        if (fd.t === 'number' && inp.value.trim() !== '' && !/^\s*₦?\s*[\d,]*\.?\d+\s*$/.test(inp.value)) { openAdv(f, fd.k); formMsg(f, fd.k, 'Numbers only, e.g. 12500', 'err'); inp.focus(); return toast(fd.l + ': numbers only'); }
+        if (fd.req && (out[fd.k] === '' || out[fd.k] == null)) { openAdv(f, fd.k); formMsg(f, fd.k, 'Required', 'err'); (inp.type === 'hidden' ? inp.closest('.dfield').querySelector('.dtext') : inp).focus(); return toast(fd.l.replace(/\s*\(.*\)$/, '') + ' is required'); }
+      }
+      const checks = formChecks(type, out, rec), errs = checks.filter(c => c.level === 'err');
+      showChecks(f, checks);
+      if (errs.length) { openAdv(f, errs[0].k); const i = f.elements[errs[0].k]; if (i) (i.type === 'hidden' ? i.closest('.dfield').querySelector('.dtext') : i).focus(); return toast(errs[0].msg); }
       if (type === 'trip' && out.startOdo !== '' && out.endOdo !== '' && out.endOdo < out.startOdo) return toast('End odometer is lower than start');
-      if (type === 'vehicle' && S.vehicles.some(v => v.id !== rec.id && v.plate && out.plate && v.plate.replace(/\s/g, '').toLowerCase() === out.plate.replace(/\s/g, '').toLowerCase())) return toast('A vehicle with this plate already exists');
+      if (type === 'vehicle') { out.plate = fmtPlate(out.plate); if (!out.name) out.name = [out.make, out.model].filter(Boolean).join(' ') || out.plate; }
+      if (type === 'vehicle' && S.vehicles.some(v => v.id !== rec.id && v.plate && out.plate && v.plate.replace(/\s/g, '').toLowerCase() === out.plate.replace(/\s/g, '').toLowerCase())) { formMsg(f, 'plate', 'Already used by another vehicle', 'err'); return toast('A vehicle with this plate already exists'); }
+      for (const fd of sc.fields.filter(x => x.t === 'file')) {
+        const inp = f.elements[fd.k]; const box = inp && inp.closest('.fileb');
+        if (box && box.dataset.removed === '1' && !(inp.files && inp.files[0])) { if (rec[fd.k] && rec[fd.k].id) FILES.del(rec[fd.k].id); delete out[fd.k]; continue; }
+        const file = inp && inp.files && inp.files[0];
+        if (file) {
+          if (file.size > 8 * 1024 * 1024) return toast('File is larger than 8 MB');
+          if (['doc', 'ddoc', 'glove'].includes(type) && !(await requirePin())) return toast('Not saved — a PIN is needed to keep copies of papers');
+          const id = (rec[fd.k] && rec[fd.k].id) || uid();
+          try { await FILES.put(id, file); out[fd.k] = { id, name: file.name, type: file.type, size: file.size }; } catch (x) { toast('Could not store the file on this device'); }
+        }
+      }
       if (isNew) { out.id = uid(); out.created = new Date().toISOString(); if (preset) for (const k in preset) if (!(k in out)) out[k] = preset[k]; }
       if (type === 'vehicle') { if (isNew || out.odo !== rec.odo) out.odoDate = today(); }
       const arr = S[sc.store]; const i = arr.findIndex(r => r.id === out.id);
@@ -240,10 +302,85 @@ function openForm(type, rec, preset) {
       bumpOdo(out.vehicleId, type === 'trip' ? out.endOdo : out.odo, out.date);
       if (S.owner && isNew && ['fuel', 'trip', 'expense', 'maint'].includes(type)) { out.byDriver = true; if (!out.driverId && type !== 'expense' && type !== 'maint') out.driverId = S.me.driverId; }
       if (type === 'fixdoc' && isNew && !out.status) out.status = out.kind === 'Quotation' ? 'Awaiting decision' : out.kind === 'Invoice' ? 'Unpaid' : 'Received';
-      save(); closeSheet(); render(); toast(`${sc.title} saved`);
+      const first = type === 'vehicle' && isNew && S.vehicles.length === 1;
+      if (first && !S.settings.firstVehicle) S.settings.firstVehicle = today();
+      save(); closeSheet(); if (first) nav.page = 'home'; render(); toast(`${sc.title} saved`);
       if (out.byDriver && isNew) setTimeout(() => offerOwnerSend(sc.title), 400);
-      if (type === 'vehicle' && isNew && S.vehicles.length === 1) setTimeout(() => toast('Next: add your insurance and vehicle licence papers'), 2700);
+      if (opts.after) opts.after(out);
+      else if (first) setTimeout(() => setupSheet(out.id, true), 350);
     };
+  };
+  if (opts.into) { opts.into.innerHTML = html; mount(opts.into); return; }
+  sheet(html, mount);
+}
+/* ---------- v5.3 form helpers: inline checks, plates, files ---------- */
+const PLATE_RE = /^[A-Z]{3}\s?\d{2,3}\s?[A-Z]{2}$/;
+function fmtPlate(p) { const c = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const m = /^([A-Z]{3})(\d{2,3})([A-Z]{2})$/.exec(c); return m ? `${m[1]} ${m[2]} ${m[3]}` : String(p || '').toUpperCase().trim(); }
+function openAdv(f, k) { const i = f.elements[k]; const d = i && i.closest('details'); if (d) d.open = true; }
+function formMsg(f, k, msg, level) {
+  const box = f.querySelector(`[data-fk="${k}"]`); if (!box) return;
+  if (msg && box.querySelector('.dfield.bad')) msg = '';   // the date box already says what is wrong
+  const m = box.querySelector('.fmsg'); const inp = f.elements[k]; const vis = inp && (inp.type === 'hidden' ? inp.closest('.dfield') && inp.closest('.dfield').querySelector('.dtext') : inp);
+  if (m) { m.textContent = msg || ''; m.className = 'fmsg' + (msg ? ' ' + (level || 'err') : ''); }
+  box.classList.toggle('ferr', !!msg && level === 'err'); box.classList.toggle('fwarn', !!msg && level === 'warn');
+  if (vis) { if (msg && level === 'err') vis.setAttribute('aria-invalid', 'true'); else vis.removeAttribute('aria-invalid'); }
+}
+function showChecks(f, list, only) {
+  const by = {}; for (const c of list) if (!by[c.k] || (by[c.k].level !== 'err' && c.level === 'err')) by[c.k] = c;
+  $$('[data-fk]', f).forEach(box => { const k = box.dataset.fk; if (only && k !== only && !box.classList.contains('ferr') && !box.classList.contains('fwarn')) return; const c = by[k]; const m = box.querySelector('.fmsg'); if (!c && m && m.classList.contains('info') && only !== k) return; formMsg(f, k, c ? c.msg : '', c ? c.level : ''); });
+}
+/* what is checked while you type: errors stop the save, warnings only point it out */
+function formChecks(type, r, prev) {
+  const out = [], err = (k, msg) => out.push({ k, msg, level: 'err' }), warn = (k, msg) => out.push({ k, msg, level: 'warn' });
+  const T = today(), yNow = +T.slice(0, 4), v = V(r.vehicleId), has = k => r[k] !== '' && r[k] != null;
+  const future = k => { if (has(k) && r[k] > T) err(k, 'This date is in the future'); };
+  for (const k of ['cost', 'amount', 'litres', 'odo', 'startOdo', 'endOdo', 'pay', 'qty', 'nextKm', 'year', 'serviceKm', 'serviceMonths', 'income']) if (has(k) && num(r[k]) < 0) err(k, 'Cannot be negative');
+  for (const k of ['cost', 'amount']) if (has(k) && num(r[k]) > 100000000) warn(k, 'That is more than ₦100 million. Is it right?');
+  if (type === 'vehicle') {
+    if (has('plate') && !PLATE_RE.test(fmtPlate(r.plate))) warn('plate', 'Nigerian plates look like ABC 123 DE. You can still save this one.');
+    if (has('year') && (num(r.year) < 1950 || num(r.year) > yNow + 1)) err('year', `Use a year from 1950 to ${yNow + 1}`);
+    if (has('odo') && num(r.odo) > 2000000) err('odo', 'That is over 2,000,000 km. Check the reading');
+    if (has('odo') && prev && prev.odo && num(r.odo) < num(prev.odo)) warn('odo', `Lower than the ${km(prev.odo)} recorded before. Is that right?`);
+    if (has('serviceKm') && (num(r.serviceKm) < 500 || num(r.serviceKm) > 50000)) warn('serviceKm', 'Most vehicles are serviced every 3,000 to 15,000 km');
+    if (has('vin') && String(r.vin).replace(/\s/g, '').length !== 17) warn('vin', 'Modern VINs have 17 characters. Check it against the chassis plate');
+  }
+  if (['fuel', 'trip', 'maint', 'expense', 'fixdoc', 'glove', 'order'].includes(type)) future('date');
+  if (type === 'fuel') {
+    if (has('litres') && num(r.litres) === 0) err('litres', 'Enter the litres you bought');
+    if (has('litres') && num(r.litres) > 200) warn('litres', 'More than most tanks hold. Is it right?');
+    if (has('litres') && has('cost') && num(r.litres)) { const p = num(r.cost) / num(r.litres); if (p < 200 || p > 3000) warn('cost', `That is ${money(p)} per litre. Check the litres and the amount`); }
+  }
+  if (['fuel', 'maint'].includes(type) && v && has('odo') && num(r.odo) && num(r.odo) < num(v.odo) && r.date >= (v.odoDate || '')) warn('odo', `Lower than the current reading (${km(v.odo)})`);
+  if (type === 'maint' && has('nextDate') && has('date') && r.nextDate <= r.date) err('nextDate', 'Next due date must be after the service date');
+  if (type === 'trip' && has('startOdo') && has('endOdo') && num(r.endOdo) < num(r.startOdo)) err('endOdo', 'Lower than the start reading');
+  if (type === 'doc') {
+    future('issueDate');
+    if (has('issueDate') && has('expiry') && r.expiry <= r.issueDate) err('expiry', 'Expiry must be after the issue date');
+    else if (has('expiry') && r.expiry < T) warn('expiry', 'Already expired. It will show as expired so you can renew it');
+    else if (has('expiry') && r.expiry > addMonths(T, 120)) warn('expiry', 'More than 10 years away. Check the year');
+    else if (!has('expiry') && /^(Insurance|Vehicle licence|Roadworthiness)/.test(r.type || '')) warn('expiry', 'Add the expiry date so MyGarage can remind you');
+  }
+  if ((type === 'driver' && has('licenceExpiry') && r.licenceExpiry < T)) warn('licenceExpiry', 'This licence has expired');
+  if (type === 'ddoc' && has('expiry') && r.expiry < T) warn('expiry', 'Already expired');
+  return out;
+}
+function fileFieldHTML(f, cur) {
+  const id = 'ff-' + f.k;
+  return `<div class="f fileb" data-fk="${f.k}"><span class="flab" id="${id}-l">${esc(f.l)}</span>
+    <div class="fprev" ${cur ? '' : 'hidden'}><span class="fthumb" data-thumb="${cur && cur.id ? cur.id : ''}" aria-hidden="true">${ico(cur && /pdf/.test(cur.type || '') ? 'folder' : 'camera')}</span>
+    <span class="grow"><b class="fname">${esc(cur ? cur.name || 'Attached file' : '')}</b><span class="fsize">${cur && cur.size ? (cur.size / 1048576).toFixed(1) + ' MB' : ''}</span></span>
+    <button type="button" class="btn ghost sm" data-fview ${cur && cur.id ? '' : 'hidden'}>View</button><button type="button" class="btn ghost sm" data-frep>Replace</button><button type="button" class="btn ghost sm" data-fdel aria-label="Remove ${esc(f.l.toLowerCase())}">Remove</button></div>
+    <label class="fpick" ${cur ? 'hidden' : ''}><span class="btn ghost block">${ico('camera')} Take photo or choose file</span><input type="file" class="sr" name="${f.k}" accept="${f.accept || 'image/*,application/pdf'}" aria-labelledby="${id}-l"></label></div>`;
+}
+function wireFileFields(f) {
+  $$('.fileb', f).forEach(box => {
+    const inp = $('input[type=file]', box), prev = $('.fprev', box), pick = $('.fpick', box), thumb = $('.fthumb', box);
+    const showThumb = async blob => { if (blob && /^image\//.test(blob.type)) { const u = URL.createObjectURL(blob); thumb.innerHTML = `<img alt="" src="${u}">`; } };
+    if (thumb.dataset.thumb) FILES.get(thumb.dataset.thumb).then(showThumb).catch(() => { });
+    $('[data-fview]', box).onclick = () => thumb.dataset.thumb && openAttachment(thumb.dataset.thumb);
+    $('[data-frep]', box).onclick = () => inp.click();
+    $('[data-fdel]', box).onclick = () => { inp.value = ''; box.dataset.removed = '1'; prev.hidden = true; pick.hidden = false; thumb.dataset.thumb = ''; toast('File will be removed when you save'); };
+    inp.onchange = () => { const file = inp.files && inp.files[0]; if (!file) return; box.dataset.removed = ''; $('.fname', box).textContent = file.name; $('.fsize', box).textContent = (file.size / 1048576).toFixed(1) + ' MB' + (file.size > 8 * 1024 * 1024 ? ' — too large (8 MB max)' : ''); $('[data-fview]', box).hidden = true; thumb.innerHTML = ico(/pdf/.test(file.type) ? 'folder' : 'camera'); showThumb(file); prev.hidden = false; pick.hidden = true; };
   });
 }
 function bumpOdo(vid, odo, date) {
@@ -354,7 +491,7 @@ function reminders(includeAll) {
       if (c.extExpiry) push({ key: 'ext:' + v.id, sig: c.extExpiry, icon: '🧯', title: 'Fire extinguisher refill', vehicleId: v.id, due: c.extExpiry, days: daysTo(c.extExpiry), act: 'checks' });
     }
   }
-  if (S.vehicles.length && (S.fuel.length + S.maint.length + S.docs.length) >= 3 && (!S.settings.lastFullBackup || daysTo(S.settings.lastFullBackup) < -30)) push({ key: 'bk', sig: S.settings.lastFullBackup || 'never', icon: '💾', title: 'Back up your garage (with photos)', level: 'info', act: 'backup', sub: S.settings.lastFullBackup ? 'Last full backup ' + fdate(S.settings.lastFullBackup) : 'No full backup yet' });
+  { const br = backupRisk(); if (br) push({ key: 'bk', sig: lastBackupDate() || 'never', icon: '💾', title: 'Back up your records', level: br.level, act: 'backup', sub: br.text }); }
   for (const i of (S.incidents || []).filter(x => x.status !== 'Closed')) push({ key: 'inc:' + i.id, sig: i.status, icon: '🚨', title: i.status === 'Reported' ? 'Accident report: notify your insurer' : 'Open incident: ' + i.status, vehicleId: i.vehicleId, level: i.status === 'Reported' ? 'soon' : 'info', act: 'incident', ref: i.id, sub: i.type + ' · ' + fdate(i.date) });
   for (const x of S.ddocs) if (x.expiry && x.type !== "Driver's licence") { const d = D(x.driverId); if (d) push({ key: 'dd:' + x.id, sig: x.expiry, icon: '🔐', title: `${d.name}: ${x.type}`, vehicleId: d.vehicleId, due: x.expiry, days: daysTo(x.expiry), act: 'ddoc', ref: x.id }); }
   for (const f of S.fixdocs) {
@@ -386,7 +523,7 @@ function remAction(r) {
     case 'ddoc': openForm('ddoc', S.ddocs.find(x => x.id === r.ref)); break;
     case 'check': checkForm({ vehicleId: r.vehicleId }); break;
     case 'incident': go('svc', 'incidents', r.ref); break;
-    case 'backup': go('more', 'settings'); break;
+    case 'backup': backupNow(); break;
     case 'checks': go('svc', 'checks'); break;
     case 'fixdoc': go('fix', 'docs'); break;
     case 'cloud': go('fix', 'docs'); break;
@@ -492,27 +629,45 @@ function render() {
   if (SEC.pendingPin() || (!SEC.active().lock && sensitivePresent())) { $('#fab').hidden = true; $('#nav').innerHTML = ''; return renderSecure(view); }
   renderNav();
   if (!S.vehicles.length) { $('#fab').hidden = true; return renderWelcome(view); }
-  $('#fab').hidden = !['vehicles', 'records'].includes(nav.page) && !(nav.page === 'more' && nav.sub === 'drivers');
+  document.body.classList.remove('onb');
+  $('#fab').hidden = !['home', 'vehicles', 'records', 'wallet'].includes(nav.page) && !(nav.page === 'more' && nav.sub === 'drivers');   // v5.3: the same + on every main section where you add things
+  $('#fab').setAttribute('aria-label', nav.page === 'wallet' ? 'Add a paper' : nav.page === 'vehicles' && !nav.detail ? 'Add a vehicle' : nav.page === 'more' ? 'Add a driver' : 'Add a record');
+  document.body.classList.toggle('hasfab', !$('#fab').hidden);
   const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc, account: renderAccount, wallet: renderWallet }[nav.page] || renderHome;
   fn(view);
   view.insertAdjacentHTML('beforeend', `<div class="foot">Robotik MyGarage v${VERSION} · Powered by Robotik Fix · ${esc(WS.phone)}</div>`);
 }
 
 /* ---------- welcome / onboarding ---------- */
-function renderWelcome(view) {
+let onbStep = (() => { try { return Number(sessionStorage.getItem('mg-onb')) || 1; } catch (e) { return 1; } })();
+const setOnb = n => { onbStep = n; try { sessionStorage.setItem('mg-onb', n); } catch (e) { } render(); window.scrollTo(0, 0); };
+function renderWelcome(view) {   // v5.3: three clear steps (you → vehicle → papers & service), no tabs that lead nowhere
+  $('#nav').innerHTML = ''; document.body.classList.add('onb');
   const legacy = (() => { try { const d = JSON.parse(localStorage.getItem(LEGACY)); return d && Array.isArray(d.Vehicles) && d.Vehicles.length ? d : null; } catch (e) { return null; } })();
-  view.innerHTML = installBanner() + `<div class="welcome">
+  const steps = n => `<ol class="steps" aria-label="Setup steps">${['About you', 'Your vehicle', 'Papers & service'].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}" ${i + 1 === n ? 'aria-current="step"' : ''}><i aria-hidden="true">${i + 1 < n ? '✓' : i + 1}</i>${t}</li>`).join('')}</ol>`;
+  if (onbStep === 2) {
+    view.innerHTML = `<div class="welcome onb2">${steps(2)}<h1 class="h1s">Add your vehicle</h1>
+    <p class="small muted">Plate number and odometer are all you need now. Home, Wallet and Services open as soon as you save.</p>
+    <div class="card" id="onbform"></div></div>`;
+    openForm('vehicle', null, null, { into: $('#onbform', view), title: 'Vehicle details', saveLabel: 'Save vehicle', cancelLabel: 'Back', onCancel: () => setOnb(1), after: v => { document.body.classList.remove('onb'); try { sessionStorage.removeItem('mg-onb'); } catch (e) { } onbStep = 1; setTimeout(() => setupSheet(v.id, true), 350); } });
+    $('#fft', view).outerHTML = '<h2 class="h2s" id="fft" style="margin-top:0">Vehicle details</h2>';
+    return;
+  }
+  view.innerHTML = installBanner(true) + `<div class="welcome">
   <div class="wlogo"><img src="logo.png" alt="Robotik Fix Automobile Services" width="480" height="398"></div>
   <h1>Your vehicles, handled.</h1>
-  <p class="lead">Manage 1 to ${MAXV} vehicles — papers, fuel, service and drivers — with reminders before anything expires, and Robotik Fix one tap away.</p>
-  <ul class="wfeat"><li><span class="rf3d">${ico('shield')}</span><span>Papers in one wallet, with expiry reminders</span></li><li><span class="rf3d">${ico('wrench')}</span><span>Service, fuel and costs for every vehicle</span></li><li><span class="rf3d">${ico('lock')}</span><span>Private: records stay encrypted on your phone</span></li></ul>
-  <form id="wf" class="card"><h2 class="h2s" style="margin-top:0">Get started</h2><label class="f">Your name<input name="name" autocomplete="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
-  <label class="f">Phone (so Robotik Fix can reach you)<input name="phone" type="tel" autocomplete="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
-  <button class="btn or block">Add my first vehicle</button></form>
+  <p class="lead">Manage 1 to ${MAXV} vehicles: papers, fuel, service and drivers, with reminders before anything expires and Robotik Fix one tap away.</p>
+  ${steps(1)}
+  <form id="wf" class="card"><h2 class="h2s" style="margin-top:0">Get started</h2><p class="small muted" style="margin-top:-4px">Free. No sign-up needed: everything is kept on this phone.</p>
+  <label class="f">Your name<input name="name" autocomplete="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
+  <label class="f">Phone (optional)<span class="fhint">Only used when you message Robotik Fix</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
+  <button class="btn or block">Next: add your vehicle</button></form>
+  <h2 class="h2s">What MyGarage tracks for you</h2>
+  <ul class="wfeat"><li><span class="rf3d">${ico('shield')}</span><span>Your four key papers, with reminders before they expire</span></li><li><span class="rf3d">${ico('wrench')}</span><span>Service, fuel and costs for every vehicle</span></li><li><span class="rf3d">${ico('lock')}</span><span>Private: records stay on your phone, encrypted with your PIN</span></li></ul>
   <h3>Already use MyGarage?</h3><div class="menu2" id="wopts">
   ${legacy ? `<button id="wl" type="button"><span class="rf3d">${ico('box')}</span><span class="grow">Import earlier MyGarage records<span>Found ${plural(legacy.Vehicles.length, 'vehicle')} on this phone</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
-  <button id="wr" type="button"><span class="rf3d">${ico('folder')}</span><span class="grow">Restore a backup file<span>A MyGarage backup (.json) from another phone</span></span><span class="chev" aria-hidden="true">›</span></button></div></div>`;
-  $('#wf').onsubmit = e => { e.preventDefault(); S.profile.name = e.target.name.value.trim(); S.profile.phone = e.target.phone.value.trim(); save(); openForm('vehicle'); };
+  <button id="wr" type="button"><span class="rf3d">${ico('folder')}</span><span class="grow">Restore a backup file<span>A MyGarage backup from another phone</span></span><span class="chev" aria-hidden="true">›</span></button></div></div>`;
+  $('#wf').onsubmit = e => { e.preventDefault(); S.profile.name = e.target.name.value.trim(); S.profile.phone = e.target.phone.value.trim(); save(); setOnb(2); };
   if ($('#wl')) $('#wl').onclick = () => { importLegacy(legacy); };
   $('#wr').onclick = restoreBackup; wireInstall(view);
 }
@@ -545,15 +700,45 @@ function papersState(vid) {   // how many of the four key papers are on file and
   for (const t of PAPERS4) { const d = latestDoc(vid, t); if (!d) continue; if (!d.expiry) { ok++; continue; } const n = daysTo(d.expiry); if (n < 0) bad++; else { ok++; if (n <= 30) soon++; } }
   return { ok, bad, soon, total: PAPERS4.length };
 }
-function vHealth(v) {
-  let s = 100;
-  const pen = d => !d || !d.expiry ? 0 : daysTo(d.expiry) < 0 ? 25 : daysTo(d.expiry) <= 30 ? 8 : 0;
-  s -= pen(latestDoc(v.id, 'Insurance')) + pen(latestDoc(v.id, 'Vehicle licence')) + pen(latestDoc(v.id, 'Roadworthiness'));
-  const ns = nextService(v);
-  if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; s -= kl < 0 || dl < 0 ? 20 : kl <= 1000 || dl <= 30 ? 8 : 0; }
-  try { s -= Math.min(20, checkProblems(lastCheck(v.id)).length * 5); } catch (e) { }
-  try { s -= incOpen().filter(i => i.vehicleId === v.id).length * 10; } catch (e) { }
-  return Math.max(0, Math.min(100, Math.round(s)));
+/* v5.3 health score: earned, not given. Papers 40 + service 30 + safety 20 + mileage 10. A new vehicle starts low and rises as
+   papers and the last service are added, and falls as deadlines approach or pass. */
+function vHealthParts(v) {
+  const parts = [];
+  let pp = 0; const miss = [], soonL = [], badL = [];
+  for (const t of PAPERS4) { const d = latestDoc(v.id, t); if (!d) { miss.push(t); continue; } if (!d.expiry) { pp += 10; continue; } const n = daysTo(d.expiry); if (n < 0) badL.push(t); else if (n <= 30) { pp += 6; soonL.push(t); } else pp += 10; }
+  parts.push({ k: 'papers', label: 'Papers', got: pp, max: 40, tip: badL.length ? 'Renew: ' + badL.join(', ') : miss.length ? 'Add: ' + miss.join(', ') : soonL.length ? 'Renew soon: ' + soonL.join(', ') : 'All four papers valid', act: badL.length ? 'renew' : miss.length ? 'paper:' + miss[0] : soonL.length ? 'renew' : '' });
+  const ns = nextService(v); let sv = 0, stip = 'Log your last service so MyGarage can work out the next one', sact = 'service';
+  if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; if (kl < 0 || dl < 0) { sv = 0; stip = 'Service is overdue'; sact = 'book'; } else if (kl <= 1000 || dl <= 30) { sv = 18; stip = 'Service due soon'; sact = 'book'; } else { sv = 30; stip = 'Service up to date'; sact = ''; } }
+  parts.push({ k: 'service', label: 'Service', got: sv, max: 30, tip: stip, act: sact });
+  let sf = 20, ftip = 'No open problems';
+  try { const p = checkProblems(lastCheck(v.id)).length; if (p) { sf -= Math.min(20, p * 5); ftip = plural(p, 'issue') + ' from the last check'; } } catch (e) { }
+  try { const o = incOpen().filter(i => i.vehicleId === v.id).length; if (o) { sf -= o * 10; ftip = plural(o, 'open incident'); } } catch (e) { }
+  parts.push({ k: 'safety', label: 'Safety', got: Math.max(0, sf), max: 20, tip: ftip, act: sf < 20 ? 'checks' : '' });
+  const od = v.odoDate ? -daysTo(v.odoDate) : 999, om = od <= 45 ? 10 : od <= 90 ? 5 : 0;
+  parts.push({ k: 'odo', label: 'Mileage', got: om, max: 10, tip: om === 10 ? 'Odometer up to date' : 'Update the odometer reading' + (v.odoDate ? ' (last ' + fdate(v.odoDate) + ')' : ''), act: om < 10 ? 'odo' : '' });
+  const score = Math.max(0, Math.min(100, Math.round(parts.reduce((a, p) => a + p.got, 0))));
+  return { score, parts };
+}
+function vHealth(v) { return vHealthParts(v).score; }
+function healthSheet(v) {
+  const h = vHealthParts(v);
+  sheet(`<h2>Health score: ${h.score}/100</h2><p class="small muted">${esc(v.name)}. The score rises as you add papers and the last service, and falls as deadlines come close or pass.</p>
+  <div class="hparts">${h.parts.map(p => `<button type="button" class="hpart" data-hp="${p.k}" ${p.act ? '' : 'disabled'}><span class="grow"><b>${p.label}</b><span>${esc(p.tip)}</span></span><span class="hbar" role="img" aria-label="${p.got} of ${p.max} points"><i style="width:${Math.round(p.got / p.max * 100)}%"></i></span><b class="hpts">${p.got}/${p.max}</b></button>`).join('')}</div>`, el => {
+    $$('[data-hp]', el).forEach(b => b.onclick = () => { const p = h.parts.find(x => x.k === b.dataset.hp); closeSheet(); healthAct(v, p.act); });
+  });
+}
+function healthAct(v, act) {
+  if (!act) return;
+  if (act.startsWith('paper:')) return quickPaper(v.id, act.slice(6));
+  ({ renew: () => go('svc', 'renew'), service: () => lastServiceForm(v.id), book: () => askFix(v.id, 'Book a service'), checks: () => go('svc', 'checks'), odo: () => odoPrompt(v.id) })[act]();
+}
+function quickPaper(vid, t, after) {
+  const d = latestDoc(vid, t);
+  if (d) return openForm('doc', d);
+  openForm('doc', null, { vehicleId: vid, type: DOC_TYPES.find(x => x.startsWith(t)) || t }, { title: `${t}`, intro: 'Expiry date and a photo are enough. Everything else is optional.', after });
+}
+function lastServiceForm(vid, after) {
+  openForm('maint', null, { vehicleId: vid, kind: MAINT_KINDS[0], title: 'Oil & filter service', date: '' }, { title: 'Last service', intro: 'When was the vehicle last serviced? An estimate is fine. MyGarage works out the next one from it.', after });
 }
 function vHeroHTML(v, i, n) {
   const h = vHealth(v), hc = h >= 75 ? '#2dd4bf' : h >= 50 ? '#fbbf24' : '#f87171';
@@ -569,25 +754,121 @@ function attnRows(list, max) {
   const icon = r => r.act === 'renew' || r.act === 'adddoc' || r.act === 'ddoc' ? 'shield' : r.act === 'service' || r.act === 'maint' ? 'wrench' : r.act === 'check' || r.act === 'checks' ? 'clip' : r.act === 'incident' ? 'crash' : r.act === 'odo' ? 'chart' : 'bell';
   return list.slice(0, max || 99).map((r, i) => `<button class="arow ${r.level}" data-ar="${i}" type="button"><span class="aic">${ico(icon(r))}</span><span class="grow"><b>${esc(r.title)}</b><span>${esc(remWhen(r))}${r.vehicleId && S.vehicles.length > 1 ? ' · ' + esc(vname(r.vehicleId)) : ''}</span></span>${r.level === 'overdue' ? '<i class="tag bad">Overdue</i>' : r.level === 'soon' ? '<i class="tag warn">Soon</i>' : ''}<span class="chev" aria-hidden="true">›</span></button>`).join('');
 }
+/* ---------- v5.3 first five minutes: checklist, backup, discovery ---------- */
+function setupItems(v) {
+  if (!v) return [];
+  const it = PAPERS4.map(t => ({ k: 'p:' + t, label: t === 'Insurance' ? 'Insurance certificate' : t === 'Roadworthiness' ? 'Roadworthiness certificate' : t, done: !!latestDoc(v.id, t), go: () => quickPaper(v.id, t, () => setupSheet(v.id)) }));
+  it.push({ k: 'svc', label: 'Last service', done: !!nextService(v), go: () => lastServiceForm(v.id, () => setupSheet(v.id)) });
+  it.push({ k: 'bk', label: 'Back up your records', done: !!lastBackupDate(), go: () => backupNow() });
+  return it;
+}
+function setupSheet(vid, first) {
+  const v = V(vid) || S.vehicles[0]; if (!v) return;
+  const it = setupItems(v), done = it.filter(x => x.done).length;
+  if (done === it.length) { closeSheet(); return toast('Setup complete. MyGarage will remind you before anything is due'); }
+  sheet(`<h2>${first ? `${esc(v.name)} is saved` : 'Finish setting up'}</h2>
+  <p class="small muted" style="margin-top:-4px">${first ? 'Next, what MyGarage tracks for you. ' : ''}Each takes about a minute. Reminders start as soon as an expiry date or service is added.</p>
+  <div class="sprog" role="progressbar" aria-valuemin="0" aria-valuemax="${it.length}" aria-valuenow="${done}" aria-label="Setup progress"><i style="width:${Math.round(done / it.length * 100)}%"></i></div><p class="small" style="margin:4px 0 10px"><b>${done} of ${it.length}</b> done</p>
+  <div class="menu2 setup">${it.map((x, i) => `<button type="button" data-su="${i}" class="${x.done ? 'done' : ''}" ${x.done ? 'aria-disabled="true"' : ''}><span class="sutick" aria-hidden="true">${x.done ? ico('tick') : ''}</span><span class="grow">${esc(x.label)}<span>${x.done ? 'Done' : x.k === 'svc' ? 'Date and odometer of the last service' : x.k === 'bk' ? 'An encrypted copy you keep, in case you change or lose your phone' : 'Expiry date and a photo'}</span></span>${x.done ? '<span class="sr">done</span>' : '<span class="chev" aria-hidden="true">›</span>'}</button>`).join('')}</div>
+  <button type="button" class="btn ghost block" id="sulater" style="margin-top:12px">I'll do this later</button>`, el => {
+    $$('[data-su]', el).forEach(b => b.onclick = () => { const x = it[b.dataset.su]; if (x.done) return; closeSheet(true); x.go(); });
+    $('#sulater', el).onclick = () => { closeSheet(); toast('It stays on Home until it is done'); };
+  });
+}
+function setupCardHTML(v) {
+  if (!v || S.settings.setupHidden || S.owner) return '';
+  const it = setupItems(v), done = it.filter(x => x.done).length;
+  if (done === it.length) return '';
+  const next = it.filter(x => !x.done).slice(0, 3);
+  return `<section class="card setupc" aria-labelledby="suh"><div class="row between"><h2 id="suh" class="h2s" style="margin:0">Finish setting up</h2><button type="button" class="link" id="suhide">Hide</button></div>
+  <div class="sprog" role="progressbar" aria-valuemin="0" aria-valuemax="${it.length}" aria-valuenow="${done}" aria-label="Setup progress"><i style="width:${Math.round(done / it.length * 100)}%"></i></div>
+  <p class="small muted" style="margin:6px 0 8px">${done} of ${it.length} done${S.vehicles.length > 1 ? ' for ' + esc(v.name) : ''}</p>
+  <div class="menu2">${next.map(x => `<button type="button" data-sn="${x.k}"><span class="sutick" aria-hidden="true"></span><span class="grow">${esc(x.label)}</span><span class="tag">Add</span></button>`).join('')}</div>
+  ${it.length - done > 3 ? `<button type="button" class="link" id="suall" style="margin-top:8px">See all ${it.length - done} steps</button>` : ''}</section>`;
+}
+function wireSetupCard(view, v) {
+  if (!$('.setupc', view)) return;
+  const it = setupItems(v);
+  $$('[data-sn]', view).forEach(b => b.onclick = () => it.find(x => x.k === b.dataset.sn).go());
+  $('#suhide', view).onclick = () => { S.settings.setupHidden = today(); save(); render(); toast('Hidden. Setup steps are still in Wallet and Settings'); };
+  if ($('#suall', view)) $('#suall', view).onclick = () => setupSheet(v.id);
+}
+const lastBackupDate = () => [S.settings.lastFullBackup, S.settings.lastBackup, S.settings.lastExport].filter(Boolean).sort().pop() || '';
+function recordCount() { return ['fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'glovebox', 'ddocs'].reduce((n, k) => n + (S[k] || []).length, 0) + S.vehicles.length; }
+function backupRisk() {   // null when fine
+  const last = lastBackupDate(), n = recordCount();
+  if (!S.vehicles.length || S.owner) return null;
+  if (!last) return n >= 3 || (S.settings.firstVehicle && daysTo(S.settings.firstVehicle) <= -3) ? { level: n >= 10 ? 'soon' : 'info', text: `${plural(n, 'record')} are only on this phone` } : null;
+  const age = -daysTo(last);
+  return age > 30 ? { level: age > 60 ? 'soon' : 'info', text: `Last backup ${fdate(last)}, ${plural(age, 'day')} ago` } : null;
+}
+function backupCardHTML() {
+  const r = backupRisk(); if (!r) return '';
+  return `<section class="card bkc ${r.level}" aria-labelledby="bkh"><div class="row" style="align-items:flex-start;gap:10px"><span class="rf3d">${ico('cloud')}</span><div class="grow"><h2 id="bkh" class="h2s" style="margin:0">Back up your records</h2><p class="small muted" style="margin:2px 0 0">${esc(r.text)}. If the phone is lost, reset or the browser data is cleared, they cannot be recovered without a backup.</p></div></div>
+  <div class="grid2" style="margin-top:10px"><button type="button" class="btn or" id="bknow">${ico('download')} Back up now</button><button type="button" class="btn ghost" id="bkinfo">What is stored where?</button></div></section>`;
+}
+function backupNow() {
+  const signed = !!(S.cloud && S.cloud.session);
+  sheet(`<h2>Back up your records</h2><p class="small muted" style="margin-top:-4px">Pick one. You can do both.</p>
+  <div class="menu2"><button type="button" id="bkf"><span class="rf3d">${ico('download')}</span><span class="grow">Backup file (recommended)<span>One encrypted file with records, photos and PDFs. Save it to Google Drive or email it to yourself. Needs a backup password.</span></span><span class="chev" aria-hidden="true">›</span></button>
+  ${cloudOn() ? `<button type="button" id="bkc"><span class="rf3d">${ico('cloud')}</span><span class="grow">Automatic cloud backup<span>${signed ? 'Signed in. Turn it on or check the last backup.' : 'Sign in once and MyGarage backs up for you, encrypted before it leaves the phone.'}</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}</div>
+  <button type="button" class="link" id="bki" style="margin-top:12px">What is stored where?</button>`, el => {
+    $('#bkf', el).onclick = () => { closeSheet(true); fullBackup(); };
+    if ($('#bkc', el)) $('#bkc', el).onclick = () => { closeSheet(); go('fix', 'account'); };
+    $('#bki', el).onclick = () => backupInfo();
+  });
+}
+function backupInfo() {
+  const pin = SEC.active().lock;
+  sheet(`<h2>What is stored where</h2>
+  <div class="where"><div><b>${ico('lock')} On this phone</b><p>All your records, photos and papers live in this browser on this phone. ${pin ? 'Your PIN encrypts them: without the PIN they cannot be read.' : 'Setting a PIN encrypts them, so nobody who picks up the phone can read them.'} Clearing browser data, resetting the phone or uninstalling the browser deletes them.</p></div>
+  <div><b>${ico('download')} Backup file</b><p>A copy you keep. It is encrypted with a backup password you choose, so it is safe in Google Drive or email. Without the password it cannot be opened, not even by Robotik Fix.</p></div>
+  <div><b>${ico('cloud')} Cloud backup (optional)</b><p>Only if you sign in and turn it on. Records are encrypted on the phone before upload; Robotik Fix stores the encrypted copy but cannot read it. Bookings and messages you send to Robotik Fix are not encrypted this way, because the workshop needs to read them.</p></div>
+  <div><b>${ico('send')} What is never sent</b><p>Nothing leaves the phone unless you tap send, share, back up or sign in. MyGarage has no adverts and no tracking.</p></div></div>
+  <div class="grid2" style="margin-top:12px"><button type="button" class="btn or" id="wbk">Back up now</button><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></div>`, el => { $('#wbk', el).onclick = () => backupNow(); });
+}
+const DISCOVER = [
+  ['wallet', 'idcard', 'Checkpoint wallet', 'Show your papers to an officer, even offline', () => go('svc', 'wallet'), () => S.docs.length >= 1],
+  ['compliance', 'check', 'Compliance centre', 'See at a glance if each vehicle is road-legal', () => go('svc', 'compliance'), () => S.docs.length >= 2],
+  ['reports', 'chart', 'Reports', 'Monthly spend, cost per km and fuel economy', () => go('more', 'reports'), () => recordCount() >= 6],
+  ['drivers', 'driver', 'Drivers', 'Add a driver, share papers safely and get their logs', () => go('more', 'drivers'), () => !S.drivers.length && !S.owner],
+  ['checks', 'clip', "Driver's check", 'A 2-minute walk-round: tyres, lights, safety kit', () => go('svc', 'checks'), () => true]];
+function discoverHTML(v) {
+  if (!v || setupCardHTML(v)) return '';
+  const seen = S.settings.tipsSeen || {}, pool = DISCOVER.filter(d => !seen[d[0]] && d[5]());
+  if (!pool.length) return '';
+  const off = new Date().getDate() % pool.length, pick = [pool[off], pool[(off + 1) % pool.length]].filter((x, i, a) => a.indexOf(x) === i);
+  return `<section aria-labelledby="dsh"><div class="sechead"><h2 id="dsh">Do more with MyGarage</h2></div><div class="disc">${pick.map(d => `<div class="dcard"><button type="button" class="dgo" data-dg="${d[0]}"><span class="rf3d">${ico(d[1])}</span><span class="grow"><b>${esc(d[2])}</b><span>${esc(d[3])}</span></span></button><button type="button" class="dx" data-dx="${d[0]}" aria-label="Hide ${esc(d[2])} suggestion">${ico('x')}</button></div>`).join('')}</div></section>`;
+}
+function wireDiscover(view) {
+  $$('[data-dg]', view).forEach(b => b.onclick = () => { const d = DISCOVER.find(x => x[0] === b.dataset.dg); S.settings.tipsSeen = Object.assign({}, S.settings.tipsSeen, { [d[0]]: today() }); save(); d[4](); });
+  $$('[data-dx]', view).forEach(b => b.onclick = () => { S.settings.tipsSeen = Object.assign({}, S.settings.tipsSeen, { [b.dataset.dx]: today() }); save(); render(); });
+}
 function renderHome(view) {
   const vid = curV(), vs = vid ? [V(vid)] : S.vehicles;
   const rem = reminders().filter(r => !vid || r.vehicleId === vid || !r.vehicleId);
-  const order = { overdue: 0, soon: 1, info: 2, ok: 3 }, att = rem.filter(r => r.level !== 'ok').sort((a, b) => order[a.level] - order[b.level]);
+  const setupOn = !!setupCardHTML(vid ? V(vid) : (S.vehicles.find(v => setupItems(v).some(x => !x.done && x.k !== 'bk')) || S.vehicles[0]));
+  const order = { overdue: 0, soon: 1, info: 2, ok: 3 }, att = rem.filter(r => r.level !== 'ok' && !(setupOn && (/^(miss|svc0):/.test(r.key) || r.key === 'bk'))).sort((a, b) => order[a.level] - order[b.level]);   // v5.3: setup steps live in the setup card, not twice
   const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const pv = vs.reduce((a, v) => { const p = papersState(v.id); a.ok += p.ok; a.total += p.total; a.bad += p.bad; return a; }, { ok: 0, total: 0, bad: 0 });
   const m0 = today().slice(0, 8) + '01', sp = spend(r => (!vid || r.vehicleId === vid) && r.date >= m0);
+  const setupV = vid ? V(vid) : (S.vehicles.find(v => setupItems(v).some(x => !x.done && x.k !== 'bk')) || S.vehicles[0]);
   const QA = [['fuel', 'fuel', 'Log fuel', 'amber'], ['expense', 'card', 'Expense', 'lime'], ['book', 'wrench', 'Book service', 'indigo'], ['scan', 'camera', 'Scan', 'purple']];
   view.innerHTML = installBanner() + `
   <div class="hello"><small>${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small></div>
   <div class="sechead"><h2>${vs.length > 1 ? 'My vehicles' : 'My vehicle'}</h2><button class="link" id="swv" type="button" aria-haspopup="dialog">${S.vehicles.length > 1 ? 'Switch vehicle' : 'Add vehicle'} <span aria-hidden="true">⌄</span></button></div>
   <div class="vstrip ${vs.length > 1 ? 'multi' : ''}" id="vstrip">${vs.map((v, i) => vHeroHTML(v, i, vs.length)).join('')}</div>
   ${vs.length > 1 ? `<div class="dots" id="vdots" aria-hidden="true">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+  ${vs.length === 1 && vHealth(vs[0]) < 100 ? `<button type="button" class="hraise" id="hraise">${ico('chart')}<span class="grow">How to raise the health score</span><span class="chev" aria-hidden="true">›</span></button>` : ''}
+  ${setupCardHTML(setupV)}
   <div class="stats2"><button class="stat" id="stdocs" type="button"><span>Vehicle documents</span><b class="${pv.bad ? 'bad' : 'acc'}">${pv.ok} of ${pv.total}</b><small>${pv.bad ? plural(pv.bad, 'expired') : 'valid or on file'}</small></button>
   <button class="stat" id="stexp" type="button"><span>Spent this month</span><b>${money(sp.total)}</b><small>Fuel ${money(sp.fuel)}</small></button></div>
   <div class="sechead"><h2>Needs attention</h2>${att.length > 3 ? `<button class="link" id="allrem" type="button">View all (${att.length})</button>` : '<button class="link" id="allrem" type="button">View all</button>'}</div>
   <div class="alist">${att.length ? attnRows(att, 3) : `<div class="arow ok"><span class="aic">${ico('tick')}</span><span class="grow"><b>All caught up</b><span>Nothing due for ${vid ? 'this vehicle' : 'your vehicles'}</span></span></div>`}</div>
   <h2 class="h2s">Quick actions</h2>
   <div class="qa">${QA.map(([k, g, l, c]) => `<button data-qa="${k}" type="button">${badge3d(g, c, '')}${l}</button>`).join('')}</div>
+  ${setupCardHTML(setupV) ? '' : backupCardHTML()}
+  ${discoverHTML(setupV)}
   ${S.owner ? `<div class="card" style="margin-top:14px"><div class="row"><span class="rf3d">${ico('driver')}</span><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}`;
   $$('.vhero', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
   const strip = $('#vstrip', view), dots = $$('#vdots i', view);
@@ -600,6 +881,10 @@ function renderHome(view) {
   $('#allrem', view).onclick = () => popupReminders(true);
   $('#stdocs', view).onclick = () => go('wallet');
   $('#stexp', view).onclick = () => go('more', 'reports');
+  if ($('#hraise', view)) $('#hraise', view).onclick = () => healthSheet(vs[0]);
+  wireSetupCard(view, setupV); wireDiscover(view);
+  if ($('#bknow', view)) $('#bknow', view).onclick = backupNow;
+  if ($('#bkinfo', view)) $('#bkinfo', view).onclick = backupInfo;
   wireInstall(view); fillPhotos(view);
 }
 function vehicleSwitcher() {
@@ -672,6 +957,7 @@ function renderVehicle(view) {
   view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Vehicles</button>
   <div class="card" style="margin-top:10px"><div class="row"><div class="vimg" data-photo="${v.photo ? v.photo.id : ''}" style="width:68px;height:68px">${ico('car')}</div><div class="grow"><h2 style="margin:0">${esc(v.name)}</h2><div class="muted small">${esc([v.year, v.make, v.model, v.colour].filter(Boolean).join(' · '))}</div><span class="plate" style="display:inline-block;background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12.5px">${esc(v.plate || '')}</span></div></div>
   <div class="row wrap noprint" style="margin-top:12px"><button class="btn ghost sm" id="odo">${km(v.odo)} · Update</button><button class="btn ghost sm" id="edit">Edit</button><button class="btn ghost sm" id="hist">History</button><button class="btn or sm" id="ask">Book or ask Robotik Fix</button></div></div>
+  ${(() => { const h = vHealthParts(v); return `<h3>Health score <span class="muted small">${h.score}/100</span></h3><div class="card hparts">${h.parts.map(p => `<button type="button" class="hpart" data-hp="${p.k}" ${p.act ? '' : 'disabled'}><span class="grow"><b>${p.label}</b><span>${esc(p.tip)}</span></span><span class="hbar" role="img" aria-label="${p.got} of ${p.max} points"><i style="width:${Math.round(p.got / p.max * 100)}%"></i></span><b class="hpts">${p.got}/${p.max}</b></button>`).join('')}</div>`; })()}
   <h3>Papers</h3><div class="grid2">${papers}</div>
   <h3>This year</h3><div class="grid4"><div class="kpi"><span>Total spend</span><b>${money(sp.total)}</b></div><div class="kpi"><span>Distance</span><b>${km(dist)}</b></div><div class="kpi"><span>Cost per km</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Fuel economy</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div></div>
   <h3>Service</h3><div class="card">${ns ? `<div class="row between"><div><b>Next routine service</b><div class="small muted">Last: ${fdate(ns.last.date)}${ns.last.odo ? ' at ' + km(ns.last.odo) : ''}</div></div><div style="text-align:right">${ns.dueKm ? `<div>${km(ns.dueKm)}</div>` : ''}${ns.dueDate ? `<div class="small muted">${fdate(ns.dueDate)}</div>` : ''}</div></div>${ns.dueKm && num(v.serviceKm) ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, Math.max(0, 100 - (ns.dueKm - num(v.odo)) / num(v.serviceKm) * 100))}%"></i></div>` : ''}` : `<span class="muted">No service recorded. </span><a href="#" id="logsvc">Log last service</a>`}<div class="small muted" style="margin-top:6px">Schedule: every ${km(v.serviceKm || 0)} or ${esc(v.serviceMonths || '—')} months${v.tyreSize ? ' · Tyres ' + esc(v.tyreSize) : ''}</div></div>
@@ -685,7 +971,8 @@ function renderVehicle(view) {
   $('#ask').onclick = () => askFix(v.id);
   $('#del').onclick = () => removeRecord('vehicle', v.id);
   if ($('#logsvc')) $('#logsvc').onclick = e => { e.preventDefault(); openForm('maint', null, { vehicleId: v.id, kind: MAINT_KINDS[0], title: 'Oil & filter service' }); };
-  $$('[data-paper]', view).forEach(p => p.onclick = () => { const d = latestDoc(v.id, p.dataset.paper); d ? openForm('doc', d) : openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(t => t.startsWith(p.dataset.paper)) }); });
+  $$('[data-paper]', view).forEach(p => p.onclick = () => quickPaper(v.id, p.dataset.paper));
+  $$('[data-hp]', view).forEach(b => b.onclick = () => healthAct(v, vHealthParts(v).parts.find(x => x.k === b.dataset.hp).act));
   wireRecent(view); fillPhotos(view);
 }
 
@@ -833,9 +1120,15 @@ function fixAsk(body) {
   <label class="f">Type<select name="kind">${ASK_KINDS.map(k => `<option ${k === pre.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
   <label class="f">Your question or the fault<textarea name="q" maxlength="2000" placeholder="e.g. The car shakes at 100 km/h and pulls to the left">${esc(pre.subject || '')}</textarea></label>
   <label class="chk"><input type="checkbox" name="plate" checked> Include plate number</label>
+  <p class="small muted" id="askshare" style="margin:2px 0 10px">WhatsApp opens with your message ready. You can read and edit it before you send. It contains only: the vehicle (make, model, year), the plate if ticked, your name and what you type.</p>
   <div class="grid2"><button type="button" class="btn ghost" id="quick">💡 Quick answer</button><button type="button" class="btn wa" id="wa">WhatsApp Robotik Fix</button></div>
   ${cloudOn() && CLOUD.token ? '<div class="grid2" style="margin-top:8px"><button type="button" class="btn" id="inbox">📨 Send to workshop</button><button type="button" class="btn or" id="ai">✨ Ask AI</button></div>' : ''}
   </form><div id="ans"></div></div>
+  <section class="card" aria-labelledby="hwh"><h3 id="hwh" style="margin-top:0">What happens when you ask</h3>
+  <ol class="hsteps"><li><b>You send the message</b><span>On WhatsApp to ${esc(WS.phone)}, or to the workshop inbox if you are signed in. Quick answer works offline and sends nothing.</span></li>
+  <li><b>Robotik Fix replies</b><span>A technician answers your question, or asks for a photo or a visit if the fault needs looking at.</span></li>
+  <li><b>You decide</b><span>For work, you get a quotation first. Nothing is booked or charged until you agree it with the workshop.</span></li></ol>
+  <p class="small muted" style="margin:8px 0 0">Your papers, photos and other records stay on this phone. Robotik Fix only sees what you send. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></section>
   <div class="card small muted">Robotik Fix services: diagnostics · oil service · brake pads & disc resurfacing · 3D wheel alignment & balancing · tyres · rim straightening · aluminium welding · AC repair · shock absorbers · panel beating & spray painting · fleet tyre management.</div>`;
   const f = $('#af', body), ans = $('#ans', body);
   $$('.qq', body).forEach(b => b.onclick = () => { f.q.value = b.textContent; if (/service/.test(b.textContent)) f.kind.value = 'Book a service'; });
@@ -967,7 +1260,7 @@ function renderWallet(view) {
   ${vs.map(v => `<h3>${esc(v.name)}${v.plate ? ` <span class="muted small">${esc(v.plate)}</span>` : ''}</h3><div class="menu2">${PAPERS4.map(t => row(v, t)).join('')}</div>`).join('')}
   <h3>Documents & tools</h3><div class="menu2">${MODS.map(([k, g, t, d]) => { const n = tileBadge(k); return `<button data-tile="${k}" type="button"><span class="rf3d" style="--a:${P3[(TILE[k] || [])[3] || 'navy'][0]};--b:${P3[(TILE[k] || [])[3] || 'navy'][1]}">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span>${n ? `<i class="tag bad">${n}</i>` : ''}<span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
   <p class="small muted">Copies stay encrypted on this phone. Carry originals — acceptance of digital copies is up to the officer. Insurance is sold only through licensed partners once regulatory clearance is confirmed.</p>`;
-  $$('[data-wt]', view).forEach(b => b.onclick = () => { const v = V(b.dataset.wv), d = latestDoc(v.id, b.dataset.wt); d ? openForm('doc', d) : openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(x => x.startsWith(b.dataset.wt)) || b.dataset.wt }); });
+  $$('[data-wt]', view).forEach(b => b.onclick = () => quickPaper(b.dataset.wv, b.dataset.wt));
   $$('[data-tile]', view).forEach(b => b.onclick = () => openTile(b.dataset.tile));
 }
 
@@ -982,13 +1275,16 @@ function renderAccount(view) {
     ['reminders', 'bell', 'Reminders', rem ? rem + ' need attention' : 'All caught up'],
     ['reports', 'chart', 'Reports', 'Spending, cost per km, fuel economy, export']]],
   ['App', [
-    ['settings', 'gear', 'Settings', 'Profile, look, dark mode, alerts, PIN lock, backup file'],
+    ['settings', 'gear', 'Settings & backup', 'Backup file, PIN lock, profile, look, alerts'],
     ['feedback', 'sparkle', 'Beta feedback & bug report', fbq ? fbq + ' waiting to send' : 'Tell us what to fix or improve'],
     ['privacy', 'shield', 'Privacy notice', 'How MyGarage handles your data']]]];
+  const lb = lastBackupDate(), risk = backupRisk();
   view.innerHTML = `<h2>More</h2>
+  <div class="card row bkrow ${risk ? risk.level : 'ok'}"><span class="rf3d">${ico('cloud')}</span><span class="grow"><b>Backup</b><span class="small muted">${lb ? 'Last backup ' + fdate(lb) : 'Not backed up yet: records are only on this phone'}</span></span><button type="button" class="btn ${risk ? 'or' : 'ghost'} sm" id="mbk">Back up now</button></div>
   <button class="card row prof" id="prof" type="button"><span class="rf3d big">${ico('person')}</span><span class="grow"><b>${esc(S.profile.name || 'Your name')}</b><span class="small muted">${esc(S.profile.phone || 'Add your phone in Settings')} · ${plural(S.vehicles.length, 'vehicle')}${S.drivers.length ? ' · ' + plural(S.drivers.length, 'driver') : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>
   ${SECS.map(([h, rows]) => `<h3>${h}</h3><div class="menu2">${rows.map(([k, g, t, d]) => `<button data-a="${k}" type="button"><span class="rf3d">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}`;
   $('#prof', view).onclick = () => go('more', 'settings');
+  $('#mbk', view).onclick = backupNow;
   $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), feedback: () => feedbackForm(), privacy: () => window.open('privacy.html', '_blank', 'noopener') })[b.dataset.a]());
 }
 
@@ -1187,7 +1483,9 @@ function restoreBackup() {
   i.click();
 }
 function moreSettings(el) {
+  const lb = lastBackupDate();
   el.innerHTML = `<h2>Settings & backup</h2>
+  <div class="card"><h3 style="margin-top:0">Backup</h3><p class="small">${lb ? 'Last backup: <b>' + fdate(lb) + '</b>' : '<b>Not backed up yet.</b> Your records are only on this phone.'}</p><div class="grid2"><button type="button" class="btn or" id="sbk">Back up now</button><button type="button" class="btn ghost" id="sbki">What is stored where?</button></div></div>
   <div class="card"><form id="sf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}"></label><label class="f">Phone<input name="phone" type="tel" value="${esc(S.profile.phone)}"></label>
   <div class="grid2"><label class="f">Remind me (days before)<input name="rd" type="number" value="${esc(S.settings.remindDays)}"></label><label class="f">and (km before service)<input name="rk" type="number" value="${esc(S.settings.remindKm)}"></label></div>
   <label class="f">Look<select name="look"><option value="colour" ${S.settings.look !== 'calm' ? 'selected' : ''}>Colourful</option><option value="calm" ${S.settings.look === 'calm' ? 'selected' : ''}>Calm (fewer colours)</option></select></label><label class="chk"><input type="checkbox" name="dark" ${S.settings.theme === 'dark' ? 'checked' : ''}> Dark mode</label><button class="btn or block">Save settings</button></form></div>
@@ -1198,6 +1496,7 @@ function moreSettings(el) {
 </div>`;
   $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; if (f.look && f.look.value !== S.settings.look) { S.settings.look = f.look.value; S.settings.lookSince = today(); } save(); render(); toast('Settings saved'); };
   $('#np').onclick = askNotify; $('#shapp').onclick = shareApp;
+  $('#sbk').onclick = backupNow; $('#sbki').onclick = backupInfo;
   if ($('#leave')) $('#leave').onclick = () => { if (!confirm('Stop sending updates to the owner? Your records stay on this phone.')) return; delete S.owner; delete S.me; save(); render(); toast('Driver link removed'); };
   $('#ics').onclick = () => downloadICS(reminders(true).filter(r => r.due));
   wireSecurityCard(el);
@@ -1209,8 +1508,9 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('MyGarage installed on your home screen'); render(); });
-function installBanner() {
-  if (isStandalone() || S.settings.hideInstall === today()) return '';
+function installBanner(welcome) {   // v5.3: one banner at a time; not during setup or on the first day
+  if (welcome || isStandalone() || S.settings.hideInstall === today() || !S.settings.firstVehicle || S.settings.firstVehicle === today()) return '';
+  if (!$('#upd').hidden || !navigator.onLine || (S.settings.hideInstallUntil && S.settings.hideInstallUntil > today())) return '';
   return `<div class="card noprint row" id="instcard" style="padding:10px 12px;gap:10px"><span class="rf3d">${ico('sparkle')}</span><div class="grow small"><b>Install MyGarage</b> <span class="muted">— opens like an app, works offline</span></div><button class="btn or sm" id="instbtn">Install</button><button class="btn ghost sm" id="instx" aria-label="Not now">✕</button></div>`;
 }
 function wireInstall(root) {
@@ -1219,7 +1519,7 @@ function wireInstall(root) {
     if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome !== 'accepted') toast('You can install it any time from here'); render(); return; }
     sheet(`<h2>📲 Install MyGarage</h2>${isIOS() ? `<ol style="padding-left:20px;line-height:1.8"><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with arrow)</li><li>Scroll and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>` : `<ol style="padding-left:20px;line-height:1.8"><li>Open this page in <b>Chrome</b> (not inside WhatsApp or Facebook)</li><li>Tap the <b>⋮</b> menu (top right or bottom right)</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li><li>Tap <b>Install</b></li></ol><p class="small muted">If the option is missing, reload the page once and try again.</p>`}<button class="btn or block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet);
   };
-  $('#instx', root).onclick = () => { S.settings.hideInstall = today(); save(); render(); };
+  $('#instx', root).onclick = () => { S.settings.hideInstall = today(); S.settings.hideInstallUntil = addDays(today(), 7); save(); render(); };
 }
 
 /* ---------- FAB & boot ---------- */
@@ -1227,6 +1527,7 @@ $('#fab').onclick = () => {
   if (nav.page === 'records') return openForm((REC_TABS.find(t => t[0] === (nav.sub || 'maint')) || REC_TABS[0])[2]);
   if (nav.page === 'more' && nav.sub === 'drivers') return openForm('driver', null, { vehicleId: curV() });
   if (nav.page === 'vehicles' && !nav.detail) return openForm('vehicle');
+  if (nav.page === 'wallet') return openForm('doc', null, curV() ? { vehicleId: curV() } : undefined);
   const vid = nav.page === 'vehicles' ? nav.detail : curV();
   sheet(`<h2>Add…</h2><div class="quick" style="grid-template-columns:repeat(3,1fr)">${[['fuel', '⛽', 'Fuel'], ['trip', '🛣️', 'Trip'], ['maint', '🔧', 'Service / repair'], ['doc', '📄', 'Insurance / licence'], ['expense', '💳', 'Expense'], ['driver', '🧑‍✈️', 'Driver'], ['fixdoc', '🧾', 'Robotik Fix doc'], ['incident', '🚨', 'Accident report'], ['check', '📋', "Driver's check"], ['odo', '🧮', 'Mileage'], ['vehicle', '🚗', 'Vehicle']].map(([k, i, l]) => `<button data-a="${k}"><b>${i}</b>${l}</button>`).join('')}</div>`, el => {
     $$('[data-a]', el).forEach(b => b.onclick = () => { const a = b.dataset.a; closeSheet(); if (a === 'odo') return odoPrompt(vid || S.vehicles[0].id); if (a === 'check') return checkForm({ vehicleId: vid }); if (a === 'incident') return incidentForm(null, { vehicleId: vid }); openForm(a, null, vid && a !== 'vehicle' ? { vehicleId: vid } : undefined); });
@@ -1239,7 +1540,15 @@ $('#brand').onclick = () => go('home');
 setTimeout(() => { try { fbFlush(); } catch (e) { } }, 3000);
 render();
 if (!SEC.st.locked) handleLinkHash(); window.addEventListener('hashchange', () => { if (!SEC.st.locked) handleLinkHash(); });
-if (!SEC.st.locked && S.vehicles.length && !/^#(join|imp|ack)=/.test(location.hash)) setTimeout(() => { if (!$('#scrim')) { popupReminders(false); deviceNotify(); } }, 900);
+if (!SEC.st.locked && S.vehicles.length && !/^#(join|imp|ack)=/.test(location.hash) && S.settings.firstVehicle !== today()) setTimeout(() => { if (!$('#scrim') && !$('.pview')) { popupReminders(false); deviceNotify(); } }, 900);
+/* v5.3 offline / back-online message */
+function netBanner() {
+  const b = $('#net'); if (!b) return;
+  if (navigator.onLine) { if (!b.hidden && b.dataset.st === 'off') { b.dataset.st = 'on'; b.className = 'netb on'; b.innerHTML = `${ico('cloud')}<span>Back online.${CLOUD.token ? ' Syncing now.' : ''}</span>`; setTimeout(() => { if (navigator.onLine) b.hidden = true; }, 3500); if (CLOUD.token) syncCloud(true); try { fbFlush(); } catch (e) { } } return; }
+  b.dataset.st = 'off'; b.className = 'netb off'; b.hidden = false;
+  b.innerHTML = `${ico('wifioff')}<span><b>You are offline.</b> Everything you add is saved on this phone.${CLOUD.token ? ' Cloud backup and messages to Robotik Fix go out when you are back online.' : ' WhatsApp, cloud and online services need a connection.'}</span>`;
+}
+window.addEventListener('online', () => { netBanner(); render(); }); window.addEventListener('offline', () => { netBanner(); render(); }); netBanner();
 if (CLOUD.token && !SEC.st.locked) syncCloud(true);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').then(reg => {
   const show = () => { if (reg.waiting && navigator.serviceWorker.controller) { $('#upd').hidden = false; $('#updgo').onclick = () => reg.waiting && reg.waiting.postMessage('SKIP_WAITING'); } };

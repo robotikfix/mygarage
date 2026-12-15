@@ -20,7 +20,7 @@ class G(http.server.SimpleHTTPRequestHandler):
         s.send_header('Content-Length', str(len(data))); s.end_headers(); return io.BytesIO(data)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), G); threading.Thread(target=srv.serve_forever, daemon=True).start()
 # size budget (gzip) for first open of the app
-FIRST = ['index.html', 'config.js', 'security.js', 'services.js', 'app.js', 'cloud.js', 'search.js', 'warnlights.js', 'logo-tile.png', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2']
+FIRST = ['index.html', 'config.js', 'security.js', 'services.js', 'datefield.js', 'app.js', 'cloud.js', 'search.js', 'warnlights.js', 'logo-tile.png', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2']
 def gz(f):
     b = open(os.path.join(ROOT, f), 'rb').read(); return len(gzip.compress(b)) if f.endswith(('.js', '.html')) else len(b)
 total = sum(gz(f) for f in FIRST); js = sum(gz(f) for f in FIRST if f.endswith('.js'))

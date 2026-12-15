@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const v={id:uid(),name:'My Camry',plate:'GWA 818 DZ',odo:120400,odoDate:today()};S.vehicles.push(v);S.drivers.push({id:uid(),name:'Musa',vehicleId:v.id});S.settings.lastPopup=today();save();go('svc','checks')}")
     pg.wait_for_timeout(600); pg.click('#ncheck'); pg.wait_for_timeout(300)
     pg.click('[data-k=jack][data-s=missing]'); pg.click('[data-k=firstaid][data-s=missing]'); pg.click('[data-k=tyres][data-s=faulty]')
-    pg.fill('[data-note=tyres]','rear left low'); pg.fill('#cf [name=extExpiry]','2026-11-30')
+    pg.fill('[data-note=tyres]','rear left low'); pg.fill('#cf .dfield:has([name=extExpiry]) .dtext','30/11/2026'); pg.keyboard.press('Tab')
     pg.screenshot(path='chk-form.png'); pg.click('#cf button.or'); pg.wait_for_timeout(500)
     pg.evaluate("closeSheet()"); pg.wait_for_timeout(900); pg.screenshot(path='chk-page.png', full_page=True)
     print(pg.evaluate("reminders().map(r=>r.title+'|'+r.level)"))

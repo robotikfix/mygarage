@@ -1,4 +1,22 @@
-# Robotik MyGarage v5.2.1 — security and beta release: status
+# Robotik MyGarage v5.3 — user-experience review: status
+
+| # | Area | Status | Where |
+|---|---|---|---|
+| 1 | Onboarding and first run | Implemented | `renderWelcome`, `setupSheet`, `setupCardHTML` |
+| 2 | Dates dd/mm/yyyy | Implemented (app, staff and provider pages) | `datefield.js` |
+| 3 | Data entry, validation, document view/replace | Implemented | `openForm`, `formChecks`, `fileFieldHTML`, `openAttachment` |
+| 4 | Empty states and discovery | Implemented | `discoverHTML`, setup card |
+| 5 | Mobile primary action and navigation | Implemented, one-hand reach to confirm on real phones | `render` (FAB), `index.html` |
+| 6 | Backup prominence and explanation | Implemented | `backupNow`, `backupInfo`, `backupRisk` |
+| 7 | Polish: banners, health score, search | Implemented | `installBanner`, `netBanner`, `vHealthParts` |
+| 8 | Accessibility and offline messaging | Implemented, TalkBack and VoiceOver to confirm | `sheet`, `datefield.js`, `#net` |
+| 9 | Trust: Robotik Fix value and privacy | Implemented, privacy text for DPO review | `fixAsk`, `privacy.html` |
+
+Details: `docs/UX_v5.3.md`. Tests: `simlab/ui/ux53.py` and `simlab/results/REPORT.md`.
+
+---
+
+## v5.2.1 — security and beta release: status
 
 | # | Correction | Status | Where |
 |---|---|---|---|

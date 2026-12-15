@@ -1,4 +1,4 @@
-# Robotik MyGarage v5.2.1 — private beta acceptance checklist
+# Robotik MyGarage v5.3 — private beta acceptance checklist
 
 Sign off every line on **staging** (`docs/STAGING.md`) before inviting testers. Repeat section A on production before the first invite.
 
@@ -78,6 +78,19 @@ Tick each box, and put the date and initials in Notes.
 | G3 | Paystack **test** card payment, refund (second staff member approves) and settlement import match the Paystack test dashboard | ⚪ | |
 | G4 | WhatsApp test template delivered; reply, STOP and delivery status recorded | ⚪ | |
 | G5 | Accessibility spot check with TalkBack (Android) and VoiceOver (iPhone) on Home, Add paper, PIN and Feedback | ⚪ | |
+
+## H. v5.3 user experience (real phones)
+| # | Check | SIMLAB | Notes |
+|---|---|---|---|
+| H1 | A new tester on a phone they have never used MyGarage on gets through About you → Vehicle → Setup checklist without help | ✅ (flow) / ⚪ (real person) | |
+| H2 | Dates: typing 15032027 on the Android and the iPhone number keyboard gives 15/03/2027. The calendar opens, and the right date is chosen with one thumb | ✅ / ⚪ | |
+| H3 | A phone set to English (US) still shows dd/mm/yyyy everywhere, including the staff and provider pages | ✅ | |
+| H4 | The + button can be reached one-handed on a large phone (6.5 inch or more), and nothing important is hidden under it | ✅ (position) / ⚪ (hand) | |
+| H5 | Health score: a new vehicle starts low, rises as papers and the service are added, and "How to raise it" opens the right form | ✅ | |
+| H6 | Back up now is on Home (when needed), in More and in Settings. The backup file restores on a second phone | ✅ / ⚪ (second phone) | |
+| H7 | Airplane mode: the offline notice appears, records still save, and "Back online" shows when the connection returns | ✅ / ⚪ | |
+| H8 | TalkBack (Android) and VoiceOver (iPhone): setup checklist, calendar, a form error and the document preview are read out sensibly | ⚪ | |
+| H9 | Robotik Fix: the WhatsApp message opens exactly as described in "What happens when you ask" | ✅ (text) / ⚪ (WhatsApp) | |
 
 ## Sign-off
 | Role | Name | Date | Signature |

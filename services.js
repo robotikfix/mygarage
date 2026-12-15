@@ -9,6 +9,7 @@ const P3 = { orange: ['#ffc56b', '#ff6a2b'], blue: ['#7cb4ff', '#2f5bea'], green
   cyan: ['#7eeefc', '#0891b2'], red: ['#ff8f8f', '#e11d48'], teal: ['#5eead4', '#0f766e'], indigo: ['#a5b4ff', '#4f46e5'], violet: ['#e0a8ff', '#9333ea'], slate: ['#b8c4d6', '#475569'],
   navy: ['#7d9de0', '#1F3864'], lime: ['#c7f36b', '#4d9a06'], yellow: ['#ffe97a', '#d99a00'] };
 const G3 = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', cloud: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8z"/>', wifioff: '<path d="M2 8.8a15 15 0 0 1 4.2-2.6M9.9 5.1A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 3.5-2M15.5 10.6a10 10 0 0 1 3.5 1.9M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/>', download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   car: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>',
   driver: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10h6M14.5 10h6M12 14.5V21"/>',
@@ -1239,7 +1240,7 @@ function wireSecurityCard(el) {
   $('#sadd', el).onclick = () => newProfile();
   $('#sfull', el).onclick = fullBackup;
   $('#srest', el).onclick = restoreBackup;
-  $('#squick', el).onclick = () => download('mygarage-records-' + today() + '.json', JSON.stringify({ format: 'mygarage-v3', saved: new Date().toISOString(), data: coreData() }, null, 1), 'application/json');
+  $('#squick', el).onclick = () => { download('mygarage-records-' + today() + '.json', JSON.stringify({ format: 'mygarage-v3', saved: new Date().toISOString(), data: coreData() }, null, 1), 'application/json'); S.settings.lastExport = today(); save(); };
   if ($('#slg', el)) $('#slg', el).onclick = () => { try { importLegacy(JSON.parse(localStorage.getItem(LEGACY))); } catch (e) { toast('Could not read earlier records'); } };
   $('#serase', el).onclick = async () => { if (prompt(`Type ERASE to delete the profile "${p.name}", its records, photos and files from this phone`) !== 'ERASE') return; signOut(); await SEC.eraseProfile(p.id); location.reload(); };
   $('#sall', el).onclick = async () => { if (prompt('Type ERASE ALL to delete every MyGarage profile, record, photo, file and cached app data on this phone') !== 'ERASE ALL') return; signOut(); await SEC.eraseEverything(); location.reload(); };
