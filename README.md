@@ -65,3 +65,6 @@ Upload everything to the GitHub Pages repository (robotikfix/mygarage). Phones t
 
 ## Database
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: use a **separate** MyGarage Supabase project. Run `sql/install.sql` on a new project, `sql/upgrade_v4.sql` on a v3.9 project, or `sql/upgrade_v4_1.sql` on a v4.0 project. Never put the service-role key in `config.js`.
+
+## Third-party icons
+Dashboard warning-light icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache License 2.0 (`icons/LICENSE-MaterialDesignIcons.txt`). A few signs with no open-source icon use Robotik Fix's own drawings.
