@@ -25,6 +25,12 @@ The Cloud tile gains **Complaints** and **Privacy** tabs.
 - **Test results:** [simlab/results/REPORT.md](simlab/results/REPORT.md). Run them again with `bash simlab/run_all.sh`.
 
 
+## v5.1 — Colour look and beta test
+
+- Two looks on the same short v5 layout: **Colour** (Robotik colours: each service group has its own colour, bright vehicle card, colourful header and reminder cards) and **Calm** (navy and grey).
+- Beta test: each phone is given one look at random (50/50) the first time it opens v5.1; anyone can switch in Account → Settings → Look.
+- SIMLAB adds a "looks" suite; Lighthouse 100/100/100 on Home in both looks.
+
 ## v5.0 — redesign
 
 - Calm, flat look: one accent colour (Robotik orange) for actions, navy for brand, Inter typeface, line icons; no 3D, gradients or heavy shadows; dark mode kept.

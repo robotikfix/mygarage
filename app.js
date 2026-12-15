@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.0';
+const VERSION = '5.1';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -469,7 +469,9 @@ function renderNav() {
   $('#belldot').hidden = !n; $('#belldot').textContent = n > 9 ? '9+' : n; $('#bell').setAttribute('aria-label', n ? `${n > 9 ? '9+' : n} reminders and tips` : 'Reminders and tips');
 }
 function render() {
+  if (!SEC.st.locked && S && S.settings && !S.settings.look) { S.settings.look = Math.random() < .5 ? 'colour' : 'calm'; S.settings.lookSince = today(); try { save(); } catch (e) { } }   // v5.1 beta test: half get Colour, half Calm; changeable in Settings
   document.body.classList.toggle('dark', S.settings.theme === 'dark');
+  document.body.classList.toggle('colour', (S.settings && S.settings.look) !== 'calm');
   const view = $('#view');
   if (SEC.st.locked) { $('#fab').hidden = true; $('#nav').innerHTML = ''; return renderLock(view); }
   renderNav();
@@ -545,13 +547,13 @@ function renderHome(view) {
   const top = urgent[0];
   const attn = top ? `<button class="attn ${top.level === 'overdue' ? 'bad' : ''}" id="allrem" type="button"><span class="rf3d ${top.level === 'overdue' ? 't-red' : ''}">${ico('alert')}</span><span class="grow"><b>${esc(top.title)} · ${esc(remWhen(top))}</b><span>${urgent.length > 1 ? '+' + plural(urgent.length - 1, 'more thing') + ' need attention' : esc(vname(top.vehicleId) === 'Unknown vehicle' ? 'Tap to see what to do' : vname(top.vehicleId))}</span></span><span class="go">View</span></button>`
     : `<button class="attn ok" id="allrem" type="button"><span class="rf3d">${ico('check')}</span><span class="grow"><b>Everything is up to date</b><span>${rem.length ? plural(rem.length, 'upcoming reminder') : 'No reminders due'}</span></span><span class="go">Reminders</span></button>`;
-  const QA = [['fuel', 'fuel', 'Log fuel'], ['book', 'wrench', 'Book service'], ['check', 'clip', 'Daily check'], ['sos', 'alert', 'Emergency']];
+  const QA = [['fuel', 'fuel', 'Log fuel', 'amber'], ['book', 'wrench', 'Book service', 'indigo'], ['check', 'clip', 'Daily check', 'green'], ['sos', 'alert', 'Emergency', 'red']];
   view.innerHTML = installBanner() + `
   <div class="hello"><small>${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small></div>
   <div class="vstrip ${vs.length > 1 ? 'multi' : ''}" id="vstrip">${vs.map((v, i) => vHeroHTML(v, i, vs.length)).join('')}</div>
   ${vs.length > 1 ? `<div class="dots" id="vdots">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
   ${attn}
-  <div class="qa">${QA.map(([k, g, l]) => `<button data-qa="${k}" type="button">${badge3d(g, '', '')}${l}</button>`).join('')}</div>
+  <div class="qa">${QA.map(([k, g, l, c]) => `<button data-qa="${k}" type="button">${badge3d(g, c, '')}${l}</button>`).join('')}</div>
   ${S.owner ? `<div class="card" style="margin-top:14px"><div class="row"><span class="rf3d">${ico('driver')}</span><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}
   <div class="sechead"><h2>Recent</h2><button class="link" id="allrec" type="button">See all</button></div>
   <div class="card list" id="recent" style="padding:2px 14px">${recentHTML(vid, 3) || empty('📒', 'No records yet. Tap Log fuel or Book service to start.')}</div>
@@ -886,7 +888,7 @@ function renderMore(view) {
   if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; const toAcct = ['settings', 'reports', 'reminders'].includes(sub); $('#back').innerHTML = toAcct ? '← Account' : '← Services'; $('#back').onclick = () => go(toAcct ? 'account' : 'more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
   if (/^g-/.test(sub || '')) return;
   const MOST = [['fuel', 'Log fuel'], ['renew', 'Renew vehicle papers'], ['fix', 'Ask or book Robotik Fix']];
-  view.innerHTML = `<h2>Services</h2><div class="cats">${SVC_GROUPS.map(g => { const n = svcGroupBadge(g); return `<button class="cat" data-g="${g[0]}" type="button">${badge3d(g[2], '', '')}<b>${esc(g[1])}</b><span class="d">${esc(g[3])}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`; }).join('')}</div>
+  view.innerHTML = `<h2>Services</h2><div class="cats">${SVC_GROUPS.map(g => { const n = svcGroupBadge(g); return `<button class="cat" data-g="${g[0]}" type="button" style="--t:${SVC_PAL[g[0]][1]};--b:${P3[SVC_PAL[g[0]][0]][1]}">${badge3d(g[2], SVC_PAL[g[0]][0], '')}<b>${esc(g[1])}</b><span class="d">${esc(g[3])}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`; }).join('')}</div>
   <h3>Most used</h3><div class="menu2">${MOST.map(([k, l]) => `<button data-tile="${k}" type="button"><span class="grow">${esc(l)}</span><span class="chev">›</span></button>`).join('')}</div>`;
   $$('.cat', view).forEach(c => c.onclick = () => go('more', 'g-' + c.dataset.g));
   $$('.menu2 [data-tile]', view).forEach(b => b.onclick = () => openTile(b.dataset.tile)); return;
@@ -1004,13 +1006,13 @@ function moreSettings(el) {
   el.innerHTML = `<h2>Settings & backup</h2>
   <div class="card"><form id="sf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}"></label><label class="f">Phone<input name="phone" type="tel" value="${esc(S.profile.phone)}"></label>
   <div class="grid2"><label class="f">Remind me (days before)<input name="rd" type="number" value="${esc(S.settings.remindDays)}"></label><label class="f">and (km before service)<input name="rk" type="number" value="${esc(S.settings.remindKm)}"></label></div>
-  <label class="chk"><input type="checkbox" name="dark" ${S.settings.theme === 'dark' ? 'checked' : ''}> Dark mode</label><button class="btn or block">Save settings</button></form></div>
+  <label class="f">Look<select name="look"><option value="colour" ${S.settings.look !== 'calm' ? 'selected' : ''}>Colourful</option><option value="calm" ${S.settings.look === 'calm' ? 'selected' : ''}>Calm (fewer colours)</option></select></label><label class="chk"><input type="checkbox" name="dark" ${S.settings.theme === 'dark' ? 'checked' : ''}> Dark mode</label><button class="btn or block">Save settings</button></form></div>
   <div class="card"><h3 style="margin-top:0">🤝 Share MyGarage</h3><p class="small muted">Send the app to friends, family or other car owners. Each person's records stay on their own phone.</p><button class="btn wa block" id="shapp">Share the app</button>${S.owner ? `<button class="btn ghost block" id="leave" style="margin-top:8px">Stop being ${esc(S.owner.name || 'the owner')}'s driver</button>` : ''}</div>
   <div class="card"><h3 style="margin-top:0">🔔 Notifications</h3><p class="small muted">Status: ${'Notification' in window ? Notification.permission : 'not supported'}. Install MyGarage on your home screen (browser menu → Add to Home screen) for the best experience.</p><div class="grid2"><button class="btn" id="np">Turn on</button><button class="btn ghost" id="ics">📅 All to calendar</button></div></div>
   ${securityCardHTML()}
   <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" width="480" height="398" style="max-width:180px;width:55%;height:auto"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
 </div>`;
-  $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; save(); render(); toast('Settings saved'); };
+  $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; if (f.look && f.look.value !== S.settings.look) { S.settings.look = f.look.value; S.settings.lookSince = today(); } save(); render(); toast('Settings saved'); };
   $('#np').onclick = askNotify; $('#shapp').onclick = shareApp;
   if ($('#leave')) $('#leave').onclick = () => { if (!confirm('Stop sending updates to the owner? Your records stay on this phone.')) return; delete S.owner; delete S.me; save(); render(); toast('Driver link removed'); };
   $('#ics').onclick = () => downloadICS(reminders(true).filter(r => r.due));

@@ -277,6 +277,52 @@ body.dark .qa button .rf3d.t-red,body.dark .tile .rf3d.big.t-red{background:#3a1
 .gallery img{width:100%;max-height:68vh;object-fit:contain;border-radius:12px;background:#000}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .chips button{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--ink)}
+/* v5.1 "Colour" look — same short layout, Robotik colour back: each group has its own colour, bright vehicle card, colourful header. (body.colour) */
+body.colour:not(.dark){background:#f6f4ff;background-image:radial-gradient(60% 40% at 0% 0%,#ffe8d6 0,rgba(255,232,214,0) 70%),radial-gradient(50% 35% at 100% 10%,#dbeafe 0,rgba(219,234,254,0) 70%),radial-gradient(55% 40% at 50% 100%,#ede4ff 0,rgba(237,228,255,0) 70%);background-attachment:fixed}
+body.colour header.top{background:linear-gradient(120deg,#1F3864 0%,#2d3fa3 55%,#6d2bd9 100%);color:#fff;border-radius:0 0 20px 20px}
+body.colour header.top h1 small{color:#fff;opacity:.75}
+body.colour header.top .logo{background:#fff}
+body.colour header.top select{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff}
+body.colour header.top select option{color:#101b27}
+body.colour header.top .iconbtn{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);color:#fff}
+body.colour main{padding-top:12px}
+body.colour .rf3d{background:linear-gradient(150deg,var(--a,#7d9de0),var(--b,#1F3864));color:#fff;border:0!important}
+body.colour .rf3d.t-red{background:linear-gradient(150deg,#ff8f8f,#e11d48)}
+body.colour .tile .rf3d.big,body.colour .qa button .rf3d,body.colour .cat .rf3d{background:linear-gradient(150deg,var(--a,#7d9de0),var(--b,#1F3864));color:#fff}
+body.colour .tile .rf3d.big.t-red,body.colour .qa button .rf3d.t-red{background:linear-gradient(150deg,#ff8f8f,#e11d48)}
+body.colour .tile .rf3d.big,body.colour .qa button .rf3d{box-shadow:0 8px 16px -10px var(--b,#1F3864)}
+body.colour .tile{font-weight:600}
+body.colour .vhero{background:linear-gradient(120deg,#ff8a3d,#ff5f6d 45%,#8b5cf6);box-shadow:0 14px 26px -16px rgba(255,95,109,.9)}
+body.colour .vhero .lbl,body.colour .vhero .st span,body.colour .vhero .hs small{color:rgba(255,255,255,.85)}
+body.colour .vhero .pl{color:#fff}
+body.colour .vhero .st div{background:rgba(255,255,255,.2)}
+body.colour .vhero .hs span{background:#9d2b62}body.colour .vhero .hs small{color:#fff}
+body.colour .vhero .st b.warn{color:#fff3c4}body.colour .vhero .st b.bad{color:#fff;text-decoration:underline}
+body.colour .dots i.on{background:#ff5f6d}
+body.colour:not(.dark) .attn:not(.ok){background:linear-gradient(120deg,#fff1dc,#ffe4cc);border-color:#ffc98f}
+body.colour:not(.dark) .attn.bad{background:linear-gradient(120deg,#ffe1e1,#ffd0d6);border-color:#ffadb8}
+body.colour .cat{border:0;background:linear-gradient(160deg,#fff 40%,var(--t,#eef2ff));box-shadow:0 10px 22px -16px var(--b,#1F3864)}
+body.colour .cat .rf3d{width:44px;height:44px;border-radius:14px}
+body.colour.dark .cat{background:var(--card)}
+body.colour .card,body.colour .menu2{border-color:transparent;box-shadow:0 10px 24px -18px rgba(45,40,120,.45)}
+body.colour .kpi{border:0;background:linear-gradient(150deg,#fff 0,var(--kt,#eef2ff) 100%)}
+body.colour .kpi:nth-child(4n+2){--kt:#d1fae5}body.colour .kpi:nth-child(4n+3){--kt:#ffedd5}body.colour .kpi:nth-child(4n){--kt:#ede9fe}
+body.colour.dark .kpi{background:var(--card)}
+body.colour .seg button.on,body.colour .chips button.on{background:linear-gradient(140deg,#6a5cff,#3b30c4);border-color:transparent;color:#fff}
+body.colour nav.bottom{border-radius:20px 20px 0 0;border-top:0;box-shadow:0 -10px 24px -16px rgba(45,40,120,.5)}
+body.colour nav.bottom button.on{color:#c2410c}
+body.colour.dark nav.bottom button.on{color:#ffb066}
+body.colour .btn:not(.ghost):not(.or):not(.wa):not(.red){background:linear-gradient(160deg,#3d5fd6,#1F3864)}
+body.colour .btn.or{background:linear-gradient(160deg,#ffb15c,#f2620f)}
+body.colour .applet.overdue{background:linear-gradient(135deg,#b3261e,#e5484d);color:#fff;border:0}
+body.colour .applet.soon{background:linear-gradient(135deg,#c26a00,#f2a30f);color:#fff;border:0}
+body.colour .applet.info{background:linear-gradient(135deg,#1d4f86,#2f7fd1);color:#fff;border:0}
+body.colour .applet .when,body.colour .applet .veh,body.colour .applet.overdue .when,body.colour .applet.soon .when{color:#fff;opacity:.92}
+body.colour .applet .acts button{background:rgba(255,255,255,.22);color:#fff}
+body.colour .applet .acts button:first-child{background:#fff;color:#101b27}
+body.colour .applet .rf3d{background:rgba(255,255,255,.22)}
+body.colour .list .item .ic{background:linear-gradient(150deg,#eef2ff,#e0e7ff);color:#3b30c4}
+body.colour .tgroup{color:#5b4bd6;text-transform:uppercase;letter-spacing:.5px;font-size:12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #upd[hidden]{display:none!important}
 .printonly{display:none}
@@ -300,12 +346,12 @@ body.dark .qa button .rf3d.t-red,body.dark .tile .rf3d.big.t-red{background:#3a1
 <main id="view"></main>
 <button class="fab" id="fab" aria-label="Add record">+</button>
 <nav class="bottom" id="nav"></nav>
-<script src="config.js?v=5.0"></script>
-<script src="security.js?v=5.0"></script>
-<script src="services.js?v=5.0"></script>
-<script src="app.js?v=5.0"></script>
-<script src="cloud.js?v=5.0"></script>
-<script src="search.js?v=5.0"></script>
-<script src="warnlights.js?v=5.0"></script>
+<script src="config.js?v=5.1"></script>
+<script src="security.js?v=5.1"></script>
+<script src="services.js?v=5.1"></script>
+<script src="app.js?v=5.1"></script>
+<script src="cloud.js?v=5.1"></script>
+<script src="search.js?v=5.1"></script>
+<script src="warnlights.js?v=5.1"></script>
 </body>
 </html>

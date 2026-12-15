@@ -52,8 +52,8 @@ const G3 = {
   towing: '<path d="M2 17h11V9H6l-4 4z"/><path d="M13 13h4l4-6M21 7v4"/><circle cx="6" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/>'
 };
 function badge3d(glyph, pal, cls) {   // v5: flat line icon on a soft tile (class name kept for compatibility)
-  const g = G3[glyph] || G3.sparkle, red = ['alert', 'crash', 'towing'].includes(glyph);
-  return `<span class="rf3d ${red ? 't-red ' : ''}${cls || ''}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`;
+  const g = G3[glyph] || G3.sparkle, red = ['alert', 'crash', 'towing'].includes(glyph), [a, b] = P3[pal] || P3.navy;   // colours are used by the v5.1 Colour look only
+  return `<span class="rf3d ${red ? 't-red ' : ''}${cls || ''}" style="--a:${a};--b:${b}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`;
 }
 const TILE_GROUPS = [
   ['My vehicles', [
@@ -82,6 +82,7 @@ const SVC_GROUPS = [
   ['emergency', 'Emergency', 'alert', 'Roadside help, accidents, road info, garages', ['roadside', 'incidents', 'info', 'finder']],
   ['fix', 'Robotik Fix & parts', 'cart', 'Ask Robotik Fix, parts, orders, bookings', ['fix', 'parts', 'orders', 'hub']]
 ];
+const SVC_PAL = { maintenance: ['indigo', '#e0e7ff'], papers: ['green', '#d1fae5'], costs: ['amber', '#fff1c7'], drivers: ['violet', '#f3e8ff'], emergency: ['red', '#ffe4e6'], fix: ['orange', '#ffedd5'] };
 const svcGroupItems = g => { const placed = new Set(SVC_GROUPS.flatMap(x => x[4]).concat(['settings'])); const extra = g[0] === 'maintenance' ? Object.keys(TILE).filter(k => !placed.has(k)) : []; return g[4].concat(extra).filter(k => TILE[k]); };
 const svcGroupBadge = g => Math.max(0, ...svcGroupItems(g).map(tileBadge));   // largest, so shared counts (papers in two places) are not added twice
 const HOME_TILES = ['incidents', 'checks', 'fuel', 'trips', 'maint', 'fix', 'docs', 'roadside', 'tyres', 'wallet', 'scan', 'intel', 'drivers'];

@@ -1,0 +1,9 @@
+assigned ['calm', False]
+assign_ok True
+split_about_half True
+colour_picks_of_2000 962
+colour_class True
+calm_class True
+settings_switch True
+persists_reload True
+NO ERRORS
