@@ -166,7 +166,9 @@ export async function notifyCron(req: Request, d: Deps) {
   const queued = await call(d.service, 'mg_queue_expiry_reminders');
   const licences_expired = await call(d.service, 'mg_expire_licences');
   const retention = await call(d.service, 'mg_apply_retention');
-  return json({ queued, licences_expired, retention });
+  let feedback_purged = 0;   // v5.2: closed beta reports past retention (function exists once 20_beta_feedback.sql is installed)
+  try { feedback_purged = (await call(d.service, 'mg_feedback_purge')) ?? 0; } catch (_e) { feedback_purged = 0; }
+  return json({ queued, licences_expired, retention, feedback_purged });
 }
 
 // privacy-worker (cron, every 10 min): removes files and anonymises logins queued by approved erasures / retention

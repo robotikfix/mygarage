@@ -18,13 +18,14 @@ async function boot() {
   if (has('support')) T.push(['care', 'Complaints & reviews']);
   if (has('privacy') || has('admin')) T.push(['priv', 'Privacy & incidents'], ['reg', 'Audit']);
   else if (A.staff) T.push(['inc', 'Report incident']);
+  if (has('support') || has('operations') || has('admin')) T.push(['fb', 'Beta feedback']);
   if (has('admin')) T.push(['staff', 'Staff & roles']);
   if (has('operations') || has('admin')) T.push(['wa', 'WhatsApp']);
   if (A.rider) T.push(['ride', 'My deliveries']);
   A.tab = T.some(t => t[0] === A.tab) ? A.tab : T[0][0];
   app.innerHTML = `<div class="small muted" style="margin-bottom:8px">Your roles: ${esc(A.roles.join(', ') || 'rider')}</div><div class="tabs" id="tb"></div><div id="body"></div>`;
   const pick = k => { A.tab = k; tabs($('#tb'), T, k, pick); const b = $('#body'); b.innerHTML = '<p class="muted">Loading…</p>';
-    ({ home, appr, ren, disp, prov, ins, pay, fin, book, care, priv, reg, inc, staff, wa, ride })[k](b).catch(e => b.innerHTML = `<div class="card">⚠️ ${esc(e.message)}</div>`); };
+    ({ home, appr, ren, disp, prov, ins, pay, fin, book, care, priv, reg, inc, staff, wa, ride, fb })[k](b).catch(e => b.innerHTML = `<div class="card">⚠️ ${esc(e.message)}</div>`); };
   pick(A.tab);
 }
 const st = (s, good, bad) => chip(s, good.includes(s) ? 'green' : bad.includes(s) ? 'red' : 'amber');
@@ -167,6 +168,22 @@ const INCIDENT_FORM = `<form id="incf"><h3 style="margin-top:0">Report a securit
   <div class="row"><input name="c" placeholder="Data categories (names, phones…)"><input name="n" type="number" min="0" placeholder="People affected"><input name="w" type="datetime-local" title="When detected"></div><button class="or">Report</button></form>`;
 const wireIncident = (el, after) => $('#incf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
   try { await rpc('mg_incident_report', { p_title: f.t.value, p_description: f.d.value, p_severity: f.s.value, p_personal: f.p.checked, p_categories: f.c.value || null, p_affected: f.n.value ? Number(f.n.value) : null, p_detected: f.w.value ? new Date(f.w.value).toISOString() : null }); toast('Incident reported to the privacy team'); after(); } catch (x) { toast(x.message); } };
+async function fb(el, filter) {   // v5.2 beta feedback triage (support / operations / admin)
+  filter = filter || 'open';
+  const q = filter === 'open' ? '&status=in.(new,triaged,in_progress)' : filter === 'all' ? '' : '&status=eq.' + filter;
+  const [rows, sum] = await Promise.all([rest('mg_feedback?select=*&order=created_at.desc&limit=300' + q), rest('mg_feedback_summary?select=*')]);
+  const cnt = k => (sum || []).filter(x => x.kind === k).reduce((a, x) => a + x.reports, 0);
+  const SEV = { critical: 'red', high: 'red', medium: 'amber', low: 'grey' };
+  el.innerHTML = `<div class="kpi"><div>Bugs<b>${cnt('bug')}</b></div><div>Ideas<b>${cnt('idea')}</b></div><div>Hard to use<b>${cnt('design')}</b></div><div>Praise<b>${cnt('praise')}</b></div><div>Open<b>${(sum || []).filter(x => ['new', 'triaged', 'in_progress'].includes(x.status)).reduce((a, x) => a + x.reports, 0)}</b></div></div>
+  <div class="tabs" id="fbt">${[['open', 'Open'], ['new', 'New'], ['fixed', 'Fixed'], ['all', 'All']].map(([k, l]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${l}</button>`).join('')}</div>
+  ${(rows || []).length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Kind</th><th>Where</th><th>Report</th><th>Device</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(r.kind)}${r.severity ? ' ' + chip(r.severity, SEV[r.severity]) : ''}</td><td>${esc(r.location || '')}</td><td style="max-width:360px;white-space:pre-wrap">${esc(r.body)}${r.contact ? `<div class="small muted">Contact: ${esc(r.contact)}</div>` : ''}${r.staff_note ? `<div class="small">Note: ${esc(r.staff_note)}</div>` : ''}</td><td class="small muted">v${esc(r.app_version || '?')} · ${esc((r.device && r.device.viewport) || '')} · ${esc((r.device && r.device.look) || '')}${r.device && r.device.error ? `<div style="color:var(--red)">${esc(r.device.error)}</div>` : ''}</td><td>${chip(r.status.replace('_', ' '), r.status === 'fixed' ? 'green' : r.status === 'new' ? 'amber' : 'grey')}${r.priority ? ' ' + esc(r.priority.toUpperCase()) : ''}</td><td><button class="sm" data-fu="${r.id}">Update</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card muted">No reports here.</div>'}`;
+  $$('#fbt [data-f]', el).forEach(b => b.onclick = () => fb(el, b.dataset.f));
+  $$('[data-fu]', el).forEach(b => b.onclick = async () => {
+    const st = prompt('Status: new, triaged, in_progress, fixed, wont_fix, duplicate', 'triaged'); if (!st) return;
+    const pr = prompt('Priority p1–p4 (blank to keep)', '') || null, note = prompt('Note for the team (blank to keep)', '') || null;
+    try { await rpc('mg_feedback_update', { p_id: b.dataset.fu, p_status: st.trim(), p_priority: pr, p_assignee: null, p_note: note }); fb(el, filter); } catch (e) { alert(e.message); }
+  });
+}
 async function inc(el) { el.innerHTML = `<div class="card">${INCIDENT_FORM}</div>`; wireIncident(el, () => inc(el)); }
 async function priv(el) {
   const [d, i, rp, q] = await Promise.all([rest('mg_dsr?select=*&order=created_at.desc&limit=100'), rest('mg_incident_deadlines?select=*&order=detected_at.desc'), rest('mg_retention_policies?select=*&order=entity'), rest('mg_privacy_queue?select=kind,bucket,status,reason,queued_at&order=id.desc&limit=30')]);

@@ -8,13 +8,13 @@
 2_replay => ✅ Already added  This update from Musa I
 8_after_receipt => [0, 0, 'acked']
 3_wallet_file_has_plaintext => False
-3_wallet_saved => {'ver': 1, 'exp': 1797502991378, 'iat': 1797330191378, 'count': 1}
+3_wallet_saved => {'ver': 1, 'exp': 1797506645347, 'iat': 1797333845347, 'count': 1}
 3_wallet_imgs => 1
 2_after_revoke => ⚠️ Update not added  This link is not from a driver or owner linked on this phon
 2_expired_invite => ⚠️ Invite not valid  This invite has expired. Ask the owner 
 1_storage_encrypted => True
 1_idb_encrypted => True
-1_locked_view => 🔒 My garage  This profile is locked and 
+1_locked_view => ROBOTIK MyGarage My garage  This profile
 1_wrong_pin => Wrong PIN
 1_unlocked => [1, 1, True]
 4_backup_encrypted => True

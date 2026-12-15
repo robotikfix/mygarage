@@ -1,0 +1,10 @@
+PASS small Android 320x640: 22 screens
+PASS Android 360x780: 22 screens
+PASS iPhone 390x844: 22 screens
+PASS large phone 430x932: 22 screens
+PASS tablet portrait 768x1024: 22 screens
+PASS tablet landscape 1024x768: 22 screens
+PASS laptop 1280x800: 22 screens
+PASS desktop 1440x900: 22 screens
+RESPONSIVE: 8 sizes x 22 screens checked
+NO ERRORS

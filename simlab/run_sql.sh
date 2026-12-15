@@ -20,4 +20,5 @@ run() { # $1 label, rest = files
 }
 run "path A: fresh install (install.sql)" sql/install.sql
 run "path B: v3.9 → v4.1 upgrade (01–05 then upgrade_v4.sql)" sql/01_cloud.sql sql/02_workshop.sql sql/03_ai.sql sql/04_partners_storage.sql sql/05_connect.sql sql/upgrade_v4.sql
-run "path C: v4.0 → v4.1 upgrade (01–14 then upgrade_v4_1.sql)" sql/0[1-9]_*.sql sql/1[0-4]_*.sql sql/upgrade_v4_1.sql
+run "path C: v4.0 → v5.2 upgrade (01–14 then upgrade_v4_1.sql)" sql/0[1-9]_*.sql sql/1[0-4]_*.sql sql/upgrade_v4_1.sql
+run "path D: v4.1 → v5.2 upgrade (01–19 then upgrade_v5_2.sql)" sql/0[1-9]_*.sql sql/1[0-9]_*.sql sql/upgrade_v5_2.sql

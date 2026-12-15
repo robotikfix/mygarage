@@ -277,6 +277,147 @@ body.dark .qa button .rf3d.t-red,body.dark .tile .rf3d.big.t-red{background:#3a1
 .gallery img{width:100%;max-height:68vh;object-fit:contain;border-radius:12px;background:#000}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .chips button{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--ink)}
+/* ===== v5.2 design system (restrained look) — tokens from the reviewer's palette, contrast-checked =====
+   navy #142C45 (brand, hero) · teal #16877C (brand accent, icons/fills) · teal-700 #0F766E (text, buttons: 5.2:1 on bg)
+   background #F8FAFC · secondary #64748B (4.6:1) · critical #DC2626 · warning #B45309 */
+:root{--navy:#142c45;--navy2:#1e3a5f;--accent:#0f766e;--accent-ui:#16877c;--bg:#f8fafc;--card:#fff;--ink:#0f172a;--muted:#556275;--line:#e2e8f0;--tint:#eef2f6;--red:#dc2626;--redbg:#fef2f2;--amber:#b45309;--amberbg:#fffbeb;--green:#047857;--greenbg:#ecfdf5;--blue:#1d4ed8;--bluebg:#eff6ff;--orange-ink:#0f766e;--focus:#2563eb;--r:16px}
+body.dark{--navy:#e2e8f0;--navy2:#cbd5e1;--accent:#2dd4bf;--accent-ui:#2dd4bf;--bg:#0b1220;--card:#111a2b;--ink:#e2e8f0;--muted:#94a3b8;--line:#1f2b3e;--tint:#172338;--redbg:#3a1414;--amberbg:#33260b;--greenbg:#0c2a20;--bluebg:#12223f;--orange-ink:#2dd4bf}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+body.dark :focus-visible{outline-color:#93c5fd}
+.btn.or{background:var(--accent);color:#fff}
+body.dark .btn.or{color:#0b1220}
+.fab{background:var(--accent);color:#fff}
+.iconbtn .dot,.tile .badge,.cat .badge{background:var(--red);color:#fff}
+nav.bottom button.on{color:var(--accent)}
+.link,.attn .go{color:var(--accent)}
+/* header: wordmark like the reference */
+header.top{background:var(--bg)}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;min-height:44px}
+.brand img{width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid var(--line)}
+.wm{display:flex;flex-direction:column;line-height:1.05;text-align:left}
+.wm b{font-size:13px;font-weight:700;letter-spacing:.18em;color:var(--navy)}
+.wm span{font-size:17px;font-weight:600;color:var(--accent);letter-spacing:-.2px}
+.wm.big{align-items:center;margin-top:12px}.wm.big b{font-size:15px}.wm.big span{font-size:22px}
+.iconbtn.avatar{border-radius:50%;background:var(--tint);border-color:transparent}
+/* home */
+.hello small{font-size:14px;color:var(--muted)}
+.sechead{margin:18px 0 10px}
+.sechead h2,.h2s{font-size:17px;font-weight:700;letter-spacing:-.2px;margin:0}
+.h2s{margin:20px 0 10px}
+.link{min-height:44px;display:inline-flex;align-items:center;gap:4px}
+.vhero{background:var(--navy);gap:16px;padding:18px}
+body.dark .vhero{background:#18263d}
+.vhero .vtop{display:flex;gap:12px;align-items:center}
+.vhero .vtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.vhero .lbl{color:#cbd5e1;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+.vhero .nm{font-size:22px}
+.vhero .pl{color:#cbd5e1;letter-spacing:0;font-size:14px}
+.vpic{width:112px;height:84px;flex:none;border-radius:14px;background:rgba(255,255,255,.08);display:grid;place-items:center;overflow:hidden;color:#cbd5e1}
+.vpic svg{width:46px;height:46px}.vpic img{width:100%;height:100%;object-fit:cover}
+.vstat{display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.14);padding-top:14px}
+.vstat .hs{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.vstat .hs span{width:32px;height:32px;border-radius:50%;background:var(--navy);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff}
+body.dark .vstat .hs span{background:#18263d}
+.vstat .grow{display:flex;flex-direction:column;min-width:0}
+.vstat b{font-size:14.5px;font-weight:600;color:#fff}.vstat b.warn{color:#fcd34d}.vstat b.bad{color:#fca5a5}
+.vstat small{font-size:12px;color:#cbd5e1}
+.vstat>svg{width:22px;height:22px;color:#5eead4;flex:none}
+.stats2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:2px;cursor:pointer;min-width:0}
+.stat span{font-size:13px;color:var(--muted)}
+.stat b{font-size:22px;font-weight:700;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b.acc{color:var(--accent)}.stat b.bad{color:var(--red)}
+.stat small{font-size:12px;color:var(--muted)}
+.alist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.arow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:56px}
+.alist>.arow:last-child,.alist>.aacts:last-child{border-bottom:0}
+.arow .aic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--tint);color:var(--navy)}
+body.dark .arow .aic{color:#cbd5e1}
+.arow .aic svg{width:20px;height:20px}
+.arow.overdue .aic{background:var(--redbg);color:var(--red)}.arow.soon .aic{background:var(--amberbg);color:var(--amber)}.arow.ok .aic{background:var(--greenbg);color:var(--green)}
+.arow .grow{display:flex;flex-direction:column;min-width:0}
+.arow b{font-weight:600;font-size:15px}
+.arow .grow>span{font-size:13px;color:var(--muted)}
+.arow .chev,.menu2 .chev{color:var(--muted);font-size:20px}
+.tag{font-style:normal;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--tint);color:var(--muted);white-space:nowrap}
+.tag.bad{background:#fef2f2;color:#b91c1c}.tag.warn{background:#fffbeb;color:#92400e}.tag.ok{background:#ecfdf5;color:#047857}
+body.dark .tag.bad{background:#3a1414;color:#fca5a5}body.dark .tag.warn{background:#33260b;color:#fcd34d}body.dark .tag.ok{background:#0c2a20;color:#6ee7b7}
+.chip.c-red{background:#fef2f2;color:#b91c1c}.chip.c-amber{background:#fffbeb;color:#92400e}.chip.c-green{background:#ecfdf5;color:#047857}.chip.c-blue{background:#eff6ff;color:#1d4ed8}.chip.c-grey{background:#f1f5f9;color:#475569}
+body.dark .chip.c-red{background:#3a1414;color:#fca5a5}body.dark .chip.c-amber{background:#33260b;color:#fcd34d}body.dark .chip.c-green{background:#0c2a20;color:#6ee7b7}body.dark .chip.c-blue{background:#12223f;color:#93c5fd}body.dark .chip.c-grey{background:#1f2b3e;color:#cbd5e1}
+.btn.wa{background:#15803d}
+body.dark .btn:not(.or):not(.wa):not(.red):not(.ghost),body.dark .seg button.on,body.dark .chips button.on{color:#0b1220}
+.fixhero,.hero{background:#142c45!important;color:#fff}
+.wsum .grow span{color:var(--ink)}
+body.dark{--red:#f87171}
+.iconbtn .dot,.tile .badge,.cat .badge,nav.bottom button .nb{background:#dc2626!important;color:#fff!important}
+body.dark .fixhero .btn:not(.or):not(.wa):not(.red):not(.ghost){color:#fff}
+body.dark button.chip{background:#1f2b3e;color:#e2e8f0}
+
+details summary{min-height:24px;padding:4px 0;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.aacts{display:flex;gap:8px;padding:0 14px 12px 62px;border-bottom:1px solid var(--line)}
+.qa{margin-top:0}
+.qa button .rf3d{background:var(--tint);border:0;color:var(--navy)}
+body.dark .qa button .rf3d{color:#cbd5e1}
+.qa button{min-height:44px}
+/* wallet */
+.wsum{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;background:var(--greenbg);color:var(--ink);margin-bottom:6px}
+.wsum.warn{background:var(--amberbg)}.wsum.bad{background:var(--redbg)}
+.wsum .grow{display:flex;flex-direction:column}.wsum .grow span{font-size:13px;color:var(--muted)}
+.drow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:52px}
+.menu2>.drow:last-child{border-bottom:0}
+.drow .grow span{display:block;font-size:12.5px;color:var(--muted)}
+.menu2 button.sel{background:var(--tint)}
+.menu2 button svg:last-child:not(.rf3d svg){width:20px;height:20px;color:var(--accent)}
+.vimg.sm{width:40px;height:40px;border-radius:10px}
+.prof{width:100%;gap:12px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.prof .grow{display:flex;flex-direction:column}
+/* nav: 5 tabs; Wallet badge */
+nav.bottom button{position:relative;min-height:52px}
+nav.bottom button .nb{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10px;font-style:normal;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/* welcome / onboarding */
+.welcome{max-width:520px;margin:0 auto}
+.wlogo{display:flex;justify-content:center;margin:6px 0 4px}.wlogo img{width:150px;height:auto}
+.welcome h1{font-size:28px;font-weight:700;letter-spacing:-.6px;text-align:center;margin:8px 0 6px}
+.welcome .lead{text-align:center;color:var(--muted);margin:0 0 16px}
+.wfeat{list-style:none;padding:0;margin:0 0 16px;display:flex;flex-direction:column;gap:10px}
+.wfeat li{display:flex;gap:12px;align-items:center;font-size:14.5px}
+.welcome h3{margin-top:22px}
+/* forms */
+label.f{color:var(--ink);font-weight:500;font-size:13px}
+label.f input,label.f select,label.f textarea{border:1px solid #cbd5e1;border-radius:12px;background:var(--card);min-height:46px}
+body.dark label.f input,body.dark label.f select,body.dark label.f textarea{border-color:#334155}
+label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,118,110,.18)}
+.segf{border:0;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.segf legend{margin-bottom:6px}
+.segf label{display:block}.segf input{position:absolute;opacity:0;width:1px;height:1px}
+.segf span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:8px;border:1px solid #cbd5e1;border-radius:12px;font-size:13.5px;font-weight:500;cursor:pointer}
+.segf input:checked+span{border-color:var(--accent);background:rgba(15,118,110,.08);color:var(--accent);font-weight:600}
+.segf input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.sheet h2{font-size:20px}
+.sheet{border-radius:24px 24px 0 0}
+/* subtle functional motion */
+.vhero,.stat,.arow,.cat,.menu2 button,.btn{transition:transform .12s ease,background-color .15s ease}
+.vhero:active,.stat:active,.cat:active{transform:scale(.985)}
+/* tablet & desktop: side rail instead of bottom bar */
+@media(min-width:900px){
+  body{padding-bottom:0;padding-left:232px}
+  nav.bottom{top:0;bottom:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;gap:4px;padding:88px 12px 20px;border-top:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none}
+  nav.bottom button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14.5px;padding:10px 14px;border-radius:12px}
+  nav.bottom button.on{background:var(--tint)}
+  nav.bottom button .nb{position:static;margin-left:auto}
+  header.top{position:fixed;left:0;right:0;top:0;z-index:40}
+  main{max-width:1080px;padding:84px 32px 32px}
+  .vstrip{margin:0;padding:0}
+  .vstrip.multi .vhero{flex-basis:calc(50% - 5px)}
+  .stats2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vstrip.multi+.dots{display:none}
+  .fab{bottom:28px;right:28px}
+  .toast{bottom:28px}
+  .scrim{align-items:center}
+}
+@media(min-width:1200px){.homegrid{display:grid;grid-template-columns:1.2fr 1fr;gap:24px}}
 /* v5.1 "Colour" look — same short layout, Robotik colour back: each group has its own colour, bright vehicle card, colourful header. (body.colour) */
 body.colour:not(.dark){background:#f6f4ff;background-image:radial-gradient(60% 40% at 0% 0%,#ffe8d6 0,rgba(255,232,214,0) 70%),radial-gradient(50% 35% at 100% 10%,#dbeafe 0,rgba(219,234,254,0) 70%),radial-gradient(55% 40% at 50% 100%,#ede4ff 0,rgba(237,228,255,0) 70%);background-attachment:fixed}
 body.colour header.top{background:linear-gradient(120deg,#1F3864 0%,#2d3fa3 55%,#6d2bd9 100%);color:#fff;border-radius:0 0 20px 20px}
@@ -313,7 +454,13 @@ body.colour nav.bottom{border-radius:20px 20px 0 0;border-top:0;box-shadow:0 -10
 body.colour nav.bottom button.on{color:#c2410c}
 body.colour.dark nav.bottom button.on{color:#ffb066}
 body.colour .btn:not(.ghost):not(.or):not(.wa):not(.red){background:linear-gradient(160deg,#3d5fd6,#1F3864)}
-body.colour .btn.or{background:linear-gradient(160deg,#ffb15c,#f2620f)}
+body.colour .btn.or{background:linear-gradient(160deg,#ffb15c,#f2620f);color:#101b27}
+body.colour .fab{background:#f27a1a;color:#101b27}body.colour .link{color:#b4530f}body.colour.dark .link{color:#ffb066}
+body.colour .wm b{color:#fff}body.colour .wm span{color:#ffd0a8}body.colour .brand img{border-color:transparent}
+body.colour .vhero .vstat{border-top-color:rgba(255,255,255,.3)}body.colour .vstat .hs span{background:#9d2b62}body.colour .vstat small,body.colour .vhero .lbl,body.colour .vhero .pl,body.colour .vstat b,body.colour .vstat b.warn,body.colour .vstat b.bad,body.colour .vstat>svg{color:#fff}body.colour .vpic{background:rgba(255,255,255,.2);color:#fff}
+body.colour .stat{border:0;box-shadow:0 10px 24px -18px rgba(45,40,120,.45)}body.colour .alist{border-color:transparent;box-shadow:0 10px 24px -18px rgba(45,40,120,.45)}
+body.colour .qa button .rf3d{background:linear-gradient(150deg,var(--a),var(--b));color:#fff}
+body.colour .wm.big b{color:var(--ink)}body.colour .wm.big span{color:#c2410c}
 body.colour .applet.overdue{background:linear-gradient(135deg,#b3261e,#e5484d);color:#fff;border:0}
 body.colour .applet.soon{background:linear-gradient(135deg,#c26a00,#f2a30f);color:#fff;border:0}
 body.colour .applet.info{background:linear-gradient(135deg,#1d4f86,#2f7fd1);color:#fff;border:0}
@@ -336,22 +483,22 @@ body.colour .tgroup{color:#5b4bd6;text-transform:uppercase;letter-spacing:.5px;f
 </head>
 <body>
 <header class="top">
-  <div class="logo"><img src="logo-tile.png" alt="Robotik Fix" width="36" height="36"></div>
-  <h1>MyGarage<small>by Robotik Fix</small></h1>
+  <button class="brand" id="brand" type="button"><img src="logo-tile.png" alt="" width="34" height="34"><span class="wm"><b>ROBOTIK</b><span>MyGarage</span></span></button>
   <div class="sp"></div>
-  <select id="vsel" aria-label="Choose vehicle"></select>
-  <button class="iconbtn" id="bell" aria-label="Reminders and tips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot" id="belldot" hidden></span></button>
+  <select id="vsel" aria-label="Choose vehicle" hidden></select>
+  <button class="iconbtn" id="bell" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot" id="belldot" hidden></span></button>
+  <button class="iconbtn avatar" id="me" aria-label="More and account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
 </header>
 <div id="upd" class="noprint" hidden style="position:sticky;top:64px;z-index:19;margin:8px 14px 0;background:var(--navy);color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center"><span style="flex:1">A new version of MyGarage is ready.</span><button class="btn or sm" id="updgo">Update now</button></div>
 <main id="view"></main>
 <button class="fab" id="fab" aria-label="Add record">+</button>
 <nav class="bottom" id="nav"></nav>
-<script src="config.js?v=5.1"></script>
-<script src="security.js?v=5.1"></script>
-<script src="services.js?v=5.1"></script>
-<script src="app.js?v=5.1"></script>
-<script src="cloud.js?v=5.1"></script>
-<script src="search.js?v=5.1"></script>
-<script src="warnlights.js?v=5.1"></script>
+<script src="config.js?v=5.2"></script>
+<script src="security.js?v=5.2"></script>
+<script src="services.js?v=5.2"></script>
+<script src="app.js?v=5.2"></script>
+<script src="cloud.js?v=5.2"></script>
+<script src="search.js?v=5.2"></script>
+<script src="warnlights.js?v=5.2"></script>
 </body>
 </html>

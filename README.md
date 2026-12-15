@@ -25,6 +25,21 @@ The Cloud tile gains **Complaints** and **Privacy** tabs.
 - **Test results:** [simlab/results/REPORT.md](simlab/results/REPORT.md). Run them again with `bash simlab/run_all.sh`.
 
 
+## v5.2 — UI/UX transformation (private beta)
+
+- **Five sections:** Home · Vehicles · Wallet · Services · More (side rail on tablets and desktops).
+- **Vehicle-first Home** (after the reviewer's reference):
+  - vehicle card with photo, health score and status;
+  - "Switch vehicle";
+  - documents and spending cards;
+  - up to 3 items that need attention;
+  - quick actions: Log fuel, Expense, Book service, Scan.
+- **Wallet:** every paper per vehicle (valid, expiring or expired) plus checkpoint wallet, renewals, compliance, driver documents, glovebox and scanning.
+- **Restrained design system:** navy `#142C45` and teal, contrast-corrected for WCAG 2.2 AA; Inter; outline icons. The Colour look stays as the 50/50 beta alternative. Light and dark modes.
+- **Notification centre**, redesigned onboarding, login and account pages, and the same design language on the portal, provider and control-centre pages.
+- **Beta Feedback & Bug Reporting:** in the app, plus `sql/20_beta_feedback.sql` and triage in the control centre.
+- **SIMLAB adds accessibility, responsive, navigation and performance suites.** See `docs/DESIGN.md`, `docs/BETA.md`, `docs/STATUS.md` and `simlab/results/REPORT.md`.
+
 ## v5.1 — Colour look and beta test
 
 - Two looks on the same short v5 layout: **Colour** (Robotik colours: each service group has its own colour, bright vehicle card, colourful header and reminder cards) and **Calm** (navy and grey).

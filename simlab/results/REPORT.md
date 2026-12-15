@@ -1,16 +1,164 @@
-# SIMLAB results — Robotik MyGarage v5.1
+# SIMLAB results — Robotik MyGarage v5.2
 
-Run: 2026-12-15 11:24 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-15 12:28 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install | 142 passed, 0 failed |
-| 1. Database — v3.9 → v4.1 upgrade | 142 passed, 0 failed |
-| 1. Database — v4.0 → v4.1 upgrade | 142 passed, 0 failed |
+| 1. Database — fresh install | 154 passed, 0 failed |
+| 1. Database — v3.9 → v5.2 upgrade | 154 passed, 0 failed |
+| 1. Database — v4.0 → v5.2 upgrade | 154 passed, 0 failed |
+| 1. Database — v4.1 → v5.2 upgrade | 154 passed, 0 failed |
 | 2. Concurrency (parallel sessions) | 8 passed, 0 failed |
 | 3. Edge functions (Deno) | 22 passed, 0 failed |
-| 4. End-to-end (browsers + DB + functions) | 74 passed, 0 failed |
+| 4. End-to-end (browsers + DB + functions) | 76 passed, 0 failed |
 | 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
+| 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
+| 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
+| 6. Navigation | 22 of 22 checks passed |
+| 6. Performance (Lighthouse + size budget) | all targets met |
+
+## Performance
+
+- PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
+- PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
+- PASS First-run welcome: performance 97, accessibility 100, best practices 100 (largest paint 2.6 s, layout shift 0.007)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
+- PASS first open downloads 243 KB (JavaScript 132 KB gzip) — budget 400 KB
+
+## Responsive
+
+- PASS small Android 320x640: 22 screens
+- PASS Android 360x780: 22 screens
+- PASS iPhone 390x844: 22 screens
+- PASS large phone 430x932: 22 screens
+- PASS tablet portrait 768x1024: 22 screens
+- PASS tablet landscape 1024x768: 22 screens
+- PASS laptop 1280x800: 22 screens
+- PASS desktop 1440x900: 22 screens
+
+## Navigation
+
+- PASS five_tabs 
+- PASS tabs_click_and_mark_current 
+- PASS papers_card_opens_wallet 
+- PASS all_service_tiles_open 
+- PASS tiles_opened 24
+- PASS no_service_lost 
+- PASS wallet_lists_papers 
+- PASS wallet_tools_open 
+- PASS wallet_row_opens_paper 
+- PASS home_needs_attention_max3 
+- PASS notification_centre_grouped 
+- PASS switch_vehicle_sets_focus 
+- PASS documents_card_opens_wallet 
+- PASS search_vehicle 
+- PASS search_record 
+- PASS search_paper 
+- PASS search_service 
+- PASS search_wallet_action 
+- PASS keyboard_activates_tab 
+- PASS focus_ring_visible 
+- PASS feedback_saved_when_offline 
+- PASS feedback_whatsapp_fallback 
+
+## Accessibility (screen by screen)
+
+- PASS calm/light home
+- PASS calm/light vehicles
+- PASS calm/light vehicle
+- PASS calm/light wallet
+- PASS calm/light services
+- PASS calm/light group
+- PASS calm/light more
+- PASS calm/light records
+- PASS calm/light reports
+- PASS calm/light settings
+- PASS calm/light drivers
+- PASS calm/light fix
+- PASS calm/light svc-roadside
+- PASS calm/light svc-wallet
+- PASS calm/light svc-renew
+- PASS calm/light svc-checks
+- PASS calm/light notifications
+- PASS calm/light switcher
+- PASS calm/light feedback
+- PASS calm/light form-vehicle
+- PASS calm/light form-fuel
+- PASS calm/light search
+- PASS calm/dark home
+- PASS calm/dark vehicles
+- PASS calm/dark vehicle
+- PASS calm/dark wallet
+- PASS calm/dark services
+- PASS calm/dark group
+- PASS calm/dark more
+- PASS calm/dark records
+- PASS calm/dark reports
+- PASS calm/dark settings
+- PASS calm/dark drivers
+- PASS calm/dark fix
+- PASS calm/dark svc-roadside
+- PASS calm/dark svc-wallet
+- PASS calm/dark svc-renew
+- PASS calm/dark svc-checks
+- PASS calm/dark notifications
+- PASS calm/dark switcher
+- PASS calm/dark feedback
+- PASS calm/dark form-vehicle
+- PASS calm/dark form-fuel
+- PASS calm/dark search
+- PASS colour/light home
+- PASS colour/light vehicles
+- PASS colour/light vehicle
+- PASS colour/light wallet
+- PASS colour/light services
+- PASS colour/light group
+- PASS colour/light more
+- PASS colour/light records
+- PASS colour/light reports
+- PASS colour/light settings
+- PASS colour/light drivers
+- PASS colour/light fix
+- PASS colour/light svc-roadside
+- PASS colour/light svc-wallet
+- PASS colour/light svc-renew
+- PASS colour/light svc-checks
+- PASS colour/light notifications
+- PASS colour/light switcher
+- PASS colour/light feedback
+- PASS colour/light form-vehicle
+- PASS colour/light form-fuel
+- PASS colour/light search
+- PASS colour/dark home
+- PASS colour/dark vehicles
+- PASS colour/dark vehicle
+- PASS colour/dark wallet
+- PASS colour/dark services
+- PASS colour/dark group
+- PASS colour/dark more
+- PASS colour/dark records
+- PASS colour/dark reports
+- PASS colour/dark settings
+- PASS colour/dark drivers
+- PASS colour/dark fix
+- PASS colour/dark svc-roadside
+- PASS colour/dark svc-wallet
+- PASS colour/dark svc-renew
+- PASS colour/dark svc-checks
+- PASS colour/dark notifications
+- PASS colour/dark switcher
+- PASS colour/dark feedback
+- PASS colour/dark form-vehicle
+- PASS colour/dark form-fuel
+- PASS colour/dark search
+- PASS web/light portal.html
+- PASS web/dark portal.html
+- PASS web/light privacy.html
+- PASS web/dark privacy.html
+- PASS web/light provider.html
+- PASS web/dark provider.html
+- PASS web/light admin.html
+- PASS web/dark admin.html
 
 ## End-to-end checks
 
@@ -85,6 +233,8 @@ Run: 2026-12-15 11:24 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS backup — damaged photo in the cloud → restore refused and the phone left untouched (atomic)
 - PASS backup — recovery code reset the forgotten password (key re-wrapped, version 2)
 - PASS backup — with the new password the full backup restores (records + photo)
+- PASS v5.2 feedback — signed-in report reaches the database with app version and is marked sent on the phone
+- PASS v5.2 feedback — a tester who never signed in can still send a report (no screenshot, no account)
 - PASS caching — admin and provider pages are never stored on the device
 - PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 - PASS quality — no JavaScript errors in any browser
@@ -244,6 +394,18 @@ Run: 2026-12-15 11:24 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS incidents — 72-hour regulator deadline tracked (overdue shown)
 - PASS incidents — personal-data breach cannot be closed before regulator notification
 - PASS incidents — closed after notification recorded
+- PASS feedback — anyone (not signed in) can send a report
+- PASS feedback — retry of the same report returns the same id (no duplicates)
+- PASS feedback — empty reports are refused
+- PASS feedback — unknown report kinds are refused
+- PASS feedback — anonymous visitors cannot read reports
+- PASS feedback — severity only kept for bugs; screenshot from someone else's folder dropped
+- PASS feedback — a signed-in user sees only their own reports
+- PASS feedback — users cannot change report status
+- PASS feedback — no direct writes to the table
+- PASS feedback — staff see all reports and the summary
+- PASS feedback — triage updates status, priority and note; audited
+- PASS feedback — rate limit: at most 10 anonymous reports an hour from one device
 
 ## Edge-function checks
 

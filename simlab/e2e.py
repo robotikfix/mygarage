@@ -293,6 +293,17 @@ try:
     rec.fill('#rf [name=p]', 'brand-new-pass-2'); rec.click('#rf button'); rec.wait_for_timeout(3000)
     check('1 backup', 'with the new password the full backup restores (records + photo)', rec.evaluate("(async()=>[S.vehicles.length, !!(await FILES.get('f1')), S.fuel.some(f=>f.id==='new-phone-fuel')])()") == [1, True, True])
 
+    # ---------- v5.2 beta feedback: from the app to the database, signed in and not signed in ----------
+    rec.evaluate("closeSheet();go('account')"); rec.wait_for_timeout(300); rec.click('[data-a=feedback]'); rec.wait_for_timeout(300)
+    rec.fill('.sheet textarea[name=text]', 'E2E: wallet badge does not clear'); rec.click('#fbgo'); rec.wait_for_timeout(2000)
+    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.2'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
+    actx = b.new_context(viewport={'width': 390, 'height': 844}); ap = actx.new_page(); ap.on('pageerror', lambda e: ERRS.append('anon ' + str(e)))
+    ap.goto(GW + '/index.html'); ap.wait_for_timeout(900)
+    ap.evaluate("()=>{S.vehicles.push({id:uid(),name:'Anon car',odo:1});save();render()}"); ap.wait_for_timeout(300)
+    ap.evaluate("feedbackForm('idea')"); ap.wait_for_timeout(300); ap.fill('.sheet textarea[name=text]', 'E2E anon: add tyre pressure log'); ap.click('#fbgo'); ap.wait_for_timeout(2000)
+    check('v5.2 feedback', 'a tester who never signed in can still send a report (no screenshot, no account)', psql("select count(*) from mg_feedback where body like 'E2E anon:%' and user_id is null and kind = 'idea'") == '1')
+    actx.close()
+
     # ---------- 9 caching: public, private and app pages kept apart ----------
     cctx = b.new_context(viewport={'width': 390, 'height': 844}); cp = cctx.new_page()
     cp.goto(GW + '/index.html'); cp.wait_for_timeout(2500); cp.reload(); cp.wait_for_timeout(1500)

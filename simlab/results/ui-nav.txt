@@ -1,0 +1,24 @@
+PASS five_tabs 
+PASS tabs_click_and_mark_current 
+PASS papers_card_opens_wallet 
+PASS all_service_tiles_open 
+PASS tiles_opened 24
+PASS no_service_lost 
+PASS wallet_lists_papers 
+PASS wallet_tools_open 
+PASS wallet_row_opens_paper 
+PASS home_needs_attention_max3 
+PASS notification_centre_grouped 
+PASS switch_vehicle_sets_focus 
+PASS documents_card_opens_wallet 
+PASS search_vehicle 
+PASS search_record 
+PASS search_paper 
+PASS search_service 
+PASS search_wallet_action 
+PASS keyboard_activates_tab 
+PASS focus_ring_visible 
+PASS feedback_saved_when_offline 
+PASS feedback_whatsapp_fallback 
+NAVIGATION: 22 of 22 checks passed
+NO ERRORS

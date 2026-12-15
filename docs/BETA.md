@@ -1,0 +1,84 @@
+# Robotik MyGarage v5.2 — private beta: deployment and running the test
+
+## 1. Before you invite anyone
+1. **Database:** run the one new migration on the MyGarage Supabase project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
+
+   | Project has | Run |
+   |---|---|
+   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (only 20_beta_feedback.sql) |
+   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–20) |
+   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–20) |
+   | nothing | `sql/install.sql` (01–20) |
+
+   The migration creates:
+   - the private storage bucket `feedback`;
+   - the `mg_feedback` table, with row-level security;
+   - `mg_feedback_submit` (anyone can call it; it checks and rate-limits reports);
+   - `mg_feedback_update` (for the support, operations and admin roles);
+   - the `mg_feedback_summary` view;
+   - a 2-year retention rule.
+
+   No existing table is changed.
+2. **Edge functions:** redeploy `notify-cron`. It now also deletes closed beta reports after their retention period. Nothing else changes.
+3. **App:** publish the files (GitHub Pages: push to `main`). Phones that already have MyGarage show **Update now**.
+4. **Staff:** give the people who will triage reports the `support` role (More → control centre → Staff & roles; it needs a second admin's approval). Reports appear in the control centre under **Beta feedback**.
+5. **Insurance sales stay OFF** (`mg_settings.insurance_sales.enabled = false`). Car hire, leasing and hotels remain suspended.
+
+## 2. Inviting testers
+- Send the beta invitation with the link `https://robotikfix.github.io/mygarage/`. Ask testers to:
+  - open it in Chrome (Android) or Safari (iPhone);
+  - tap **Install** (Android) or **Share → Add to Home Screen** (iPhone);
+  - add at least one vehicle and one paper.
+- Recommended group: 20–40 testers, mixed between owners and drivers, Android and iPhone, light users and fleet users.
+
+## 3. The look test (A/B)
+- On first open, each phone is given the **Restrained** or the **Colour** look at random, 50/50. The choice is saved as `settings.look` and the date as `settings.lookSince`.
+- Testers can switch in **More → Settings → Look**. Every report records which look the tester had (`device.look`), so you can compare:
+
+```sql
+select device->>'look' as look, kind, count(*) from mg_feedback group by 1, 2 order by 1, 2;
+```
+
+- After one or two weeks, also ask each tester three questions: which look they have, how often they open the app, and whether they could find what they needed quickly.
+
+## 4. How testers report problems
+- **More → Beta feedback & bug report**, or search "bug" or "feedback".
+- They choose a type: Something is broken, Idea or request, Hard to use, or I like this.
+- For bugs they also choose a severity: Small annoyance, Gets in my way, I can't do what I need, or Lost data, money or security problem.
+- They can attach a screenshot. Screenshots are uploaded only when the tester is signed in, into their own private folder.
+- Each report automatically includes:
+  - app version, look, theme, screen and window size, browser;
+  - online or offline, installed or not;
+  - the screen they were on;
+  - the last JavaScript error.
+
+  It never includes their records, papers or photos. The tester can see exactly what is sent under "Technical details".
+- **Offline or no cloud:** the report is kept on the phone and sent automatically when the phone is back online. A **Send on WhatsApp** button goes straight to Robotik Fix.
+
+## 5. Triage routine (support role)
+| When | Do |
+|---|---|
+| Daily | Control centre → Beta feedback → **New**. Set each to Triaged with priority P1–P4 and a note. |
+| P1 (lost data, money, security) | Fix or roll back within 24 h. Tell the tester (their phone number is on the report if they ticked "you may contact me"). |
+| Weekly | Review **Open**. Mark Fixed, Won't fix or Duplicate once released. |
+
+Every status change is written to the append-only audit log.
+
+## 6. Checks before widening the beta
+- [ ] `simlab/run_all.sh` passes. See `simlab/results/REPORT.md`.
+- [ ] A test report sent from a real Android phone and a real iPhone appears in the control centre.
+- [ ] A screenshot from a signed-in tester opens for staff, and a different user cannot open it.
+- [ ] Both looks have been seen on a real low-end Android phone (for example 2 GB RAM, 720p screen).
+- [ ] The privacy notice mentions beta reports. `privacy.html` now has a "Beta feedback and bug reports" row and a 2-year retention line. Have it reviewed by your DPO or lawyer.
+
+## 7. Rollback
+- **The app** is static files. Re-publish the previous release (git tag or the v5.1 ZIP).
+- **The database:** migration 20 only adds objects. To remove them:
+
+```sql
+drop function if exists mg_feedback_submit(jsonb), mg_feedback_update(uuid,text,text,text,text), mg_feedback_purge();
+drop view if exists mg_feedback_summary;
+drop table if exists mg_feedback;
+```
+
+  The `feedback` bucket can be emptied and deleted in the Supabase dashboard.

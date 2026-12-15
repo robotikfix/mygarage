@@ -412,6 +412,28 @@ select simlab.fails('10 incidents', 'personal-data breach cannot be closed befor
 select public.mg_incident_update(simlab.get('inc')::uuid, 'closed', 'Sessions revoked', 'No device PIN', 'NDPC/BR/2026/77', true);
 select simlab.ok('10 incidents', 'closed after notification recorded', (select status = 'closed' and regulator_notified_at is not null from public.mg_security_incidents where id = simlab.get('inc')::uuid));
 reset role;
+
+-- ===== 20 beta feedback (v5.2) =====
+set role anon; select set_config('test.uid', '', false);
+select simlab.set('fb1', public.mg_feedback_submit('{"client_id":"c-1","kind":"bug","severity":"high","location":"home","body":"The Wallet tab badge does not clear","device":{"app":"5.2","ua":"Simlab UA","page":"wallet"}}')::text);
+select simlab.ok('20 feedback', 'anyone (not signed in) can send a report', simlab.get('fb1') is not null);
+select simlab.ok('20 feedback', 'retry of the same report returns the same id (no duplicates)', public.mg_feedback_submit('{"client_id":"c-1","kind":"bug","body":"The Wallet tab badge does not clear"}')::text = simlab.get('fb1'));
+select simlab.fails('20 feedback', 'empty reports are refused', $q$select public.mg_feedback_submit('{"client_id":"c-2","kind":"bug","body":"x"}')$q$, 'few words');
+select simlab.fails('20 feedback', 'unknown report kinds are refused', $q$select public.mg_feedback_submit('{"client_id":"c-3","kind":"spam","body":"buy cheap things now"}')$q$, 'what kind');
+select simlab.fails('20 feedback', 'anonymous visitors cannot read reports', $q$select count(*) from public.mg_feedback$q$, 'permission');
+reset role; set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.set('fb2', public.mg_feedback_submit('{"client_id":"c-4","kind":"idea","severity":"critical","body":"Please add tyre pressure log","screenshot_path":"d0000000-0000-0000-0000-00000000000d/x.jpg"}')::text);
+select simlab.ok('20 feedback', 'severity only kept for bugs; screenshot from someone else''s folder dropped', (select severity is null and screenshot_path is null and user_id = 'a0000000-0000-0000-0000-00000000000a' from public.mg_feedback where id = simlab.get('fb2')::uuid));
+select simlab.ok('20 feedback', 'a signed-in user sees only their own reports', (select count(*) = 1 from public.mg_feedback));
+select simlab.fails('20 feedback', 'users cannot change report status', format($q$select public.mg_feedback_update(%L, 'fixed')$q$, simlab.get('fb2')), 'support, operations or admin');
+select simlab.fails('20 feedback', 'no direct writes to the table', $q$update public.mg_feedback set status = 'fixed'$q$, 'permission');
+select set_config('test.uid', '50000000-0000-0000-0000-000000000005', false);
+select simlab.ok('20 feedback', 'staff see all reports and the summary', (select count(*) >= 2 from public.mg_feedback) and exists (select 1 from public.mg_feedback_summary where kind = 'bug'));
+select public.mg_feedback_update(simlab.get('fb1')::uuid, 'triaged', 'p2', 'Dev team', 'Reproduced on Android');
+select simlab.ok('20 feedback', 'triage updates status, priority and note; audited', (select status = 'triaged' and priority = 'p2' from public.mg_feedback where id = simlab.get('fb1')::uuid) and exists (select 1 from public.mg_audit_log where entity = 'feedback' and action = 'status:triaged'));
+reset role; set role anon; select set_config('test.uid', '', false);
+select simlab.fails('20 feedback', 'rate limit: at most 10 anonymous reports an hour from one device', $q$select public.mg_feedback_submit(jsonb_build_object('client_id', 'r-' || g, 'kind', 'idea', 'body', 'flood test number ' || g, 'device', '{"ua":"Flood UA"}'::jsonb)) from generate_series(1, 11) g$q$, 'Too many');
+reset role;
 \o
 \pset format aligned
 select regexp_replace(area, '^[0-9]+ ', '') as area, test, case when pass then 'PASS' else 'FAIL' end as result, case when pass then '' else detail end as detail from simlab.results order by n;

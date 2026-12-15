@@ -3,7 +3,7 @@
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.1';
+const VERSION = '5.2';
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -35,7 +35,7 @@ const inDays = n => n < 0 ? plural(-n, 'day') + ' overdue' : n === 0 ? 'Due toda
 const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
-  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [], incidents: [],
+  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [], incidents: [], feedback: [],
   cloud: {}, rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
@@ -423,17 +423,23 @@ function download(name, text, type) {
   const b = new Blob([text], { type: type || 'text/plain' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function popupReminders(force) {
-  const list = reminders().filter(r => r.level === 'overdue');   // v5: the automatic daily pop-up is only for overdue items; the rest wait behind the bell
-  if (!force && (!list.length || S.settings.lastPopup === today())) return;
+function popupReminders(force) {   // v5.2 notification centre: compact, grouped; the automatic pop-up is only for overdue items
+  const over = reminders().filter(r => r.level === 'overdue');
+  if (!force && (!over.length || S.settings.lastPopup === today())) return;
   S.settings.lastPopup = today(); save();
-  const all = force ? reminders() : list;
-  sheet(`<h2>${force ? 'Reminders' : 'Today for your vehicles'}</h2>
-    ${all.length ? `<div class="applets" style="flex-direction:column;overflow:visible;margin:0;padding:0">${all.map((r, i) => appletHTML(r, i).replace('class="applet', 'style="flex:none;min-height:0" class="applet')).join('')}</div>` : empty('✅', 'All caught up. Nothing due.')}
-    <div class="row" style="margin-top:12px"><button class="btn ghost grow" id="pclose">Close</button>${all.some(r => r.due) ? '<button class="btn grow" id="pics">📅 Add all to calendar</button>' : ''}</div>`, el => {
-    wireApplets(el, all);
+  const all = (force ? reminders() : over);
+  const groups = [['overdue', 'Overdue'], ['soon', 'Due soon'], ['info', 'To do'], ['ok', 'Coming up']].map(([k, l]) => [l, all.filter(r => (r.level || 'info') === k)]).filter(g => g[1].length);
+  const flat = groups.flatMap(g => g[1]);
+  let tip = '';
+  try { if (typeof MGW !== 'undefined' && MGW.list && MGW.list.length) { const t = MGW.list[Math.floor(Date.now() / 864e5) % MGW.list.length]; tip = `<h3>Today's warning light</h3><div class="alist"><button class="arow" id="nctip" type="button"><span class="aic">${ico('alert')}</span><span class="grow"><b>${esc(t[3])}</b><span>Tap to see what it means</span></span><span class="chev" aria-hidden="true">›</span></button></div>`; } } catch (e) { }
+  sheet(`<div class="row between"><h2 style="margin:0">${force ? 'Notifications' : 'Overdue for your vehicles'}</h2>${all.some(r => r.due) ? '<button class="btn ghost sm" id="pics">Add to calendar</button>' : ''}</div>
+    ${groups.length ? groups.map(([l, rs]) => `<h3>${l} <span class="muted small">${rs.length}</span></h3><div class="alist">${rs.map(r => { const i = flat.indexOf(r); return attnRows([r]).replace('data-ar="0"', `data-ar="${i}"`).replace('<span class="chev" aria-hidden="true">›</span></button>', `</button><div class="aacts"><button class="btn ghost sm" data-rs="${i}">${r.level === 'info' ? 'Later' : 'Snooze 3 days'}</button>${r.act === 'renew' || r.act === 'service' || r.act === 'maint' ? `<button class="btn ghost sm" data-rf="${i}">Ask Robotik Fix</button>` : ''}</div>`); }).join('')}</div>`).join('') : `<div class="alist"><div class="arow ok"><span class="aic">${ico('tick')}</span><span class="grow"><b>All caught up</b><span>Nothing due</span></span></div></div>`}
+    ${tip}<button class="btn ghost block" id="pclose" style="margin-top:14px">Close</button>`, el => {
+    $$('[data-ar]', el).forEach(b => b.onclick = () => { closeSheet(); remAction(flat[b.dataset.ar]); });
+    wireApplets(el, flat);
     $('#pclose', el).onclick = closeSheet;
     if ($('#pics', el)) $('#pics', el).onclick = () => downloadICS(all);
+    if ($('#nctip', el)) $('#nctip', el).onclick = () => { closeSheet(); MGW.show(MGW.list[Math.floor(Date.now() / 864e5) % MGW.list.length][0], false); };
   });
 }
 async function deviceNotify() {
@@ -454,19 +460,19 @@ function odoPrompt(vid) {
 
 /* ---------- navigation ---------- */
 const nav = { page: 'home', sub: '', detail: null };
-const TABS = [['home', 'home', 'Home'], ['vehicles', 'car', 'Vehicles'], ['more', 'grid', 'Services'], ['account', 'person', 'Account']];
-const tabOf = p => p === 'vehicles' || p === 'home' || p === 'account' ? p : p === 'more' && ['settings', 'reports', 'reminders'].includes(nav.sub) ? 'account' : 'more';
+const TABS = [['home', 'home', 'Home'], ['vehicles', 'car', 'Vehicles'], ['wallet', 'idcard', 'Wallet'], ['more', 'wrench', 'Services'], ['account', 'menu', 'More']];
+const tabOf = p => ['vehicles', 'home', 'account', 'wallet'].includes(p) ? p : p === 'more' && ['settings', 'reports', 'reminders'].includes(nav.sub) ? 'account' : (p === 'svc' && WALLET_KEYS.includes(nav.sub)) || (p === 'records' && nav.sub === 'docs') ? 'wallet' : (p === 'fix' || p === 'records') ? 'account' : 'more';
 try { const n = JSON.parse(sessionStorage.getItem('mg3-nav') || 'null'); if (n && n.page) Object.assign(nav, n); } catch (e) { }
 function go(page, sub, detail) { nav.page = page; nav.sub = sub || ''; nav.detail = detail || null; try { sessionStorage.setItem('mg3-nav', JSON.stringify({ page: nav.page, sub: nav.sub, detail: nav.detail })); } catch (e) { } render(); window.scrollTo(0, 0); }
 function renderNav() {
   const on = tabOf(nav.page);
-  $('#nav').innerHTML = TABS.map(([k, g, l]) => `<button data-p="${k}" class="${on === k ? 'on' : ''}" ${on === k ? 'aria-current="page"' : ''}>${ico(g)}${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, g, l]) => { const n = k === 'wallet' ? S.vehicles.reduce((a, v) => a + papersState(v.id).bad, 0) : 0; return `<button data-p="${k}" class="${on === k ? 'on' : ''}" ${on === k ? 'aria-current="page"' : ''} >${ico(g)}<span>${l}</span>${n ? `<i class="nb">${n}<span class="sr"> expired</span></i>` : ''}</button>`; }).join('');
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
   const vs = $('#vsel');
   vs.innerHTML = `<option value="">All vehicles (${S.vehicles.length})</option>` + S.vehicles.map(v => `<option value="${v.id}" ${v.id === curV() ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
   vs.value = curV();
   const n = reminders().filter(r => r.level !== 'info').length;
-  $('#belldot').hidden = !n; $('#belldot').textContent = n > 9 ? '9+' : n; $('#bell').setAttribute('aria-label', n ? `${n > 9 ? '9+' : n} reminders and tips` : 'Reminders and tips');
+  $('#belldot').hidden = !n; $('#belldot').textContent = n > 9 ? '9+' : n; $('#bell').setAttribute('aria-label', n ? `${n > 9 ? '9+' : n} notifications` : 'Notifications');
 }
 function render() {
   if (!SEC.st.locked && S && S.settings && !S.settings.look) { S.settings.look = Math.random() < .5 ? 'colour' : 'calm'; S.settings.lookSince = today(); try { save(); } catch (e) { } }   // v5.1 beta test: half get Colour, half Calm; changeable in Settings
@@ -477,7 +483,7 @@ function render() {
   renderNav();
   if (!S.vehicles.length) { $('#fab').hidden = true; return renderWelcome(view); }
   $('#fab').hidden = !['vehicles', 'records'].includes(nav.page) && !(nav.page === 'more' && nav.sub === 'drivers');
-  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc, account: renderAccount }[nav.page] || renderHome;
+  const fn = { home: renderHome, vehicles: nav.detail ? renderVehicle : renderVehicles, records: renderRecords, fix: renderFix, more: renderMore, svc: renderSvc, account: renderAccount, wallet: renderWallet }[nav.page] || renderHome;
   fn(view);
   view.insertAdjacentHTML('beforeend', `<div class="foot">Robotik MyGarage v${VERSION} · Powered by Robotik Fix · ${esc(WS.phone)}</div>`);
 }
@@ -485,12 +491,17 @@ function render() {
 /* ---------- welcome / onboarding ---------- */
 function renderWelcome(view) {
   const legacy = (() => { try { const d = JSON.parse(localStorage.getItem(LEGACY)); return d && Array.isArray(d.Vehicles) && d.Vehicles.length ? d : null; } catch (e) { return null; } })();
-  view.innerHTML = installBanner() + `<div class="card" style="text-align:center;padding:10px;background:#fff"><img src="logo.png" alt="Robotik Fix Automobile Services" width="480" height="398" style="max-width:220px;width:60%;height:auto"></div><div class="hero"><h2>Welcome to MyGarage</h2><p style="position:relative;z-index:1;margin:6px 0 0;opacity:.9">Manage 1 to ${MAXV} vehicles: drivers, fuel, trips, maintenance, insurance and licences — with reminders before anything expires, and Robotik Fix one tap away.</p></div>
-  <div class="card"><form id="wf"><label class="f">Your name<input name="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
-  <label class="f">Phone (for Robotik Fix to reach you)<input name="phone" type="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
-  <button class="btn or block">Add my first vehicle →</button></form></div>
-  ${legacy ? `<div class="card"><b>Found ${plural(legacy.Vehicles.length, 'vehicle')} from your earlier MyGarage</b><p class="small muted">Bring across vehicles, drivers, fuel, trips, maintenance, papers and expenses.</p><button class="btn block" id="wl">Import earlier MyGarage records</button></div>` : ''}
-  <div class="card"><b>Restoring from another phone?</b><p class="small muted">Choose a MyGarage backup file (.json).</p><button class="btn ghost block" id="wr">Restore a backup</button></div>`;
+  view.innerHTML = installBanner() + `<div class="welcome">
+  <div class="wlogo"><img src="logo.png" alt="Robotik Fix Automobile Services" width="480" height="398"></div>
+  <h1>Your vehicles, handled.</h1>
+  <p class="lead">Manage 1 to ${MAXV} vehicles — papers, fuel, service and drivers — with reminders before anything expires, and Robotik Fix one tap away.</p>
+  <ul class="wfeat"><li><span class="rf3d">${ico('shield')}</span><span>Papers in one wallet, with expiry reminders</span></li><li><span class="rf3d">${ico('wrench')}</span><span>Service, fuel and costs for every vehicle</span></li><li><span class="rf3d">${ico('lock')}</span><span>Private: records stay encrypted on your phone</span></li></ul>
+  <form id="wf" class="card"><h2 class="h2s" style="margin-top:0">Get started</h2><label class="f">Your name<input name="name" autocomplete="name" value="${esc(S.profile.name)}" placeholder="e.g. Tunde Bakare"></label>
+  <label class="f">Phone (so Robotik Fix can reach you)<input name="phone" type="tel" autocomplete="tel" value="${esc(S.profile.phone)}" placeholder="080…"></label>
+  <button class="btn or block">Add my first vehicle</button></form>
+  <h3>Already use MyGarage?</h3><div class="menu2" id="wopts">
+  ${legacy ? `<button id="wl" type="button"><span class="rf3d">${ico('box')}</span><span class="grow">Import earlier MyGarage records<span>Found ${plural(legacy.Vehicles.length, 'vehicle')} on this phone</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
+  <button id="wr" type="button"><span class="rf3d">${ico('folder')}</span><span class="grow">Restore a backup file<span>A MyGarage backup (.json) from another phone</span></span><span class="chev" aria-hidden="true">›</span></button></div></div>`;
   $('#wf').onsubmit = e => { e.preventDefault(); S.profile.name = e.target.name.value.trim(); S.profile.phone = e.target.phone.value.trim(); save(); openForm('vehicle'); };
   if ($('#wl')) $('#wl').onclick = () => { importLegacy(legacy); };
   $('#wr').onclick = restoreBackup; wireInstall(view);
@@ -516,8 +527,14 @@ function importLegacy(L) {
   save(); render(); toast('Earlier MyGarage records imported');
 }
 
-/* ---------- HOME (v5: vehicle-first) ---------- */
+/* ---------- HOME (v5.2: vehicle-first, after the reviewer's reference) ---------- */
 const ico = g => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G3[g] || G3.sparkle}</svg>`;
+const PAPERS4 = ['Insurance', 'Vehicle licence', 'Roadworthiness', 'Proof of ownership'];
+function papersState(vid) {   // how many of the four key papers are on file and in date
+  let ok = 0, bad = 0, soon = 0;
+  for (const t of PAPERS4) { const d = latestDoc(vid, t); if (!d) continue; if (!d.expiry) { ok++; continue; } const n = daysTo(d.expiry); if (n < 0) bad++; else { ok++; if (n <= 30) soon++; } }
+  return { ok, bad, soon, total: PAPERS4.length };
+}
 function vHealth(v) {
   let s = 100;
   const pen = d => !d || !d.expiry ? 0 : daysTo(d.expiry) < 0 ? 25 : daysTo(d.expiry) <= 30 ? 8 : 0;
@@ -529,44 +546,62 @@ function vHealth(v) {
   return Math.max(0, Math.min(100, Math.round(s)));
 }
 function vHeroHTML(v, i, n) {
-  const h = vHealth(v), hc = h >= 75 ? '#3dd68c' : h >= 50 ? '#ffb066' : '#ff8f8f';
-  const ns = nextService(v), ins = latestDoc(v.id, 'Insurance'), eco = fuelEconomy(v.id);
-  let svc = 'Not set', sc = '';
-  if (ns) { const kl = ns.dueKm ? ns.dueKm - num(v.odo) : 1e9, dl = ns.dueDate ? daysTo(ns.dueDate) : 1e9; svc = kl < 0 || dl < 0 ? 'Overdue' : kl < 1e9 ? km(kl) : inDays(dl); sc = kl < 0 || dl < 0 ? 'bad' : kl <= 1000 || dl <= 30 ? 'warn' : ''; }
-  const id = ins && ins.expiry ? daysTo(ins.expiry) : null;
-  const insT = id == null ? (ins ? 'On file' : 'Add') : id < 0 ? 'Expired' : id <= 60 ? plural(id, 'day') : 'Valid', insC = id == null ? '' : id < 0 ? 'bad' : id <= 30 ? 'warn' : '';
-  return `<button class="vhero" data-v="${v.id}" type="button"><div class="row between" style="align-items:flex-start"><div class="grow" style="display:flex;flex-direction:column;gap:3px"><span class="lbl">${n > 1 ? `Vehicle ${i + 1} of ${n}` : 'Your vehicle'}</span><span class="nm">${esc(v.name)}</span><span class="pl">${esc(v.plate || [v.year, v.make, v.model].filter(Boolean).join(' '))}</span></div>
-  <div class="hs" style="background:conic-gradient(${hc} 0 ${h}%,rgba(255,255,255,.14) ${h}% 100%)" role="img" aria-label="Health ${h} out of 100"><span>${h}<small>HEALTH</small></span></div></div>
-  <div class="st"><div><span>Next service</span><b class="${sc}">${esc(svc)}</b></div><div><span>Insurance</span><b class="${insC}">${esc(insT)}</b></div><div><span>${eco ? 'Fuel economy' : 'Odometer'}</span><b>${eco ? eco.toFixed(1) + ' km/L' : km(v.odo)}</b></div></div></button>`;
+  const h = vHealth(v), hc = h >= 75 ? '#2dd4bf' : h >= 50 ? '#fbbf24' : '#f87171';
+  const crit = reminders().filter(r => r.vehicleId === v.id && r.level === 'overdue').length, soon = reminders().filter(r => r.vehicleId === v.id && r.level === 'soon').length;
+  const status = crit ? `${plural(crit, 'critical alert')}` : soon ? `${plural(soon, 'item')} due soon` : 'No critical maintenance alerts';
+  const meta = [v.year, v.bodyType || [v.make].filter(Boolean)[0]].filter(Boolean).join(' · ');
+  return `<button class="vhero" data-v="${v.id}" type="button">
+  <div class="vtop"><div class="vtxt">${n > 1 ? `<span class="lbl">Vehicle ${i + 1} of ${n}${meta ? ' · ' + esc(meta) : ''}</span>` : meta ? `<span class="lbl">${esc(meta)}</span>` : ''}<span class="nm">${esc(v.name)}</span><span class="pl">${km(v.odo)}${v.plate ? ' · ' + esc(v.plate) : ''}</span></div>
+  <div class="vpic" data-photo="${v.photo ? v.photo.id : ''}">${ico('car')}</div></div>
+  <div class="vstat"><span class="hs" style="background:conic-gradient(${hc} 0 ${h}%,rgba(255,255,255,.16) ${h}% 100%)"><span>${h}</span></span><span class="grow"><b class="${crit ? 'bad' : soon ? 'warn' : ''}">${esc(status)}</b><small>Health score ${h}/100</small></span>${ico(crit || soon ? 'alert' : 'tick')}</div></button>`;
+}
+function attnRows(list, max) {
+  const icon = r => r.act === 'renew' || r.act === 'adddoc' || r.act === 'ddoc' ? 'shield' : r.act === 'service' || r.act === 'maint' ? 'wrench' : r.act === 'check' || r.act === 'checks' ? 'clip' : r.act === 'incident' ? 'crash' : r.act === 'odo' ? 'chart' : 'bell';
+  return list.slice(0, max || 99).map((r, i) => `<button class="arow ${r.level}" data-ar="${i}" type="button"><span class="aic">${ico(icon(r))}</span><span class="grow"><b>${esc(r.title)}</b><span>${esc(remWhen(r))}${r.vehicleId && S.vehicles.length > 1 ? ' · ' + esc(vname(r.vehicleId)) : ''}</span></span>${r.level === 'overdue' ? '<i class="tag bad">Overdue</i>' : r.level === 'soon' ? '<i class="tag warn">Soon</i>' : ''}<span class="chev" aria-hidden="true">›</span></button>`).join('');
 }
 function renderHome(view) {
   const vid = curV(), vs = vid ? [V(vid)] : S.vehicles;
   const rem = reminders().filter(r => !vid || r.vehicleId === vid || !r.vehicleId);
-  const urgent = rem.filter(r => r.level === 'overdue' || r.level === 'soon');
+  const order = { overdue: 0, soon: 1, info: 2, ok: 3 }, att = rem.filter(r => r.level !== 'ok').sort((a, b) => order[a.level] - order[b.level]);
   const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const top = urgent[0];
-  const attn = top ? `<button class="attn ${top.level === 'overdue' ? 'bad' : ''}" id="allrem" type="button"><span class="rf3d ${top.level === 'overdue' ? 't-red' : ''}">${ico('alert')}</span><span class="grow"><b>${esc(top.title)} · ${esc(remWhen(top))}</b><span>${urgent.length > 1 ? '+' + plural(urgent.length - 1, 'more thing') + ' need attention' : esc(vname(top.vehicleId) === 'Unknown vehicle' ? 'Tap to see what to do' : vname(top.vehicleId))}</span></span><span class="go">View</span></button>`
-    : `<button class="attn ok" id="allrem" type="button"><span class="rf3d">${ico('check')}</span><span class="grow"><b>Everything is up to date</b><span>${rem.length ? plural(rem.length, 'upcoming reminder') : 'No reminders due'}</span></span><span class="go">Reminders</span></button>`;
-  const QA = [['fuel', 'fuel', 'Log fuel', 'amber'], ['book', 'wrench', 'Book service', 'indigo'], ['check', 'clip', 'Daily check', 'green'], ['sos', 'alert', 'Emergency', 'red']];
+  const pv = vs.reduce((a, v) => { const p = papersState(v.id); a.ok += p.ok; a.total += p.total; a.bad += p.bad; return a; }, { ok: 0, total: 0, bad: 0 });
+  const m0 = today().slice(0, 8) + '01', sp = spend(r => (!vid || r.vehicleId === vid) && r.date >= m0);
+  const QA = [['fuel', 'fuel', 'Log fuel', 'amber'], ['expense', 'card', 'Expense', 'lime'], ['book', 'wrench', 'Book service', 'indigo'], ['scan', 'camera', 'Scan', 'purple']];
   view.innerHTML = installBanner() + `
   <div class="hello"><small>${greet}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</small></div>
+  <div class="sechead"><h2>${vs.length > 1 ? 'My vehicles' : 'My vehicle'}</h2><button class="link" id="swv" type="button" aria-haspopup="dialog">${S.vehicles.length > 1 ? 'Switch vehicle' : 'Add vehicle'} <span aria-hidden="true">⌄</span></button></div>
   <div class="vstrip ${vs.length > 1 ? 'multi' : ''}" id="vstrip">${vs.map((v, i) => vHeroHTML(v, i, vs.length)).join('')}</div>
-  ${vs.length > 1 ? `<div class="dots" id="vdots">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
-  ${attn}
+  ${vs.length > 1 ? `<div class="dots" id="vdots" aria-hidden="true">${vs.map((v, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+  <div class="stats2"><button class="stat" id="stdocs" type="button"><span>Vehicle documents</span><b class="${pv.bad ? 'bad' : 'acc'}">${pv.ok} of ${pv.total}</b><small>${pv.bad ? plural(pv.bad, 'expired') : 'valid or on file'}</small></button>
+  <button class="stat" id="stexp" type="button"><span>Spent this month</span><b>${money(sp.total)}</b><small>Fuel ${money(sp.fuel)}</small></button></div>
+  <div class="sechead"><h2>Needs attention</h2>${att.length > 3 ? `<button class="link" id="allrem" type="button">View all (${att.length})</button>` : '<button class="link" id="allrem" type="button">View all</button>'}</div>
+  <div class="alist">${att.length ? attnRows(att, 3) : `<div class="arow ok"><span class="aic">${ico('tick')}</span><span class="grow"><b>All caught up</b><span>Nothing due for ${vid ? 'this vehicle' : 'your vehicles'}</span></span></div>`}</div>
+  <h2 class="h2s">Quick actions</h2>
   <div class="qa">${QA.map(([k, g, l, c]) => `<button data-qa="${k}" type="button">${badge3d(g, c, '')}${l}</button>`).join('')}</div>
-  ${S.owner ? `<div class="card" style="margin-top:14px"><div class="row"><span class="rf3d">${ico('driver')}</span><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}
-  <div class="sechead"><h2>Recent</h2><button class="link" id="allrec" type="button">See all</button></div>
-  <div class="card list" id="recent" style="padding:2px 14px">${recentHTML(vid, 3) || empty('📒', 'No records yet. Tap Log fuel or Book service to start.')}</div>
-  ${!vid && S.vehicles.length < MAXV ? `<button class="btn ghost block" id="addv" style="margin-top:12px">＋ Add a vehicle <span class="muted small">(${S.vehicles.length}/${MAXV})</span></button>` : ''}`;
+  ${S.owner ? `<div class="card" style="margin-top:14px"><div class="row"><span class="rf3d">${ico('driver')}</span><div class="grow"><b>Driver for ${esc(S.owner.name || 'owner')}</b><div class="small muted">${unsentCount() ? unsentCount() + ' waiting to send' : 'Nothing waiting to send'}${awaitingCount() ? ' · ' + awaitingCount() + ' awaiting owner’s receipt' : ''}</div></div><button class="btn wa sm" id="sendown" ${unsentCount() + awaitingCount() ? '' : 'disabled'}>${awaitingCount() && !unsentCount() ? 'Resend' : 'Send'}</button></div></div>` : ''}`;
   $$('.vhero', view).forEach(c => c.onclick = () => go('vehicles', '', c.dataset.v));
   const strip = $('#vstrip', view), dots = $$('#vdots i', view);
   if (strip && dots.length) strip.onscroll = () => { const i = Math.round(strip.scrollLeft / (strip.firstElementChild.offsetWidth + 10)); dots.forEach((d, j) => d.classList.toggle('on', i === j)); };
-  $$('[data-qa]', view).forEach(b => b.onclick = () => ({ fuel: () => openForm('fuel', null, { vehicleId: vid || (S.vehicles[0] || {}).id }), book: () => askFix(vid, 'Book a service'), check: () => go('svc', 'checks'), sos: () => go('svc', 'roadside') })[b.dataset.qa]());
+  const fv = vid || (S.vehicles[0] || {}).id;
+  $$('[data-qa]', view).forEach(b => b.onclick = () => ({ fuel: () => openForm('fuel', null, { vehicleId: fv }), expense: () => openForm('expense', null, { vehicleId: fv }), book: () => askFix(vid, 'Book a service'), scan: () => go('svc', 'scan') })[b.dataset.qa]());
+  $$('[data-ar]', view).forEach(b => b.onclick = () => remAction(att[b.dataset.ar]));
   if ($('#sendown', view)) $('#sendown', view).onclick = sendToOwner;
-  if ($('#addv', view)) $('#addv', view).onclick = () => openForm('vehicle');
+  $('#swv', view).onclick = () => S.vehicles.length > 1 ? vehicleSwitcher() : openForm('vehicle');
   $('#allrem', view).onclick = () => popupReminders(true);
-  $('#allrec', view).onclick = () => go('records');
-  wireRecent(view); wireInstall(view);
+  $('#stdocs', view).onclick = () => go('wallet');
+  $('#stexp', view).onclick = () => go('more', 'reports');
+  wireInstall(view); fillPhotos(view);
+}
+function vehicleSwitcher() {
+  const cur = curV();
+  sheet(`<h2>Switch vehicle</h2><div class="menu2">
+  <button data-sv="" type="button" class="${!cur ? 'sel' : ''}" aria-pressed="${!cur}"><span class="rf3d">${ico('grid')}</span><span class="grow">All vehicles<span>${plural(S.vehicles.length, 'vehicle')}</span></span>${!cur ? ico('tick') : ''}</button>
+  ${S.vehicles.map(v => `<button data-sv="${v.id}" type="button" class="${cur === v.id ? 'sel' : ''}" aria-pressed="${cur === v.id}"><span class="vimg sm" data-photo="${v.photo ? v.photo.id : ''}">${ico('car')}</span><span class="grow">${esc(v.name)}<span>${esc([v.plate, km(v.odo)].filter(Boolean).join(' · '))}</span></span>${cur === v.id ? ico('tick') : ''}</button>`).join('')}</div>
+  ${S.vehicles.length < MAXV ? `<button class="btn ghost block" id="svadd" style="margin-top:12px">＋ Add a vehicle (${S.vehicles.length}/${MAXV})</button>` : ''}`, el => {
+    $$('[data-sv]', el).forEach(b => b.onclick = () => { S.ui.vehicle = b.dataset.sv; save(); closeSheet(); render(); });
+    if ($('#svadd', el)) $('#svadd', el).onclick = () => { closeSheet(); openForm('vehicle'); };
+    fillPhotos(el);
+  });
 }
 function vehicleCard(v) {
   const ins = latestDoc(v.id, 'Insurance'), lic = latestDoc(v.id, 'Vehicle licence'), ns = nextService(v);
@@ -864,33 +899,103 @@ function fixAccount(body) {
   };
 }
 
-/* ---------- ACCOUNT (v5) ---------- */
+/* ---------- WALLET (v5.2): every paper in one place ---------- */
+const WALLET_KEYS = ['wallet', 'docs', 'renew', 'compliance', 'ddocs', 'glovebox', 'scan'];
+function renderWallet(view) {
+  const vid = curV(), vs = vid ? [V(vid)] : S.vehicles;
+  const tot = vs.reduce((a, v) => { const p = papersState(v.id); a.ok += p.ok; a.total += p.total; a.bad += p.bad; a.soon += p.soon; return a; }, { ok: 0, total: 0, bad: 0, soon: 0 });
+  const row = (v, t) => { const d = latestDoc(v.id, t), n = d && d.expiry ? daysTo(d.expiry) : null; return `<button class="drow" data-wv="${v.id}" data-wt="${esc(t)}" type="button"><span class="grow">${esc(t)}<span>${d ? esc(d.issuer || d.ref || (d.expiry ? 'Expires ' + fdate(d.expiry) : 'On file')) : 'Not added yet'}</span></span>${!d ? '<i class="tag">Add</i>' : n == null ? '<i class="tag ok">On file</i>' : n < 0 ? '<i class="tag bad">Expired</i>' : n <= 30 ? `<i class="tag warn">${plural(n, 'day')}</i>` : '<i class="tag ok">Valid</i>'}</button>`; };
+  const MODS = [['wallet', 'idcard', 'Checkpoint wallet', 'Show papers to an officer, offline'], ['renew', 'renew', 'Renew & verify', 'Licence, roadworthiness and insurance renewals'], ['docs', 'shield', 'Insurance & licences', 'All papers, history and copies'], ['compliance', 'check', 'Compliance centre', 'Is each vehicle road-legal?'], ['ddocs', 'lock', 'Driver documents', 'Licences, IDs, guarantor forms'], ['glovebox', 'folder', 'Glovebox', 'Receipts, manuals, warranties'], ['scan', 'camera', 'Scan a document', 'Photograph and file a paper']];
+  view.innerHTML = `<h2>Wallet</h2>
+  <div class="wsum ${tot.bad ? 'bad' : tot.soon ? 'warn' : ''}"><span class="rf3d">${ico('shield')}</span><span class="grow"><b>${tot.ok} of ${tot.total} key papers valid or on file</b><span>${tot.bad ? plural(tot.bad, 'paper') + ' expired' : tot.soon ? plural(tot.soon, 'paper') + ' expiring within 30 days' : 'Nothing expiring in the next 30 days'}</span></span></div>
+  ${vs.map(v => `<h3>${esc(v.name)}${v.plate ? ` <span class="muted small">${esc(v.plate)}</span>` : ''}</h3><div class="menu2">${PAPERS4.map(t => row(v, t)).join('')}</div>`).join('')}
+  <h3>Documents & tools</h3><div class="menu2">${MODS.map(([k, g, t, d]) => { const n = tileBadge(k); return `<button data-tile="${k}" type="button"><span class="rf3d" style="--a:${P3[(TILE[k] || [])[3] || 'navy'][0]};--b:${P3[(TILE[k] || [])[3] || 'navy'][1]}">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span>${n ? `<i class="tag bad">${n}</i>` : ''}<span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
+  <p class="small muted">Copies stay encrypted on this phone. Carry originals — acceptance of digital copies is up to the officer. Insurance is sold only through licensed partners once regulatory clearance is confirmed.</p>`;
+  $$('[data-wt]', view).forEach(b => b.onclick = () => { const v = V(b.dataset.wv), d = latestDoc(v.id, b.dataset.wt); d ? openForm('doc', d) : openForm('doc', null, { vehicleId: v.id, type: DOC_TYPES.find(x => x.startsWith(b.dataset.wt)) || b.dataset.wt }); });
+  $$('[data-tile]', view).forEach(b => b.onclick = () => openTile(b.dataset.tile));
+}
+
+/* ---------- MORE (v5.2) ---------- */
 function renderAccount(view) {
-  const rem = reminders().filter(r => r.level !== 'info').length, signed = !!(S.cloud && S.cloud.session);
-  const ROWS = [
+  const rem = reminders().filter(r => r.level !== 'info').length, signed = !!(S.cloud && S.cloud.session), fbq = (S.feedback || []).filter(f => f.status === 'queued').length;
+  const SECS = [['Robotik Fix', [
     ['fixacct', 'send', 'Robotik Fix', 'Ask a question, quotes, invoices, job updates'],
-    ['cloud', 'lock', 'Cloud account & backup', signed ? 'Signed in · backup, registry, bookings, privacy' : 'Sign in to back up and use online services'],
+    ['cloud', 'lock', 'Cloud account & backup', signed ? 'Signed in · backup, registry, bookings, privacy' : 'Sign in to back up and use online services']]],
+  ['My records', [
     ['records', 'book2', 'All records', 'Fuel, trips, maintenance, papers, expenses'],
     ['reminders', 'bell', 'Reminders', rem ? rem + ' need attention' : 'All caught up'],
-    ['reports', 'chart', 'Reports', 'Spending, cost per km, fuel economy, export'],
-    ['settings', 'gear', 'Settings', 'Profile, alerts, theme, lock, backup file']];
-  view.innerHTML = `<h2>Account</h2>
-  <div class="card row" style="gap:12px"><span class="rf3d big">${ico('person')}</span><div class="grow"><b>${esc(S.profile.name || 'Your name')}</b><div class="small muted">${esc(S.profile.phone || 'Add your phone in Settings')} · ${plural(S.vehicles.length, 'vehicle')}${S.drivers.length ? ' · ' + plural(S.drivers.length, 'driver') : ''}</div></div></div>
-  <div class="menu2">${ROWS.map(([k, g, t, d]) => `<button data-a="${k}" type="button"><span class="rf3d">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span><span class="chev">›</span></button>`).join('')}</div>
-  <div class="menu2" style="margin-top:12px"><button data-a="privacy" type="button"><span class="rf3d">${ico('shield')}</span><span class="grow">Privacy notice<span>How MyGarage handles your data</span></span><span class="chev">›</span></button></div>`;
-  $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), privacy: () => window.open('privacy.html', '_blank', 'noopener') })[b.dataset.a]());
+    ['reports', 'chart', 'Reports', 'Spending, cost per km, fuel economy, export']]],
+  ['App', [
+    ['settings', 'gear', 'Settings', 'Profile, look, dark mode, alerts, PIN lock, backup file'],
+    ['feedback', 'sparkle', 'Beta feedback & bug report', fbq ? fbq + ' waiting to send' : 'Tell us what to fix or improve'],
+    ['privacy', 'shield', 'Privacy notice', 'How MyGarage handles your data']]]];
+  view.innerHTML = `<h2>More</h2>
+  <button class="card row prof" id="prof" type="button"><span class="rf3d big">${ico('person')}</span><span class="grow"><b>${esc(S.profile.name || 'Your name')}</b><span class="small muted">${esc(S.profile.phone || 'Add your phone in Settings')} · ${plural(S.vehicles.length, 'vehicle')}${S.drivers.length ? ' · ' + plural(S.drivers.length, 'driver') : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>
+  ${SECS.map(([h, rows]) => `<h3>${h}</h3><div class="menu2">${rows.map(([k, g, t, d]) => `<button data-a="${k}" type="button"><span class="rf3d">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}`;
+  $('#prof', view).onclick = () => go('more', 'settings');
+  $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), feedback: () => feedbackForm(), privacy: () => window.open('privacy.html', '_blank', 'noopener') })[b.dataset.a]());
 }
+
+/* ---------- BETA FEEDBACK & BUG REPORTS (v5.2) ---------- */
+const FB = { lastError: '' };
+window.addEventListener('error', e => { FB.lastError = String((e && e.message) || '').slice(0, 300); });
+window.addEventListener('unhandledrejection', e => { FB.lastError = String((e && e.reason && e.reason.message) || e.reason || '').slice(0, 300); });
+function fbDevice() {
+  return { app: VERSION, look: S.settings.look || '', theme: S.settings.theme || 'light', screen: `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}`, viewport: `${innerWidth}x${innerHeight}`, ua: navigator.userAgent.slice(0, 200), lang: navigator.language || '', online: navigator.onLine, standalone: isStandalone(), page: [nav.page, nav.sub].filter(Boolean).join('/'), error: FB.lastError };
+}
+function feedbackForm(kind) {
+  const where = [nav.page, nav.sub].filter(Boolean).join(' › ') || 'home';
+  sheet(`<h2>Beta feedback</h2><p class="small muted">Thank you for testing MyGarage. Reports go to the Robotik Fix product team. We never include your records, papers or photos unless you attach a screenshot.</p>
+  <form id="fbf"><fieldset class="segf"><legend class="f">What is it?</legend>${[['bug', 'Something is broken'], ['idea', 'Idea or request'], ['design', 'Hard to use'], ['praise', 'I like this']].map(([k, l], i) => `<label><input type="radio" name="kind" value="${k}" ${(kind || 'bug') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+  <label class="f">Where in the app?<input name="where" maxlength="80" value="${esc(where)}"></label>
+  <label class="f" id="fbsev">How bad is it?<select name="sev"><option value="low">Small annoyance</option><option value="medium" selected>Gets in my way</option><option value="high">I can't do what I need</option><option value="critical">Lost data, money or security problem</option></select></label>
+  <label class="f">Tell us what happened (required)<textarea name="text" maxlength="2000" required placeholder="What did you do, what did you expect, what happened instead?"></textarea></label>
+  <label class="f">Screenshot (optional)<input name="shot" type="file" accept="image/*"></label>
+  <label class="chk"><input type="checkbox" name="contact" ${S.profile.phone ? 'checked' : ''}> You may contact me about this${S.profile.phone ? ' on ' + esc(S.profile.phone) : ''}</label>
+  <details class="small muted"><summary>Technical details sent with this report</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(fbDevice(), null, 1))}</pre></details>
+  <button class="btn or block" id="fbgo">Send report</button></form>
+  ${(S.feedback || []).length ? `<h3>Your reports</h3><div class="menu2">${S.feedback.slice(-5).reverse().map(f => `<div class="drow"><span class="grow">${esc(f.text.slice(0, 60))}<span>${fdate(f.date)} · ${esc(f.kind)}</span></span><i class="tag ${f.status === 'sent' ? 'ok' : 'warn'}">${f.status === 'sent' ? 'Sent' : 'Waiting'}</i></div>`).join('')}</div>` : ''}`, el => {
+    const f = $('#fbf', el), sev = $('#fbsev', el);
+    const upd = () => { sev.hidden = f.kind.value !== 'bug'; }; f.querySelectorAll('[name=kind]').forEach(r => r.onchange = upd); upd();
+    f.onsubmit = async e => {
+      e.preventDefault(); const text = f.text.value.trim(); if (text.length < 5) return toast('Please describe it in a few words');
+      const rec = { id: uid(), date: today(), kind: f.kind.value, severity: f.kind.value === 'bug' ? f.sev.value : null, where: f.where.value.trim().slice(0, 80), text: text.slice(0, 2000), contact: f.contact.checked ? (S.profile.phone || '') : '', device: fbDevice(), status: 'queued' };
+      let shot = f.shot.files && f.shot.files[0];
+      if (shot) { try { shot = await fbShrink(shot); } catch (err) { shot = null; } }
+      S.feedback = (S.feedback || []).concat(rec).slice(-30); save();
+      $('#fbgo', el).disabled = true; $('#fbgo', el).textContent = 'Sending…';
+      const ok = await fbSend(rec, shot);
+      closeSheet(); render();
+      if (ok) toast('Thank you — report sent');
+      else sheet(`<h2>Saved on this phone</h2><p>We couldn't reach the MyGarage server, so your report is saved and will be sent automatically next time you're online${cloudOn() ? '' : ' and signed in'}.</p><p class="small muted">In a hurry? Send it to Robotik Fix on WhatsApp instead.</p><a class="btn wa block" target="_blank" rel="noopener" href="https://wa.me/${esc(WS.phone.replace(/\D/g, '').replace(/^0/, '234'))}?text=${encodeURIComponent('MyGarage beta report (' + rec.kind + (rec.severity ? ', ' + rec.severity : '') + ') — ' + rec.where + '\n\n' + rec.text + '\n\nApp v' + VERSION + ' · ' + rec.device.viewport)}">Send on WhatsApp</a><button class="btn ghost block" id="fbok" style="margin-top:8px">Done</button>`, e2 => { $('#fbok', e2).onclick = closeSheet; });
+    };
+  });
+}
+function fbShrink(file) {
+  return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/jpeg', .75); }; img.onerror = rej; img.src = u; });
+}
+async function fbSend(rec, shot) {   // public RPC: works signed in or not; screenshot only when signed in (private bucket)
+  if (!cloudOn() || !navigator.onLine) return false;
+  try {
+    let path = null;
+    if (shot && CLOUD.token && CLOUD.uid) { path = `${CLOUD.uid}/${rec.id}.jpg`; try { await fetch(CFG.url.replace(/\/$/, '') + '/storage/v1/object/feedback/' + path, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CLOUD.token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: shot }).then(r => { if (!r.ok) path = null; }); } catch (e) { path = null; } }
+    const r = await api('/rest/v1/rpc/mg_feedback_submit', 'POST', { p: { client_id: rec.id, kind: rec.kind, severity: rec.severity, location: rec.where, body: rec.text, contact: rec.contact, device: rec.device, screenshot_path: path } }, !!CLOUD.token);
+    rec.status = 'sent'; rec.serverId = typeof r === 'string' ? r : (r && r.id) || ''; save(); return true;
+  } catch (e) { return false; }
+}
+async function fbFlush() { if (SEC.st.locked || !S || !cloudOn() || !navigator.onLine) return; for (const f of (S.feedback || []).filter(x => x.status === 'queued')) await fbSend(f, null); }
+window.addEventListener('online', () => { try { fbFlush(); } catch (e) { } });
 
 /* ---------- MORE ---------- */
 function renderMore(view) {
   const sub = nav.sub;
   if (/^g-/.test(sub || '')) { const g = SVC_GROUPS.find(x => x[0] === sub.slice(2)) || SVC_GROUPS[0]; view.innerHTML = `<button class="btn ghost sm noprint" id="back">← Services</button><h2 style="margin-top:14px">${esc(g[1])}</h2>${groupTiles(g[0])}`; $('#back').onclick = () => go('more'); wireTiles(view); return; }
-  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; const toAcct = ['settings', 'reports', 'reminders'].includes(sub); $('#back').innerHTML = toAcct ? '← Account' : '← Services'; $('#back').onclick = () => go(toAcct ? 'account' : 'more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
+  if (sub) { view.innerHTML = `<button class="btn ghost sm noprint" id="back">← More</button><div id="mb" style="margin-top:10px"></div>`; const toAcct = ['settings', 'reports', 'reminders'].includes(sub); $('#back').innerHTML = toAcct ? '← More' : '← Services'; $('#back').onclick = () => go(toAcct ? 'account' : 'more'); return ({ drivers: moreDrivers, reminders: moreReminders, reports: moreReports, info: moreInfo, settings: moreSettings })[sub]($('#mb')); }
   if (/^g-/.test(sub || '')) return;
   const MOST = [['fuel', 'Log fuel'], ['renew', 'Renew vehicle papers'], ['fix', 'Ask or book Robotik Fix']];
   view.innerHTML = `<h2>Services</h2><div class="cats">${SVC_GROUPS.map(g => { const n = svcGroupBadge(g); return `<button class="cat" data-g="${g[0]}" type="button" style="--t:${SVC_PAL[g[0]][1]};--b:${P3[SVC_PAL[g[0]][0]][1]}">${badge3d(g[2], SVC_PAL[g[0]][0], '')}<b>${esc(g[1])}</b><span class="d">${esc(g[3])}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`; }).join('')}</div>
   <h3>Most used</h3><div class="menu2">${MOST.map(([k, l]) => `<button data-tile="${k}" type="button"><span class="grow">${esc(l)}</span><span class="chev">›</span></button>`).join('')}</div>`;
-  $$('.cat', view).forEach(c => c.onclick = () => go('more', 'g-' + c.dataset.g));
+  $$('.cat', view).forEach(c => c.onclick = () => c.dataset.g === 'papers' ? go('wallet') : go('more', 'g-' + c.dataset.g));
   $$('.menu2 [data-tile]', view).forEach(b => b.onclick = () => openTile(b.dataset.tile)); return;
   const rem = reminders().filter(r => r.level !== 'info').length;
   view.innerHTML = `<h2>More</h2><div class="card list menu">${[
@@ -944,14 +1049,14 @@ function moreReports(el) {
   const vs = curV() ? [V(curV())] : S.vehicles;
   const rows = vs.map(v => { const sp = spend(r => r.vehicleId === v.id && inP(r)), d = kmDriven(v.id, from); return { v, sp, d, eco: fuelEconomy(v.id, S.fuel.filter(inP)) }; });
   const tot = rows.reduce((a, r) => { for (const k of ['fuel', 'maint', 'docs', 'expenses', 'trips', 'total']) a[k] = (a[k] || 0) + r.sp[k]; return a; }, {});
-  const cats = [['Fuel', tot.fuel, '#f27a1a'], ['Maintenance & repairs', tot.maint, '#174a72'], ['Insurance & licences', tot.docs, '#16884a'], ['Trip costs', tot.trips, '#7c4dff'], ['Other expenses', tot.expenses, '#c77700']];
+  const cats = [['Fuel', tot.fuel, '#16877c'], ['Maintenance & repairs', tot.maint, 'var(--navy2)'], ['Insurance & licences', tot.docs, '#64748b'], ['Trip costs', tot.trips, '#4f46e5'], ['Other expenses', tot.expenses, '#b45309']];
   // monthly chart, last 12 months
   const months = []; for (let i = 11; i >= 0; i--) { const d = parseD(today().slice(0, 8) + '01'); d.setMonth(d.getMonth() - i); months.push(iso(d).slice(0, 7)); }
   const mv = months.map(m => spend(r => (!curV() || r.vehicleId === curV()) && (r.date || r.issueDate || '').startsWith(m)).total), mx = Math.max(1, ...mv);
   const W = 340, H = 150, bw = W / 12;
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H + 22}" role="img" aria-label="Monthly spending">${mv.map((x, i) => { const h = x / mx * H; return `<rect x="${i * bw + 4}" y="${H - h}" width="${bw - 8}" height="${Math.max(h, 1)}" rx="4" fill="${i === 11 ? '#f27a1a' : '#174a72'}"><title>${months[i]}: ${money(x)}</title></rect><text x="${i * bw + bw / 2}" y="${H + 15}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${parseD(months[i] + '-01').toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</text>`; }).join('')}</svg>`;
+  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H + 22}" role="img" aria-label="Monthly spending">${mv.map((x, i) => { const h = x / mx * H; return `<rect x="${i * bw + 4}" y="${H - h}" width="${bw - 8}" height="${Math.max(h, 1)}" rx="4" fill="${i === 11 ? 'var(--accent-ui)' : 'var(--navy2)'}"><title>${months[i]}: ${money(x)}</title></rect><text x="${i * bw + bw / 2}" y="${H + 15}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${parseD(months[i] + '-01').toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</text>`; }).join('')}</svg>`;
   el.innerHTML = `<div class="printonly"><h2>MyGarage report — ${esc(S.profile.name || '')}</h2><p>${{ month: 'This month', quarter: 'Last 3 months', year: 'This year', all: 'All time' }[per]} · printed ${fdate(today())}</p></div>
-  <div class="row between noprint"><h2>Reports</h2><select id="per" style="padding:7px;border-radius:10px;border:1.5px solid var(--line);background:var(--card)">${[['month', 'This month'], ['quarter', 'Last 3 months'], ['year', 'This year'], ['all', 'All time']].map(([k, l]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <div class="row between noprint"><h2>Reports</h2><select id="per" aria-label="Report period" style="padding:7px;border-radius:10px;border:1.5px solid var(--line);background:var(--card)">${[['month', 'This month'], ['quarter', 'Last 3 months'], ['year', 'This year'], ['all', 'All time']].map(([k, l]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   <div class="grid4"><div class="kpi"><span>Total spend</span><b>${money(tot.total)}</b></div><div class="kpi"><span>Distance</span><b>${km(rows.reduce((s, r) => s + r.d, 0))}</b></div><div class="kpi"><span>Cost per km</span><b>${rows.reduce((s, r) => s + r.d, 0) ? money(tot.total / rows.reduce((s, r) => s + r.d, 0)) : '—'}</b></div><div class="kpi"><span>Vehicles</span><b>${vs.length}</b></div></div>
   <h3>Where the money went</h3><div class="card">${cats.map(([l, x, c]) => `<div style="margin-bottom:9px"><div class="row between small"><span>${l}</span><b>${money(x)}</b></div><div class="bar"><i style="width:${tot.total ? x / tot.total * 100 : 0}%;background:${c}"></i></div></div>`).join('')}</div>
   <h3>Last 12 months</h3><div class="card">${chart}</div>
@@ -1050,6 +1155,9 @@ $('#fab').onclick = () => {
 };
 $('#vsel').onchange = e => { S.ui.vehicle = e.target.value; save(); if (nav.page === 'vehicles' && e.target.value) nav.detail = e.target.value; render(); };
 $('#bell').onclick = () => popupReminders(true);
+$('#me').onclick = () => go('account');
+$('#brand').onclick = () => go('home');
+setTimeout(() => { try { fbFlush(); } catch (e) { } }, 3000);
 render();
 if (!SEC.st.locked) handleLinkHash(); window.addEventListener('hashchange', () => { if (!SEC.st.locked) handleLinkHash(); });
 if (!SEC.st.locked && S.vehicles.length && !/^#(join|imp|ack)=/.test(location.hash)) setTimeout(() => { if (!$('#scrim')) { popupReminders(false); deviceNotify(); } }, 900);

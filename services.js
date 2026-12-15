@@ -40,6 +40,8 @@ const G3 = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M4.2 6l2.1 2.1M17.7 15.9l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18l2.1-2.1M17.7 8.1L19.8 6"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  tick: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   book2: '<path d="M3 6h18M3 12h18M3 18h12"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
@@ -326,7 +328,7 @@ SVC.wallet = el => {
   const others = S.docs.filter(d => d.vehicleId === vid && !WALLET_TYPES.some(t => d.type.startsWith(t)));
   const withCopy = papers.filter(p => p[1] && p[1].att);
   el.innerHTML = driverWalletCard() + `${S.vehicles.length > 1 && !curV() ? `<div class="chips">${S.vehicles.map(x => `<button data-wv="${x.id}" class="${x.id === vid ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : ''}
-  <div class="card" style="background:linear-gradient(135deg,#0f2d47,#174a72);color:#fff"><div class="row between"><div><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div></div><span class="plate" style="background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:2px 8px;font-weight:800">${esc(v.plate || '')}</span></div>
+  <div class="card" style="background:#142c45;color:#fff;border:0"><div class="row between"><div><b style="font-size:17px">${esc(v.name)}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div></div><span class="plate" style="background:#fffbe6;color:#111;border:1.5px solid #1a7f3c;border-radius:6px;padding:2px 8px;font-weight:800">${esc(v.plate || '')}</span></div>
   <button class="btn or block" id="cp" style="margin-top:12px" ${withCopy.length ? '' : 'disabled'}>👮 Checkpoint mode${withCopy.length ? ` (${withCopy.length})` : ' — attach copies first'}</button></div>
   <div class="card list">${papers.map(([t, d]) => `<div class="item tap" data-wt="${t}">${thumbHTML(d && d.att, /Insurance/.test(t) ? '🛡️' : '📄')}<div class="grow"><div class="t">${esc(d ? d.type : t)}</div><div class="small muted">${d ? esc(d.ref || d.issuer || '') : 'Not added'}</div><div style="margin-top:3px">${d ? docChip(d.expiry) : chip('Add', 'grey')}${d && !d.att ? ' ' + chip('No copy', 'grey') : ''}</div></div></div>`).join('')}
   ${others.map(d => `<div class="item tap" data-wd="${d.id}">${thumbHTML(d.att, '📄')}<div class="grow"><div class="t">${esc(d.type)}</div><div style="margin-top:3px">${docChip(d.expiry)}</div></div></div>`).join('')}</div>
@@ -566,7 +568,7 @@ SVC.intel = el => {
     const sp = spend(r => r.vehicleId === v.id && r.date >= y0), dist = kmDriven(v.id, y0), hs = healthScore(v);
     const hc = hs >= 85 ? '#16884a' : hs >= 60 ? '#c77700' : '#d93636';
     const pts = cyc.slice(-10), mx = Math.max(...pts.map(c => c.eco), 1), mn = Math.min(...pts.map(c => c.eco), mx);
-    const spark = pts.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:60px"><polyline fill="none" stroke="#f27a1a" stroke-width="3" stroke-linejoin="round" points="${pts.map((c, i) => `${(i / (pts.length - 1) * 290 + 5).toFixed(1)},${(55 - (c.eco - mn) / Math.max(mx - mn, .1) * 48).toFixed(1)}`).join(' ')}"/></svg>` : '';
+    const spark = pts.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:60px"><polyline fill="none" stroke="var(--accent-ui)" stroke-width="3" stroke-linejoin="round" points="${pts.map((c, i) => `${(i / (pts.length - 1) * 290 + 5).toFixed(1)},${(55 - (c.eco - mn) / Math.max(mx - mn, .1) * 48).toFixed(1)}`).join(' ')}"/></svg>` : '';
     return `<div class="card"><div class="row"><div class="ring" style="--p:${hs};--c:${hc}"><span>${hs}</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">Health score · papers, service and mileage</div></div></div>
     ${worse ? `<div class="answer" style="background:var(--amberbg);margin-top:10px">⚠️ Fuel economy has dropped ${Math.round((1 - eco / base) * 100)}% (${eco.toFixed(1)} vs ${base.toFixed(1)} km/L). Check tyre pressure, air filter, plugs and dragging brakes. <a href="#" data-ask="${v.id}">Ask Robotik Fix</a></div>` : ''}
     <div class="grid2" style="margin-top:10px"><div class="kpi"><span>Fuel economy (recent)</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div><div class="kpi"><span>Consumption</span><b>${eco ? (100 / eco).toFixed(1) + ' L/100km' : '—'}</b></div>
@@ -654,7 +656,7 @@ SVC.checks = el => {
     ${c && c.extExpiry ? `<div class="small" style="margin-top:8px">🧯 Fire extinguisher ${docChip(c.extExpiry)}</div>` : ''}</div>`;
   }).join('')}
   <h3>Check history</h3><div class="card list">${S.checks.filter(c => !curV() || c.vehicleId === curV()).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 30).map(c => { const p = checkProblems(c); return `<div class="item tap" data-ck="${c.id}"><div class="ic">${p.length ? '⚠️' : '✅'}</div><div class="grow"><div class="t">${esc(vname(c.vehicleId))} · ${fdate(c.date)} ${esc(c.time || '')}</div><div class="small muted">${c.driverId && D(c.driverId) ? esc(D(c.driverId).name) + ' · ' : ''}${c.odo ? km(c.odo) + ' · ' : ''}${p.length ? p.length + ' issue(s): ' + esc(p.map(x => x.label).join(', ')) : 'All OK'}</div></div></div>`; }).join('') || empty('📋', 'No checks yet. Ask drivers to do one every morning before driving.')}</div>
-  <div class="card"><b>Add your own check item</b><div class="row" style="margin-top:8px"><input id="cxl" placeholder="e.g. Car seat, Dashcam, Tracker light" style="flex:1;padding:10px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg)"><button class="btn sm" id="cxa">Add</button></div>
+  <div class="card"><b>Add your own check item</b><div class="row" style="margin-top:8px"><input id="cxl" aria-label="New check item" placeholder="e.g. Car seat, Dashcam, Tracker light" style="flex:1;min-width:0;padding:10px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg)"><button class="btn sm" id="cxa">Add</button></div>
   ${(S.settings.checkExtra || []).map(x => `<span class="chip c-blue" style="margin:6px 4px 0 0">${esc(x.l)} <a href="#" data-cxd="${x.k}" style="color:inherit">✕</a></span>`).join('')}</div>`;
   $('#ncheck', el).onclick = () => checkForm();
   $$('[data-ck]', el).forEach(r => r.onclick = () => checkView(S.checks.find(c => c.id === r.dataset.ck)));
@@ -763,7 +765,7 @@ function joinAsDriver(p) {
   const mine = S.vehicles.filter(x => x.id !== v.id).length;
   sheet(`<h2>👋 Welcome, ${esc(dn.split(' ')[0])}</h2>
   <p><b>${esc(own.n || 'The owner')}</b> (${esc(own.p || '')}) has added you as the driver of:</p>
-  <div class="card" style="background:linear-gradient(135deg,#1F3864,#3653c9);color:#fff"><b style="font-size:17px">${esc(v.name || '')}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><div style="margin-top:6px;font-weight:800">${esc(v.plate || '')}</div></div>
+  <div class="card" style="background:#142c45;color:#fff;border:0"><b style="font-size:17px">${esc(v.name || '')}</b><div class="small" style="opacity:.85">${esc([v.year, v.make, v.model].filter(Boolean).join(' '))}</div><div style="margin-top:6px;font-weight:800">${esc(v.plate || '')}</div></div>
   <p class="small muted">Only join if you know this owner and expected this invite. You can do driver's checks, log fuel, trips and accidents, and send them to ${esc(own.n || 'the owner')} on WhatsApp. ${mine ? 'Your own vehicles on this phone are kept.' : ''}</p>
   <button class="btn or block" id="jgo">Join as driver</button><button class="btn ghost block" id="jno" style="margin-top:8px">Not now</button>`, el => {
     $('#jno', el).onclick = closeSheet;
@@ -964,7 +966,7 @@ SVC.renew = el => {
   <label class="f">Notes<input id="rnote" placeholder="e.g. NIN-linked phone ready; car available for inspection on Saturday"></label>
   ${CONNECT.on() ? '<button class="btn or block" id="rsend">📨 Send renewal request</button>' : '<button class="btn wa block" id="rsend">Request renewal on WhatsApp</button>'}
   <p class="small muted">Government and insurer fees are passed through at cost; Robotik Fix's service charge is shown separately in the quote. Since Sept 2025 licence renewals need your Payer ID and NIN — have them ready.</p></div>
-  <div class="row between"><h3>My renewal requests</h3>${CONNECT.on() ? '<button class="btn ghost sm" id="rsync">⟳ Update</button>' : ''}</div><div class="card list">${S.renewals.filter(r => !curV() || r.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date)).map(r => { const ss = r.serverStatus, i = ss ? RENEW_STAGES.indexOf(ss) : -1; return `<div class="item tap" data-rn="${r.id}"><div class="ic">🔁</div><div class="grow"><div class="t">${esc((r.items || []).map(k => (RENEW_ITEMS.find(x => x[0] === k) || [, k])[1].split(' (')[0]).join(', '))}</div><div class="small muted">${esc(vname(r.vehicleId))} · ${fdate(r.date)} · via ${esc(r.via || 'WhatsApp')}</div>${ss ? `<div class="bar" style="margin-top:6px"><i style="width:${(i + 1) / RENEW_STAGES.length * 100}%;background:${ss === 'Delivered' ? '#16884a' : '#f27a1a'}"></i></div><div class="small" style="margin-top:3px">${chip('Robotik Fix: ' + ss, ss === 'Delivered' ? 'green' : 'blue')}${r.serverAmount ? ' · ' + money(r.serverAmount) : ''}</div>` : `<div class="small" style="margin-top:3px">${r.status === 'Cancelled' ? chip('Cancelled', 'grey') : r.ownerDone ? chip('Papers received (your record)', 'green') : chip('Awaiting confirmation from Robotik Fix', 'amber')}</div>`}</div></div>`; }).join('') || empty('🔁', 'No renewal requests yet')}</div>
+  <div class="row between"><h3>My renewal requests</h3>${CONNECT.on() ? '<button class="btn ghost sm" id="rsync">⟳ Update</button>' : ''}</div><div class="card list">${S.renewals.filter(r => !curV() || r.vehicleId === curV()).sort((a, b) => b.date.localeCompare(a.date)).map(r => { const ss = r.serverStatus, i = ss ? RENEW_STAGES.indexOf(ss) : -1; return `<div class="item tap" data-rn="${r.id}"><div class="ic">🔁</div><div class="grow"><div class="t">${esc((r.items || []).map(k => (RENEW_ITEMS.find(x => x[0] === k) || [, k])[1].split(' (')[0]).join(', '))}</div><div class="small muted">${esc(vname(r.vehicleId))} · ${fdate(r.date)} · via ${esc(r.via || 'WhatsApp')}</div>${ss ? `<div class="bar" style="margin-top:6px"><i style="width:${(i + 1) / RENEW_STAGES.length * 100}%;background:${ss === 'Delivered' ? '#047857' : 'var(--accent-ui)'}"></i></div><div class="small" style="margin-top:3px">${chip('Robotik Fix: ' + ss, ss === 'Delivered' ? 'green' : 'blue')}${r.serverAmount ? ' · ' + money(r.serverAmount) : ''}</div>` : `<div class="small" style="margin-top:3px">${r.status === 'Cancelled' ? chip('Cancelled', 'grey') : r.ownerDone ? chip('Papers received (your record)', 'green') : chip('Awaiting confirmation from Robotik Fix', 'amber')}</div>`}</div></div>`; }).join('') || empty('🔁', 'No renewal requests yet')}</div>
   <h3>Verify papers yourself</h3><div class="card"><p class="small muted">Free official checks. Your plate (${esc(v.plate || 'not set')}) is copied so you can paste it.</p>
   <div class="grid2"><a class="btn" data-ver="https://askniid.org/" href="#">🛡️ Insurance on NIID</a><a class="btn" data-ver="https://verify.autoreg.ng/" href="#">🪪 Plate on AutoReg</a></div>
   <div class="grid2" style="margin-top:8px"><a class="btn ghost" data-ver="https://portal.autoreg.ng/" href="#">Renew myself on AutoReg</a><a class="btn ghost" href="tel:*565*11%23">📞 USSD *565*11#</a></div>
@@ -1139,11 +1141,12 @@ SVC.incidents = el => {
 function renderLock(view) {
   const p = SEC.active(), others = SEC.profiles().filter(x => x.id !== p.id);
   const tries = +(localStorage.getItem('mg3-tries:' + p.id) || 0), waitUntil = +(localStorage.getItem('mg3-wait:' + p.id) || 0);
-  view.innerHTML = `<div style="max-width:380px;margin:30px auto;text-align:center"><img src="logo-tile.png" alt="" style="width:76px;height:76px;border-radius:20px;background:#fff;box-shadow:0 10px 24px -12px rgba(45,40,120,.6)">
-  <h2 style="margin-top:14px">🔒 ${esc(p.name)}</h2><p class="muted small">This profile is locked and its records are encrypted on this phone.</p>
+  view.innerHTML = `<div style="max-width:380px;margin:30px auto;text-align:center"><img src="logo-tile.png" alt="" width="72" height="72" style="width:72px;height:72px;border-radius:20px;background:#fff;border:1px solid var(--line)">
+  <div class="wm big" aria-hidden="true"><b>ROBOTIK</b><span>MyGarage</span></div>
+  <h2 style="margin-top:14px">${esc(p.name)}</h2><p class="muted small">This profile is locked and its records are encrypted on this phone.</p>
   <form id="lk" class="card" style="text-align:left"><label class="f">PIN<input id="lpin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" style="font-size:22px;letter-spacing:6px;text-align:center"></label>
   <button class="btn or block" id="lgo">Unlock</button><p id="lmsg" class="small" style="color:var(--red);min-height:1em"></p></form>
-  ${others.length ? `<div class="card" style="text-align:left"><b>Switch profile</b>${others.map(o => `<button class="btn ghost block" data-sw="${o.id}" style="margin-top:8px">${o.lock ? '🔒 ' : '👤 '}${esc(o.name)}</button>`).join('')}</div>` : ''}
+  ${others.length ? `<div class="card" style="text-align:left"><b>Switch profile</b>${others.map(o => `<button class="btn ghost block" data-sw="${o.id}" style="margin-top:8px">${esc(o.name)}${o.lock ? ' · PIN' : ''}</button>`).join('')}</div>` : ''}
   <button class="btn ghost block" id="lnew">＋ New profile on this phone</button>
   <button class="btn ghost block" id="lforgot" style="margin-top:8px;color:var(--red)">Forgot PIN — erase this profile</button></div>`;
   const msg = $('#lmsg', view);
@@ -1165,7 +1168,7 @@ function renderLock(view) {
   $('#lforgot', view).onclick = async () => { if (prompt(`Type ERASE to permanently delete "${p.name}" and all its records and photos on this phone`) !== 'ERASE') return; await SEC.eraseProfile(p.id); location.reload(); };
 }
 function newProfile() {
-  sheet(`<h2>👤 New profile</h2><p class="small muted">Each profile keeps its own vehicles, records and photos. Use one per person sharing this phone.</p><form id="np"><label class="f">Name<input name="n" maxlength="40" placeholder="e.g. Tunde's cars" required></label><button class="btn or block">Create and switch</button></form>`, el => {
+  sheet(`<h2>New profile</h2><p class="small muted">Each profile keeps its own vehicles, records and photos. Use one per person sharing this phone.</p><form id="np"><label class="f">Name<input name="n" maxlength="40" placeholder="e.g. Tunde's cars" required></label><button class="btn or block">Create and switch</button></form>`, el => {
     $('#np', el).onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return; const ps = SEC.profiles(); const id = 'p' + uid().replace(/-/g, '').slice(0, 10); ps.push({ id, name: n.slice(0, 40), created: new Date().toISOString() }); SEC.saveProfiles(ps); SEC.setActive(id); };
   });
 }

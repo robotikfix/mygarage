@@ -1,4 +1,6 @@
-# Robotik MyGarage v4.1 — production deployment
+# Robotik MyGarage v5.2 — production deployment
+
+v5.2 adds the redesigned interface and one database migration (20, beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
 
 Everything below goes into a **separate MyGarage Supabase project**. Never use the HQ, Fleet Cloud or Partner Cloud projects. Never put the service-role key in `config.js`, the website or a phone.
 
@@ -13,11 +15,12 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 ## 1. Database
 | Project has | Run once |
 |---|---|
-| nothing (new project) | `sql/install.sql` (01–19) |
-| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–19) |
-| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–19) |
+| nothing (new project) | `sql/install.sql` (01–20) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–20) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–20) |
+| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20 only: beta feedback) |
 
-All three paths are tested in SIMLAB (142/142 checks each). Take a database backup before upgrading.
+All four paths are tested in SIMLAB (154/154 checks each). Take a database backup before upgrading.
 
 ### Staff, roles and the two-person rule (v4.1)
 Every sensitive action needs **two different people**. One person requests it (the maker) and another approves it (the checker). The checker needs the role shown below.
@@ -84,7 +87,9 @@ Upload all files. The pages are:
 - `portal.html` — the public portal (anyone)
 - `provider.html` — providers sign up, apply and manage their work
 - `admin.html` — Robotik Fix staff and riders
-- `privacy.html` — privacy notice. **Have it reviewed by your DPO or lawyer before go-live.**
+- `privacy.html` — privacy notice (v5.2 adds beta reports). **Have it reviewed by your DPO or lawyer before go-live.**
+
+All five pages share the v5.2 design system (`fonts/` must be uploaded too). The app works the same on phones, tablets and desktops; at 900 px and wider the bottom bar becomes a side rail.
 
 Phones already on v3.9 show **Update now**.
 

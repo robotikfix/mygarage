@@ -160,8 +160,8 @@ Deno.test('whatsapp: interactive button replies parsed too', () => {
 
 Deno.test('notify-cron: needs the cron secret, then queues reminders', async () => {
   assertEquals((await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'wrong' }), deps({}))).status, 403);
-  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'cron-s' }), deps({}, [], { mg_queue_expiry_reminders: 3, mg_expire_licences: 1, mg_apply_retention: { audit_log: 0 } }));
-  assertEquals(await r.json(), { queued: 3, licences_expired: 1, retention: { audit_log: 0 } });
+  const r = await H.notifyCron(post('notify-cron', {}, { 'x-cron-secret': 'cron-s' }), deps({}, [], { mg_queue_expiry_reminders: 3, mg_expire_licences: 1, mg_apply_retention: { audit_log: 0 }, mg_feedback_purge: 2 }));
+  assertEquals(await r.json(), { queued: 3, licences_expired: 1, retention: { audit_log: 0 }, feedback_purged: 2 });   // v5.2: closed beta reports past retention
 });
 
 Deno.test('offline-auth: device-bound signed grant registered on the server; every tampering rejected', async () => {

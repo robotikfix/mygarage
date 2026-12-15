@@ -80,8 +80,10 @@ PASS backup — two phones back up from the same version → conflict detected, 
 PASS backup — damaged photo in the cloud → restore refused and the phone left untouched (atomic)
 PASS backup — recovery code reset the forgotten password (key re-wrapped, version 2)
 PASS backup — with the new password the full backup restores (records + photo)
+PASS v5.2 feedback — signed-in report reaches the database with app version and is marked sent on the phone
+PASS v5.2 feedback — a tester who never signed in can still send a report (no screenshot, no account)
 PASS caching — admin and provider pages are never stored on the device
 PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
 PASS quality — no JavaScript errors in any browser
 
-E2E: 74 passed, 0 failed
+E2E: 76 passed, 0 failed

@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-15 11:23:01",
- "passed": 74,
+ "run_at": "2026-12-15 12:23:55",
+ "passed": 76,
  "failed": 0,
  "results": [
   {
@@ -426,6 +426,18 @@
   {
    "area": "backup",
    "test": "with the new password the full backup restores (records + photo)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.2 feedback",
+   "test": "signed-in report reaches the database with app version and is marked sent on the phone",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.2 feedback",
+   "test": "a tester who never signed in can still send a report (no screenshot, no account)",
    "pass": true,
    "detail": ""
   },

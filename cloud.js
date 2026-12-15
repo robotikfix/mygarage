@@ -516,7 +516,7 @@ const MGC = (() => {
       if (!cloudOn()) return toast('This copy of MyGarage is not connected to the cloud');
       const run = () => acceptInvite(m[2]).catch(e => sheet(`<h2>⚠️ Invite not accepted</h2><p>${esc(e.message)}</p><p class="small muted">Ask the owner to send a new invite.</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet));
       if (CLOUD.token) return run();
-      sheet(`<h2>🧑‍✈️ Join as driver</h2><p class="small">Create your MyGarage driver account (or sign in) to accept the invite.</p><form id="jf"><label class="f">Email<input name="email" type="email" required></label><label class="f">Password<input name="password" type="password" minlength="8" required></label><div class="grid2"><button class="btn ghost" type="button" id="jin">Sign in</button><button class="btn or">Create account</button></div></form>`, el => {
+      sheet(`<h2>🧑‍✈️ Join as driver</h2><p class="small">Create your MyGarage driver account (or sign in) to accept the invite.</p><form id="jf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><div class="grid2"><button class="btn ghost" type="button" id="jin">Sign in</button><button class="btn or">Create account</button></div></form>`, el => {
         const go2 = async signup => { const f = $('#jf', el); try { const a = await api('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', { email: f.email.value.trim(), password: f.password.value }, false);
           if (!a.access_token) return toast('Check your email to confirm, then open the invite link again'); setSession(a); closeSheet(); run(); } catch (e) { toast(e.message); } };
         $('#jf', el).onsubmit = e => { e.preventDefault(); go2(true); }; $('#jin', el).onclick = () => go2(false);
@@ -528,8 +528,9 @@ const MGC = (() => {
   renderWelcome = function (view) {   // eslint-disable-line no-global-assign
     _welcome(view);
     if (!cloudOn()) return;
-    view.insertAdjacentHTML('beforeend', '<div class="card"><h3 style="margin-top:0">☁️ Already use MyGarage?</h3><p class="small muted">Sign in and restore your vehicles, records and photos from your encrypted cloud backup.</p><button class="btn or block" id="wcr">Restore from cloud backup</button></div>');
-    $('#wcr', view).onclick = () => sheet(`<h2>Sign in</h2><form id="wsf"><label class="f">Email<input name="email" type="email" required></label><label class="f">Password<input name="password" type="password" minlength="8" required></label><button class="btn or block">Continue</button></form>`, el => {
+    const box = $('#wopts', view), item = `<button id="wcr" type="button"><span class="rf3d">${ico('lock')}</span><span class="grow">Sign in and restore from the cloud<span>Your encrypted MyGarage cloud backup</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+    box ? box.insertAdjacentHTML('afterbegin', item) : view.insertAdjacentHTML('beforeend', '<div class="menu2">' + item + '</div>');
+    $('#wcr', view).onclick = () => sheet(`<h2>Sign in</h2><p class="small muted">Use the email and password of your MyGarage cloud account.</p><form id="wsf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn or block">Continue</button></form>`, el => {
       $('#wsf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         try { const a = await api('/auth/v1/token?grant_type=password', 'POST', { email: f.email.value.trim(), password: f.password.value }, false); setSession(a); closeSheet();
           restoreFlow(null);

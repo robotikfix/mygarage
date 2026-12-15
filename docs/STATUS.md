@@ -1,4 +1,39 @@
-# Robotik MyGarage v4.1 — implemented features, external dependencies and placeholders
+# Robotik MyGarage v5.2 — UI/UX transformation: status of the 20 requirements
+
+v5.2 is built on v4.1, v5.0 and v5.1. No v4.1 database table, security control, API integration, payment rule or customer record was changed. The only database change is one added migration (20, beta feedback). **Insurance sales stay OFF. Car hire, leasing and hotels remain suspended.**
+
+| # | Requirement | Status | Where | Notes / external dependency |
+|---|---|---|---|---|
+| 1 | Comprehensive UI/UX redesign | Implemented | `index.html` (design system), `app.js`, `services.js`, `web/web.css` | Restrained look (default design) plus the Colour look in a 50/50 beta test, at the owner's request |
+| 2 | Vehicle-centric dashboard | Implemented | `renderHome` | Vehicle card with photo, health score and status; documents and spending cards; up to 3 attention items; 4 quick actions |
+| 3 | Five navigation sections | Implemented | `TABS` | Home, Vehicles, Wallet, Services, More. Bottom bar on phones, side rail at 900 px and wider. |
+| 4 | Modules reorganised, nothing removed | Implemented | `SVC_GROUPS`, `renderWallet`, `renderAccount` | Services in 6 groups, papers in Wallet, account items in More. The navigation test checks that every one of the 31 services is still reachable. |
+| 5 | Restrained design system | Implemented | `docs/DESIGN.md` | Reviewer's palette, contrast-corrected (teal text `#0F766E`) |
+| 6 | Consistent icons, type, spacing, buttons, cards | Implemented | `G3` icons, Inter, tokens | Emoji removed from tabs, lists, reminders and search |
+| 7 | Prioritise condition, maintenance, expiry, essential actions | Implemented | Home, Wallet | Health score, expiry tags, overdue first |
+| 8 | Compact notification centre, less scrolling | Implemented | `popupReminders(true)` | Grouped and compact. The automatic pop-up appears only for overdue items. Home is about 1.4 phone screens (v4.4 was 3.5). |
+| 9 | Vehicle selection, registration, onboarding, login, account | Implemented | `vehicleSwitcher`, `renderWelcome`, `renderLock`, cloud sign-in, `renderAccount` | |
+| 10 | Forms, reports, charts, wallets, booking interfaces | Implemented | shared form, chip and chart styles | Charts use the palette; forms have 46 px fields and focus rings |
+| 11 | Portal, provider and admin dashboards in the same language | Implemented | `web/web.css`, `web/*.js` | Light and dark follow the device setting; tables scroll inside their cards |
+| 12 | Global search: vehicles, records, documents, services | Implemented | `search.js` | Plus actions: open Wallet, Switch vehicle, Send feedback |
+| 13 | Responsive: Android, iPhone, tablets, laptops, desktops | Implemented | CSS breakpoints | Tested at 8 sizes from 320 to 1440 px |
+| 14 | Light and dark modes | Implemented | Settings → Dark mode | In both looks |
+| 15 | WCAG 2.2 AA | Implemented (automated) | `simlab/ui/a11y.py` | 96 of 96 screens pass the axe-core WCAG 2.0/2.1/2.2 A/AA rules. A manual check with TalkBack and VoiceOver by a screen-reader user is still recommended. |
+| 16 | Speed, rendering, images, JavaScript | Implemented | `simlab/ui/perf.py` | Lighthouse 100/100/100 on Home; logo reduced from 161 KB to 44 KB; first open is 243 KB |
+| 17 | Beta Feedback and Bug Reporting module | Implemented | `feedbackForm`, `sql/20_beta_feedback.sql`, control centre → Beta feedback | Works for testers who are not signed in; offline queue; WhatsApp fallback; triage for staff with the support role; audited |
+| 18 | Preserve v4.1 schemas, security, APIs, payment rules, records | Implemented | — | All v4.1 suites re-run unchanged (database, concurrency, edge functions, end-to-end) |
+| 19 | Live insurance sales disabled | Implemented | `mg_settings.insurance_sales` | Unchanged since v4.1 |
+| 20 | SIMLAB regression plus new UI/UX tests | Implemented | `simlab/run_all.sh` → `simlab/results/REPORT.md` | New suites: accessibility, responsive, navigation, performance, looks |
+
+**Still to do by people:**
+- test on real low-end Android phones and iPhones;
+- a screen-reader walkthrough;
+- legal review of the updated privacy notice;
+- run `upgrade_v5_2.sql` on the live MyGarage project. That project is not created yet: it needs a Supabase plan with room for a third project.
+
+---
+
+## Earlier: Robotik MyGarage v4.1 — implemented features, external dependencies and placeholders
 
 v4.1 is built on v4.0, which stays as the cumulative baseline. All 30 tiles, the 3D interface, offline OCR, the cloud, the public portal, the provider and admin dashboards, WhatsApp and document delivery are kept. **Car hire, leasing and hotels remain suspended. Insurance sales are OFF.**
 

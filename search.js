@@ -40,6 +40,9 @@ const MGS = (() => {
   };
   const ACTIONS = [
     ['⛽', 'Log fuel', 'petrol diesel fill up add fuel', () => openForm('fuel')],
+    ['🪪', 'Open my wallet (all papers)', 'wallet my papers all documents', () => go('wallet')],
+    ['🚗', 'Switch vehicle', 'change vehicle choose car select car', () => vehicleSwitcher()],
+    ['💡', 'Send beta feedback or report a bug', 'feedback bug report problem broken idea suggestion', () => feedbackForm()],
     ['🔧', 'Log a service or repair', 'oil change maintenance add service repair', () => openForm('maint')],
     ['🚗', 'Add a vehicle', 'new car add car', () => openForm('vehicle')],
     ['📄', 'Add insurance or licence paper', 'add papers add insurance add document particulars', () => openForm('doc')],
@@ -122,7 +125,8 @@ const MGS = (() => {
   }
   const POPULAR = ['Accident', 'Vulcanizer', 'Insurance', 'Oil change', 'Fuel', 'Renew papers', 'Driver check', 'Roadside help'];
   function rowHTML(it, i) {
-    const ic = it.tile ? badge3d(TILE[it.tile][1], TILE[it.tile][3], '') : `<span style="font-size:22px;width:38px;text-align:center">${it.icon}</span>`;
+    const MAPI = { '⛽': 'fuel', '🔧': 'wrench', '🚗': 'car', '📄': 'folder', '🧑‍✈️': 'driver', '🚨': 'alert', '📋': 'clip', '📞': 'send', '💬': 'send', '🆘': 'alert', '🔁': 'renew', '✅': 'check', '💳': 'card', '🛣️': 'route', '🧾': 'book', '🔐': 'lock', '📁': 'folder', '📦': 'box', '📍': 'pin', '🪪': 'idcard', '💡': 'sparkle', '🛡️': 'shield' };
+    const ic = it.tile ? badge3d(TILE[it.tile][1], TILE[it.tile][3], '') : MAPI[it.icon] ? badge3d(MAPI[it.icon], 'navy', '') : `<span style="font-size:22px;width:38px;text-align:center" aria-hidden="true">${it.icon}</span>`;
     return `<button class="srow" data-i="${i}">${ic}<span class="grow" style="text-align:left"><b>${esc(it.title)}</b>${it.sub || it.tile ? `<br><span class="small muted">${esc(it.sub || SVC_INTRO[it.tile] || '')}</span>` : ''}</span><span class="small muted">${esc(it.kind)}</span></button>`;
   }
   function open(prefill) {
