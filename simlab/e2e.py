@@ -98,7 +98,7 @@ try:
     check('v5.2.1 pin', 'old records holding a paper copy without a PIN open on the required "Secure your papers" step', own.is_visible('#secf'))
     secure(own, '480213')
     check('v5.2.1 pin', 'after securing: records encrypted on the phone, nothing lost', own.evaluate("(async()=>[localStorage.getItem(SEC.storageKey()).startsWith('{\"enc\":1'), S.vehicles.length, S.docs.length, !!(await FILES.get('f1'))])()") == [True, 1, 1, True])
-    check('baseline', 'v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 31, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
+    check('baseline', 'v3.9 records, all 32 service tiles intact (31 + v5.4 Robotik AI; v5: flat icons, 6 groups)', own.evaluate("[S.vehicles.length, Object.keys(TILE).length, document.querySelectorAll('.tile .rf3d, .rf3d').length>0]") == [1, 32, True], own.evaluate("[S.vehicles.length, Object.keys(TILE).length]"))
     sign_in_app(own, 'owner@simlab.ng')
     check('auth', 'owner signs in; refresh token kept only inside the PIN-encrypted profile', own.evaluate("!!(CLOUD.token && CLOUD.refresh && S.cloud.session)"))
     cloud_tab(own, 'acct')

@@ -1,4 +1,18 @@
-# Robotik MyGarage v5.3.2
+# Robotik MyGarage v5.4.0
+
+v5.4.0 adds **Robotik AI** (Services → Robotik AI, also on Home). Nothing is removed and the database is unchanged:
+- **built-in answers** from the phone's own records: what is due, papers, maintenance, spending, fuel economy, safety, accidents, and any dashboard warning light (English and Pidgin). Works offline and nothing leaves the phone;
+- **local AI (optional)**: Ollama on the same computer (`http://localhost:11434` only, added to the app's security policy). The owner ticks consent each session;
+- **photo check** (warning lights, tyres, leaks, damage) on a local vision model;
+- **manuals**: owner's manuals (text PDFs or .txt) kept on the device, with answers that cite the page;
+- **accident report / insurance claim letter** drafted from an Accidents & Incidents report. It is a built-in template, or written up by the local AI. It is always a draft that the owner sends themselves;
+- **read aloud** with the phone's own voice.
+
+Models: phi4-mini (MIT), qwen2.5vl:7b and nomic-embed-text (Apache 2.0). PDF reading: Mozilla pdf.js (Apache 2.0), in `pdfjs/`. Ideas adapted from the open-source awesome-llm-apps collection. Test: `python3 simlab/regression/ai.py`.
+
+---
+
+## v5.3.2
 
 v5.3.2 adds an anonymous **QR scan counter**:
 - `?src=<code>` on the app address is counted per code and day (opens and first-time phones);
