@@ -1,4 +1,13 @@
-# Robotik MyGarage v5.4.1
+# Robotik MyGarage v5.5.0
+
+v5.5.0 adds **automatic vehicle pictures**. A vehicle with no photo of its own gets a small picture made from its year, make, model and colour, on Home, in the vehicle list, on the vehicle page and live in the vehicle form:
+- **built-in drawing**: the right body shape (saloon, hatchback, SUV, pickup, van/bus or coupe, worked out from the model, or chosen under More details → Picture shape), painted in the colour typed (including "ash", "wine", "champagne"…). Works offline and nothing is uploaded;
+- **real studio picture (optional)**: put an IMAGIN.studio customer key in `config.js` (`imaginKey`). The app then shows the studio render of that make, model, year and colour, falling back to the drawing when offline or when the studio has no picture;
+- the owner's own photo always comes first. Colour now sits next to make, model and year in the form. Test: `python3 simlab/regression/vpics.py`.
+
+---
+
+## v5.4.1
 
 v5.4.1 makes Robotik AI ready for the Robotik AI server: set `aiServer` in config.js (and the security policy) and every phone can use it. Until then it uses built-in answers or Ollama on the same computer.
 
