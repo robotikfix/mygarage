@@ -1,7 +1,7 @@
 /* Robotik MyGarage — Robotik AI (v5.4)
    Services → Robotik AI. Ideas adapted from the open-source awesome-llm-apps collection (Apache 2.0), rebuilt for the phone:
      • Ask about my vehicle   — built-in answers from this phone's records (offline, nothing leaves the phone)
-     • Local AI (optional)    — Ollama on the same computer (http://localhost:11434 only); the owner ticks consent each session
+     • AI (optional)          — the Robotik AI server (MG_CONFIG.aiServer) or Ollama on the same computer; the owner ticks consent each session
      • Photo check            — warning lights, tyres, leaks, damage (local vision model)
      • Manuals                — owner's manuals kept on this device; answers cite the page
      • Accident report / claim letter drafts — from an Accidents & Incidents report; built-in template, or written by the local AI
@@ -72,11 +72,11 @@ const MGAI = (() => {
     const open = (S.incidents || []).filter(i => !v || i.vehicleId === v.id);
     el.innerHTML = `<div class="card small">Built-in answers come from this phone's records and work offline. <b>Check before you act</b> — the assistant only drafts; it never sends, pays or changes anything.</div>
       ${S.vehicles.length > 1 ? `<label class="f">Vehicle<select id="aiv">${vOpts(st.vid)}</select></label>` : ''}
-      <label class="f">How to answer<select id="aimode"><option value="rules">Built-in — works offline, nothing leaves this phone</option><option value="ollama">Local AI on this computer (Ollama)</option></select></label>
+      <label class="f">How to answer<select id="aimode"><option value="rules">Built-in — works offline, nothing leaves this phone</option><option value="ollama">${esc(RAI.remote() ? 'Robotik AI (online)' : 'Local AI on this computer (Ollama)')}</option></select></label>
       <div id="ailocal" hidden class="card" style="background:var(--bg)">
-        <label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" id="aicons" style="width:auto;margin-top:3px"> <span class="small">Let the local AI on this computer read this vehicle's records for this session. It only works when MyGarage is open on the same computer as Ollama; nothing is sent to the internet.</span></label>
+        <label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" id="aicons" style="width:auto;margin-top:3px"> <span class="small">${RAI.remote() ? 'Send this vehicle\'s records, my question and any photo to the Robotik AI server run by Robotik Fix, for this session. They are used only to answer and are not stored on the server. Do not include sensitive personal details.' : 'Let the local AI on this computer read this vehicle\'s records for this session. It only works when MyGarage is open on the same computer as Ollama; nothing is sent to the internet.'}</span></label>
         <div class="row wrap" style="margin-top:8px;gap:8px;align-items:center"><label class="btn ghost sm" style="cursor:pointer">📷 Photo check<input id="aiph" type="file" accept="image/*" capture="environment" hidden></label><img id="aithumb" alt="Photo to check" hidden style="max-height:64px;border-radius:10px"><button class="btn ghost sm" id="ainoph" hidden>Remove photo</button></div>
-        <p class="small muted" style="margin:8px 0 0">Set up once on the computer: install Ollama, run <b>ollama pull ${esc(RAI.cfg().chat)}</b> and <b>ollama pull ${esc(RAI.cfg().vision)}</b>, and set OLLAMA_ORIGINS to https://robotikfix.github.io.</p></div>
+        ${RAI.remote() ? '' : `<p class="small muted" style="margin:8px 0 0">Set up once on the computer: install Ollama, run <b>ollama pull ${esc(RAI.cfg().chat)}</b> and <b>ollama pull ${esc(RAI.cfg().vision)}</b>, and set OLLAMA_ORIGINS to https://robotikfix.github.io.</p>`}</div>
       <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ailib" style="width:auto"> <span class="small" id="ailibl">Search my manuals</span></label>
       <div class="row wrap" style="gap:6px">${TOPICS.map(([k, l]) => `<button class="btn ghost sm" data-ait="${k}">${esc(l)}</button>`).join('')}</div>
       <label class="f" style="margin-top:8px">Your question<textarea id="aiq" maxlength="1500" rows="3" placeholder="e.g. Is my insurance still valid? · The oil light came on — what do I do? · Abeg, wetin dey due for my car?"></textarea></label>
@@ -85,7 +85,7 @@ const MGAI = (() => {
       <div class="row wrap noprint" id="aiacts" hidden style="gap:6px;margin-top:8px"><button class="btn ghost sm" id="aicopy">Copy</button>${RAI.canSpeak() ? '<button class="btn ghost sm" id="aispeak">🔊 Read aloud</button>' : ''}<button class="btn wa sm" id="aiwa">Ask Robotik Fix</button></div>
       <h3>Accident report or claim letter</h3>
       <div class="card">${open.length ? `<label class="f">Report<select id="aiinc">${open.map(i => `<option value="${esc(i.id)}">${esc(fdate(i.date) + ' · ' + (i.type || 'Incident') + ' · ' + (i.location || ''))}</option>`).join('')}</select></label>
-        <button class="btn ghost" id="aiclaim">Draft the letter to my insurer</button><p class="small muted" style="margin:6px 0 0">Built-in template from your report; with the local AI on, it is written up for you. Always a draft — you send it yourself.</p>`
+        <button class="btn ghost" id="aiclaim">Draft the letter to my insurer</button><p class="small muted" style="margin:6px 0 0">Built-in template from your report; with the AI switched on, it is written up for you. Always a draft — you send it yourself.</p>`
         : `<p class="small" style="margin:0">No accident or incident report${v ? ' for this vehicle' : ''} yet. Make one in <a href="#" id="aitoinc">Accidents & Incidents</a>, then come back to draft the letter.</p>`}</div>
       <h3>Manuals</h3>
       <div class="card"><p class="small" style="margin-top:0">Add your owner's manual (PDF with text, or a .txt file). It stays on this device and the assistant quotes the page it used.</p>
@@ -127,7 +127,7 @@ const MGAI = (() => {
           const ans = await RAI.chat({ signal: sig, images: st.photo ? [st.photo.b64] : null, messages: [{ role: 'system', content: st.photo ? RAI.PHOTO + ' Speak to a car owner, not a mechanic. ' + sys : sys },
             { role: 'user', content: 'Vehicle: ' + ev.vehicle + '\n\nRecords:\n' + ev.facts + (L ? '\n\nWarning-light guide:\n' + lightText(L) : '') + man + '\n\nQuestion: ' + text }] });
           if (!out.isConnected) return;
-          show(ans + '\n\n— Sources —\n' + ['Your records for ' + v.name, st.photo ? '📷 Your photo' : '', L ? 'MyGarage warning-light guide' : '', hits.length ? '📚 ' + RAI.sources(hits) : ''].filter(Boolean).join('\n'), 'Local AI (' + (st.photo ? RAI.cfg().vision : RAI.cfg().chat) + ') · check before you act');
+          show(ans + '\n\n— Sources —\n' + ['Your records for ' + v.name, st.photo ? '📷 Your photo' : '', L ? 'MyGarage warning-light guide' : '', hits.length ? '📚 ' + RAI.sources(hits) : ''].filter(Boolean).join('\n'), RAI.where() + ' (' + (st.photo ? RAI.cfg().vision : RAI.cfg().chat) + ') · check before you act');
         } finally { clearTimeout(timer); st.ctl = null; }
       } catch (e) { if (out.isConnected) { const fb = st.photo ? '' : builtIn(text, v); show(fb, (e.name === 'AbortError' ? 'Stopped' : (e.message || String(e))) + (fb ? ' — built-in answer shown.' : '')); } }
       finally { st.busy = false; if (q('#aigo')) q('#aigo').disabled = false; }
@@ -142,7 +142,7 @@ const MGAI = (() => {
       if (st.mode !== 'ollama' || !st.consent) return show(draft, 'Built-in draft · fill in anything in [brackets] and check it before you send');
       if (st.busy) return; st.busy = true; st.ctl = new AbortController(); show('', 'Writing the letter…');
       try { const a = await RAI.chat({ signal: st.ctl.signal, messages: [{ role: 'system', content: 'Rewrite this accident notice as a clear, polite, factual letter from a Nigerian vehicle owner to their insurer. Keep every fact exactly as given; do not add facts, admit fault or guess amounts. Keep the first line "DRAFT" and any [brackets]. ' + RAI.RULES }, { role: 'user', content: draft }] });
-        if (out.isConnected) show(a, 'Local AI draft · check every line before you send it'); }
+        if (out.isConnected) show(a, RAI.where() + ' draft · check every line before you send it'); }
       catch (e) { if (out.isConnected) show(draft, (e.name === 'AbortError' ? 'Stopped' : e.message) + ' — built-in draft shown.'); }
       finally { st.busy = false; st.ctl = null; } };
     // manuals
@@ -151,13 +151,13 @@ const MGAI = (() => {
       q('#aiml').innerHTML = L.map(d => `<div class="item"><div style="flex:1"><b>${esc(d.name)}</b><div class="small muted">${d.chunks} passages · ${d.semantic ? 'smart search' : 'keyword search'}</div></div><button class="btn ghost sm" data-aimrm="${esc(d.id)}">Remove</button></div>`).join('');
       $$('[data-aimrm]', el).forEach(b => b.onclick = async () => { if (!confirm('Remove this manual from this device?')) return; await RAI.lib.remove(b.dataset.aimrm); libDraw(); }); };
     q('#aimf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; q('#aimst').textContent = 'Adding ' + f.name + '…';
-      try { const r = await RAI.lib.add(f, m => { if (q('#aimst')) q('#aimst').textContent = m; }); q('#aimst').textContent = r.name + ' added — ' + r.passages + ' passages' + (r.semantic ? '' : ' (keyword search; the local AI was not reachable)'); }
+      try { const r = await RAI.lib.add(f, m => { if (q('#aimst')) q('#aimst').textContent = m; }); q('#aimst').textContent = r.name + ' added — ' + r.passages + ' passages' + (r.semantic ? '' : ' (keyword search; the AI was not reachable)'); }
       catch (err) { q('#aimst').textContent = err.message || String(err); } libDraw(); };
     libDraw();
     // settings
     q('#aisave').onclick = () => { try { RAI.setCfg({ chat: q('#aicm').value.trim(), vision: q('#aivm').value.trim(), embed: q('#aiem').value.trim() }); q('#aisetst').textContent = 'Saved'; } catch (e) { q('#aisetst').textContent = e.message; } };
     q('#aitest').onclick = async () => { q('#aisetst').textContent = 'Checking…'; const s = await RAI.status(); if (!q('#aisetst')) return;
-      q('#aisetst').textContent = !s.ok ? 'Not reachable: ' + s.error + '. Open MyGarage on the computer running Ollama.' : 'Connected · text ' + (s.chat ? 'ready' : 'missing') + ' · photo ' + (s.vision ? 'ready' : 'missing') + ' · manuals ' + (s.embed ? 'ready' : 'missing'); };
+      q('#aisetst').textContent = !s.ok ? 'Not reachable: ' + s.error + (RAI.remote() ? '. Check your internet connection.' : '. Open MyGarage on the computer running Ollama.') : 'Connected · text ' + (s.chat ? 'ready' : 'missing') + ' · photo ' + (s.vision ? 'ready' : 'missing') + ' · manuals ' + (s.embed ? 'ready' : 'missing'); };
   }
 
   // ---- wiring (nothing removed) ----

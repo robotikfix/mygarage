@@ -1,4 +1,6 @@
-# Robotik MyGarage v5.4.0
+# Robotik MyGarage v5.4.1
+
+v5.4.1 makes Robotik AI ready for the Robotik AI server: set `aiServer` in config.js (and the security policy) and every phone can use it. Until then it uses built-in answers or Ollama on the same computer.
 
 v5.4.0 adds **Robotik AI** (Services → Robotik AI, also on Home). Nothing is removed and the database is unchanged:
 - **built-in answers** from the phone's own records: what is due, papers, maintenance, spending, fuel economy, safety, accidents, and any dashboard warning light (English and Pidgin). Works offline and nothing leaves the phone;
