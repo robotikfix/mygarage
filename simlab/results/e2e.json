@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-16 00:31:12",
- "passed": 86,
+ "run_at": "2026-12-16 15:23:04",
+ "passed": 89,
  "failed": 0,
  "results": [
   {
@@ -510,6 +510,24 @@
   {
    "area": "caching",
    "test": "offline: admin shows \"never stored\", portal shows last copy, app shell still works",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.2 scan counter",
+   "test": "the code is removed from the address after opening (bookmarks and the installed app never count again)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.2 scan counter",
+   "test": "two scans on one phone: 2 opens, 1 new phone; a plain open is not counted",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.3.2 scan counter",
+   "test": "the queue on the phone is empty once sent",
    "pass": true,
    "detail": ""
   },

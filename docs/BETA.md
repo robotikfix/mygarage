@@ -1,19 +1,25 @@
-# Robotik MyGarage v5.3.1 — private beta: deployment and running the test
+# Robotik MyGarage v5.3.2 — private beta: deployment and running the test
+
+## Knowing who is testing
+- **Invite list:** keep your own list of who you invited (name, phone, Android or iPhone).
+- **QR scans:** the tracked QR post (code `beta-sq`) shows, in Beta feedback → QR code scans, how many times it opened the app and on how many phones. This needs the cloud project; until then, each phone keeps its count and sends it later.
+- **Feedback and sign-ins:** beta reports and sign-ins also show active testers.
 
 ## 1. Before you invite anyone
-1. **Staging first.** Deploy v5.3.1 to a staging MyGarage project and pass `docs/BETA_ACCEPTANCE.md` (`docs/STAGING.md` has the steps). Only then repeat on the production MyGarage project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
+1. **Staging first.** Deploy v5.3.2 to a staging MyGarage project and pass `docs/BETA_ACCEPTANCE.md` (`docs/STAGING.md` has the steps). Only then repeat on the production MyGarage project. Use the separate MyGarage project, never the workshop, HQ or Fleet Cloud ones.
 
    **Database:**
 
    | Project has | Run |
    |---|---|
-   | nothing (new project) | `sql/install.sql` (01–23) |
-   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–23) |
-   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–23) |
-   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–23) |
-   | first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–23). See `docs/MIGRATION_21.md` |
-   | v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–23) |
-   | v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23, staff MFA) |
+   | nothing (new project) | `sql/install.sql` (01–24) |
+   | v3.9 (01–05) | `sql/upgrade_v4.sql` (06–24) |
+   | v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–24) |
+   | v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–24) |
+   | first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–24). See `docs/MIGRATION_21.md` |
+   | v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–24) |
+   | v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23–24) |
+   | v5.3.1 (01–23) | `sql/upgrade_v5_3_2.sql` (24, QR scan counter) |
 
    Migration 20 created the private `feedback` bucket, the `mg_feedback` table, `mg_feedback_submit`, `mg_feedback_update`, the summary view and a 2-year retention rule. Migration 22 (v5.2.1) adds:
    - server-side rate limits, counted atomically (10 an hour per network address when not signed in, 300 an hour for all anonymous reports, 30 an hour per signed-in user);

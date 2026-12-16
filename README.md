@@ -1,4 +1,13 @@
-# Robotik MyGarage v5.3.1 — final beta preparation
+# Robotik MyGarage v5.3.2
+
+v5.3.2 adds an anonymous **QR scan counter**:
+- `?src=<code>` on the app address is counted per code and day (opens and first-time phones);
+- nothing about the person or the phone is stored;
+- staff see the counts in the control centre (migration 24).
+
+Everything else is as in v5.3.1, described below.
+
+## v5.3.1 — final beta preparation
 
 v5.3.1 builds on v5.3 and adds:
 - the **Vehicle Care Score** (renamed and corrected: no free safety points without a driver's check; no full points for papers missing a required expiry date);

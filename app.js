@@ -5,7 +5,29 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.3.1';
+const VERSION = '5.3.2';
+/* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
+   this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
+   and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
+(function scanSource() {
+  try {
+    const u = new URL(location.href), src = (u.searchParams.get('src') || '').toLowerCase();
+    if (!u.searchParams.has('src')) return;
+    u.searchParams.delete('src'); history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(src)) return;
+    const seen = JSON.parse(localStorage.getItem('mg-scans') || '{}'), q = JSON.parse(localStorage.getItem('mg-scanq') || '[]');
+    q.push({ src, first: !seen[src] }); seen[src] = seen[src] || new Date().toISOString().slice(0, 10);
+    localStorage.setItem('mg-scans', JSON.stringify(seen)); localStorage.setItem('mg-scanq', JSON.stringify(q.slice(-20)));
+  } catch (e) { }
+})();
+async function scanFlush() {   // queued until the cloud is switched on and the phone is online; sent anonymously (never tied to an account)
+  if (typeof cloudOn !== 'function' || !cloudOn() || !navigator.onLine) return;
+  let q; try { q = JSON.parse(localStorage.getItem('mg-scanq') || '[]'); } catch (e) { q = []; }
+  while (q.length) {
+    try { await api('/rest/v1/rpc/mg_scan_hit', 'POST', { p_src: q[0].src, p_first: !!q[0].first }, false); } catch (e) { if (!/Unknown code|22023/.test(String(e && e.message))) break; }
+    q.shift(); localStorage.setItem('mg-scanq', JSON.stringify(q));
+  }
+}
 const WS = {
   name: 'Robotik Fix Automobile Services Ltd.',
   address: '142 Lekki-Epe Expressway, Ikate, Lekki, Lagos',
@@ -870,7 +892,7 @@ function backupInfo() {
   <div class="where"><div><b>${ico('lock')} On this phone</b><p>All your records, photos and papers live in this browser on this phone. ${pin ? 'Your PIN encrypts them: without the PIN they cannot be read.' : 'Setting a PIN encrypts them, so nobody who picks up the phone can read them.'} Clearing browser data, resetting the phone or uninstalling the browser deletes them.</p></div>
   <div><b>${ico('download')} Backup file</b><p>A copy you keep. It is encrypted with a backup password you choose, so it is safe in Google Drive or email. Without the password it cannot be opened, not even by Robotik Fix.</p></div>
   <div><b>${ico('cloud')} Cloud backup (optional)</b><p>Only if you sign in and turn it on. Records are encrypted on the phone before upload; Robotik Fix stores the encrypted copy but cannot read it. Bookings and messages you send to Robotik Fix are not encrypted this way, because the workshop needs to read them.</p></div>
-  <div><b>${ico('send')} What is never sent</b><p>Nothing leaves the phone unless you tap send, share, back up or sign in. MyGarage has no adverts and no tracking.</p></div></div>
+  <div><b>${ico('send')} What is never sent</b><p>Nothing leaves the phone unless you tap send, share, back up or sign in. MyGarage has no adverts and does not track you. If you opened it from one of our QR codes, that code's count goes up by one: nothing about you is sent.</p></div></div>
   <div class="grid2" style="margin-top:12px"><button type="button" class="btn or" id="wbk">Back up now</button><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></div>`, el => { $('#wbk', el).onclick = () => backupNow(); });
 }
 const DISCOVER = [
@@ -1405,7 +1427,8 @@ async function fbFlush() {
   for (const f of (S.feedback || []).filter(x => x.status === 'queued')) await fbSend(f, null);
   for (const f of (S.feedback || []).filter(x => x.status === 'sent' && x.shot && x.shot.pending)) await fbAttachPending(f);
 }
-window.addEventListener('online', () => { try { fbFlush(); } catch (e) { } });
+window.addEventListener('online', () => { try { fbFlush(); scanFlush(); } catch (e) { } });
+setTimeout(() => { try { scanFlush(); } catch (e) { } }, 1500);
 
 /* ---------- MORE ---------- */
 function renderMore(view) {

@@ -94,6 +94,9 @@ PASS v5.2 feedback — signed-in report reaches the database with app version an
 PASS v5.2 feedback — a tester who never signed in can still send a report (no screenshot, no account)
 PASS caching — admin and provider pages are never stored on the device
 PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
+PASS v5.3.2 scan counter — the code is removed from the address after opening (bookmarks and the installed app never count again)
+PASS v5.3.2 scan counter — two scans on one phone: 2 opens, 1 new phone; a plain open is not counted
+PASS v5.3.2 scan counter — the queue on the phone is empty once sent
 PASS quality — no JavaScript errors in any browser
 
-E2E: 86 passed, 0 failed
+E2E: 89 passed, 0 failed

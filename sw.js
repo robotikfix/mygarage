@@ -1,4 +1,4 @@
-/* Robotik MyGarage service worker — v5.3.1
+/* Robotik MyGarage service worker — v5.3.2
    - Only successful same-origin responses are cached; failures are never stored.
    - Navigations fall back to the cached app shell; other files never get the HTML page as a substitute.
    - New versions install in the background and wait; the app shows "Update ready" and the user chooses when to reload.
@@ -7,7 +7,7 @@
        public (portal, privacy)    network-first, own cache, offline copy
        private (admin, provider)   network-only, never stored on the device, no app-shell substitute
      API calls (other origins) are never touched. */
-const V = '5.3.1';
+const V = '5.3.2';
 const C = 'mygarage-v' + V;
 const CORE = ['./', 'index.html', `security.js?v=${V}`, `services.js?v=${V}`, `datefield.js?v=${V}`, `app.js?v=${V}`, `cloud.js?v=${V}`, `search.js?v=${V}`, `warnlights.js?v=${V}`, `config.js?v=${V}`, 'manifest.webmanifest',
   'rf-icon-192.png', 'rf-icon-512.png', 'rf-maskable-512.png', 'logo.png', 'logo-tile.png', 'apple-touch-icon.png', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2'];

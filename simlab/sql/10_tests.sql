@@ -450,9 +450,9 @@ set role anon;
 select simlab.fails('21 hardening', 'internal settings reader is not callable from outside', $q$select public.mg_setting('insurance_sales')$q$, 'permission');
 select simlab.fails('21 hardening', 'not-signed-in callers cannot reach privileged functions (e.g. create a payment)', $q$select public.mg_payment_create(null, null, null)$q$, 'permission');
 reset role;
-select simlab.ok('21 hardening', 'only the feedback form and RLS helpers remain callable without signing in', (select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select simlab.ok('21 hardening', 'only the feedback form, the QR scan counter and RLS helpers remain callable without signing in', (select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute'))
-  <@ array['mg_doc_visible', 'mg_feedback_submit', 'mg_has_role', 'mg_is_assigned', 'mg_is_provider_member', 'mg_is_staff', 'mg_my_roles', 'mg_provider_compliant']);
+  <@ array['mg_doc_visible', 'mg_feedback_submit', 'mg_scan_hit', 'mg_has_role', 'mg_is_assigned', 'mg_is_provider_member', 'mg_is_staff', 'mg_my_roles', 'mg_provider_compliant']);
 set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
 select simlab.fails('21 hardening', 'signed-in users cannot call it either', $q$select public.mg_setting('insurance_sales')$q$, 'permission');
 reset role;
@@ -535,6 +535,27 @@ select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
 select simlab.ok('23 staff MFA', 'a customer with a second factor is still not staff', not public.mg_is_staff() and public.mg_staff_mfa_state() ->> 'staff' = 'false');
 select set_config('test.aal', '', false); reset role;
 select simlab.ok('23 staff MFA', 'the requirement is recorded in the audit log', exists (select 1 from public.mg_audit_log where action = 'staff_mfa_required'));
+
+-- ===== 24 v5.3.2 QR scan counter =====
+reset role; select set_config('request.headers', '{"cf-connecting-ip":"198.51.100.7"}', false);
+set role anon; select set_config('test.uid', '', false);
+select simlab.ok('24 scan counter', 'an anonymous scan is counted', public.mg_scan_hit('beta-sq', true));
+select public.mg_scan_hit('beta-sq', false); select public.mg_scan_hit('beta-sq', true);
+select simlab.fails('24 scan counter', 'a code with odd characters is refused', $q$select public.mg_scan_hit('x''; drop table x', true)$q$, 'Unknown code');
+select simlab.fails('24 scan counter', 'anonymous visitors cannot read the counts', $q$select count(*) from public.mg_scan_counts$q$, 'permission');
+reset role;
+select simlab.ok('24 scan counter', 'opens and first-time phones counted per code and day', (select opens = 3 and new_devices = 2 from public.mg_scan_counts where src = 'beta-sq' and day = current_date));
+select simlab.ok('24 scan counter', 'nothing about the person or the phone is stored (only day, code, two numbers)', (select array_agg(attname::text order by attnum) from pg_attribute where attrelid = 'public.mg_scan_counts'::regclass and attnum > 0 and not attisdropped) = array['day', 'src', 'opens', 'new_devices']);
+set role anon; select public.mg_scan_hit('beta-sq', false) from generate_series(1, 40); reset role;
+select simlab.ok('24 scan counter', 'one network cannot inflate the count: at most 30 an hour', (select opens from public.mg_scan_counts where src = 'beta-sq' and day = current_date) = 30);
+select simlab.ok('24 scan counter', 'the network address is kept only as a hash in the rate-limit table', not exists (select 1 from public.mg_rate_buckets where bucket like '%198.51.100.7%') and exists (select 1 from public.mg_rate_buckets where bucket like 'scan:%' and bucket <> 'scan:all'));
+set role authenticated; select set_config('test.uid', 'a0000000-0000-0000-0000-00000000000a', false);
+select simlab.ok('24 scan counter', 'a customer cannot read the counts', (select count(*) = 0 from public.mg_scan_summary));
+select set_config('test.uid', '50000000-0000-0000-0000-000000000005', false);
+select simlab.ok('24 scan counter', 'staff (with MFA) see the summary per code', (select opens = 30 and new_devices = 2 and opens_7d = 30 from public.mg_scan_summary where src = 'beta-sq'));
+select set_config('test.aal', 'aal1', false);
+select simlab.ok('24 scan counter', 'staff without MFA do not', (select count(*) = 0 from public.mg_scan_summary));
+select set_config('test.aal', '', false); reset role; select set_config('request.headers', '', false);
 select set_config('test.role', '', false);
 reset role;
 \o

@@ -1,27 +1,28 @@
-# SIMLAB results — Robotik MyGarage v5.3.1
+# SIMLAB results — Robotik MyGarage v5.3.2
 
-Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install (01–23) | 196 passed, 0 failed |
-| 1. Database — v3.9 → v5.3.1 upgrade | 196 passed, 0 failed |
-| 1. Database — v4.0 → v5.3.1 upgrade | 196 passed, 0 failed |
-| 1. Database — v4.1 → v5.3.1 upgrade | 196 passed, 0 failed |
-| 1. Database — v5.2 → v5.3.1 upgrade | 196 passed, 0 failed |
-| 1. Database — first v5.2 package (01–20) → migration 21 → v5.3.1 | 196 passed, 0 failed |
-| 1. Database — v5.2.1 / v5.3 → v5.3.1 (staff MFA) | 196 passed, 0 failed |
+| 1. Database — fresh install (01–24) | 206 passed, 0 failed |
+| 1. Database — v3.9 → v5.3.2 upgrade | 206 passed, 0 failed |
+| 1. Database — v4.0 → v5.3.2 upgrade | 206 passed, 0 failed |
+| 1. Database — v4.1 → v5.3.2 upgrade | 206 passed, 0 failed |
+| 1. Database — v5.2 → v5.3.2 upgrade | 206 passed, 0 failed |
+| 1. Database — first v5.2 package (01–20) → migration 21 → v5.3.2 | 206 passed, 0 failed |
+| 1. Database — v5.2.1 / v5.3 → v5.3.2 | 206 passed, 0 failed |
+| 1. Database — v5.3.1 → v5.3.2 (QR scan counter) | 206 passed, 0 failed |
 | 2. Concurrency (parallel sessions) | 11 passed, 0 failed |
 | 3. Edge functions (Deno) | 23 passed, 0 failed |
-| 4. End-to-end (browsers + DB + functions) | 86 passed, 0 failed |
+| 4. End-to-end (browsers + DB + functions) | 89 passed, 0 failed |
 | 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
 | 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 → v5.3.1 | all 8 upgrade scenarios (7 releases) passed without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 / v5.3.1 → v5.3.2 | all 9 upgrade scenarios (8 releases) passed without loss |
 | 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
-| 7. Installed PWA: v5.2, v5.2.1 and v5.3 → v5.3.1 cache replacement | 24 of 24 checks passed |
+| 7. Installed PWA: v5.2, v5.2.1, v5.3 and v5.3.1 → v5.3.2 cache replacement | 32 of 32 checks passed |
 | 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
 | 8. v5.3 user-experience review (9 areas, axe on new screens) | 78 of 78 checks passed (13 screens checked with axe-core) |
 | 9. v5.3.1 corrections 1–5 (Care Score, safety, expiry, defects, confirmation) | 33 of 33 checks passed (3 screens checked with axe-core) |
@@ -62,13 +63,16 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS axe suggested expiry awaiting confirmation
 - PASS axe critical defect banner (dark)
 
-## v5.3.1 staff MFA (end-to-end)
+## v5.3.1 staff MFA and v5.3.2 scan counter (end-to-end)
 
 - PASS v5.3.1 staff MFA — staff signing in with a password only get the "set up two-step sign-in" screen, not the control centre
 - PASS v5.3.1 staff MFA — the database gives a password-only staff session no roles and no other customers' data
 - PASS v5.3.1 staff MFA — a wrong authenticator code is refused
 - PASS v5.3.1 staff MFA — with the authenticator code the control centre opens with all roles
 - PASS v5.3.1 staff MFA — next sign-in on another computer asks only for the 6-digit code (no new set-up)
+- PASS v5.3.2 scan counter — the code is removed from the address after opening (bookmarks and the installed app never count again)
+- PASS v5.3.2 scan counter — two scans on one phone: 2 opens, 1 new phone; a plain open is not counted
+- PASS v5.3.2 scan counter — the queue on the phone is empty once sent
 
 ## v5.3 user-experience review
 
@@ -172,28 +176,36 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 7_screenshot_survives_restart
 - PASS v5.2 installed and controlled by its service worker
 - PASS v5.2: "Update now" offered
-- PASS v5.2: running v5.3.1 after the update
-- PASS v5.2: all old caches deleted, v5.3.1 caches in place
+- PASS v5.2: running v5.3.2 after the update
+- PASS v5.2: all old caches deleted, v5.3.2 caches in place
 - PASS v5.2: unprotected paper copy → required "Secure your papers" step
 - PASS v5.2: data kept and encrypted
 - PASS v5.2: offline after update, the NEW app shell opens
 - PASS v5.2: offline unlock shows the records and the offline notice
 - PASS v5.2.1 installed and controlled by its service worker
 - PASS v5.2.1: "Update now" offered
-- PASS v5.2.1: running v5.3.1 after the update
-- PASS v5.2.1: all old caches deleted, v5.3.1 caches in place
+- PASS v5.2.1: running v5.3.2 after the update
+- PASS v5.2.1: all old caches deleted, v5.3.2 caches in place
 - PASS v5.2.1: PIN profile opens on the PIN lock
 - PASS v5.2.1: data kept and encrypted
 - PASS v5.2.1: offline after update, the NEW app shell opens
 - PASS v5.2.1: offline unlock shows the records and the offline notice
 - PASS v5.3 installed and controlled by its service worker
 - PASS v5.3: "Update now" offered
-- PASS v5.3: running v5.3.1 after the update
-- PASS v5.3: all old caches deleted, v5.3.1 caches in place
+- PASS v5.3: running v5.3.2 after the update
+- PASS v5.3: all old caches deleted, v5.3.2 caches in place
 - PASS v5.3: PIN profile opens on the PIN lock
 - PASS v5.3: data kept and encrypted
 - PASS v5.3: offline after update, the NEW app shell opens
 - PASS v5.3: offline unlock shows the records and the offline notice
+- PASS v5.3.1 installed and controlled by its service worker
+- PASS v5.3.1: "Update now" offered
+- PASS v5.3.1: running v5.3.2 after the update
+- PASS v5.3.1: all old caches deleted, v5.3.2 caches in place
+- PASS v5.3.1: PIN profile opens on the PIN lock
+- PASS v5.3.1: data kept and encrypted
+- PASS v5.3.1: offline after update, the NEW app shell opens
+- PASS v5.3.1: offline unlock shows the records and the offline notice
 - PASS app_has_all_security_headers
 - PASS app_works_under_header_csp
 - PASS portal.html_headers
@@ -209,22 +221,23 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v3.9 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2 → v5.3.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v5.2 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2.1 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3 (PIN) → v5.3.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.3.2: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.3.2: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2.1 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3.1 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
-- PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
+- PASS Home (restrained look): performance 97, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.9 s, layout shift 0)
-- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
-- PASS first open downloads 267 KB (JavaScript 155 KB gzip) — budget 400 KB
+- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.7 s, layout shift 0)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0.001)
+- PASS first open downloads 268 KB (JavaScript 155 KB gzip) — budget 400 KB
 
 ## Responsive
 
@@ -448,6 +461,9 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS v5.2 feedback — a tester who never signed in can still send a report (no screenshot, no account)
 - PASS caching — admin and provider pages are never stored on the device
 - PASS caching — offline: admin shows "never stored", portal shows last copy, app shell still works
+- PASS v5.3.2 scan counter — the code is removed from the address after opening (bookmarks and the installed app never count again)
+- PASS v5.3.2 scan counter — two scans on one phone: 2 opens, 1 new phone; a plain open is not counted
+- PASS v5.3.2 scan counter — the queue on the phone is empty once sent
 - PASS quality — no JavaScript errors in any browser
 
 ## Concurrency checks
@@ -628,7 +644,7 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS hardening — audit log cannot be emptied with TRUNCATE
 - PASS hardening — internal settings reader is not callable from outside
 - PASS hardening — not-signed-in callers cannot reach privileged functions (e.g. create a payment)
-- PASS hardening — only the feedback form and RLS helpers remain callable without signing in
+- PASS hardening — only the feedback form, the QR scan counter and RLS helpers remain callable without signing in
 - PASS hardening — signed-in users cannot call it either
 - PASS isolation — owner A really has data in many tables (so the isolation checks mean something)
 - PASS isolation — another owner (B) sees none of owner A's rows in any table
@@ -662,6 +678,16 @@ Run: 2026-12-16 00:39 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS staff MFA — with MFA the staff list and audit log are readable again
 - PASS staff MFA — a customer with a second factor is still not staff
 - PASS staff MFA — the requirement is recorded in the audit log
+- PASS scan counter — an anonymous scan is counted
+- PASS scan counter — a code with odd characters is refused
+- PASS scan counter — anonymous visitors cannot read the counts
+- PASS scan counter — opens and first-time phones counted per code and day
+- PASS scan counter — nothing about the person or the phone is stored (only day, code, two numbers)
+- PASS scan counter — one network cannot inflate the count: at most 30 an hour
+- PASS scan counter — the network address is kept only as a hash in the rate-limit table
+- PASS scan counter — a customer cannot read the counts
+- PASS scan counter — staff (with MFA) see the summary per code
+- PASS scan counter — staff without MFA do not
 
 ## Edge-function checks
 

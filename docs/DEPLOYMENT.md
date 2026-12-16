@@ -1,6 +1,6 @@
-# Robotik MyGarage v5.3.1 — production deployment
+# Robotik MyGarage v5.3.2 — production deployment
 
-v5.3.1 is the final beta preparation. It adds migration 23: **staff MFA**, so staff roles work only after an authenticator-app code. It also corrects the Vehicle Care Score. v5.3 added the user-experience changes and needed no database change. v5.2.1 was the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
+v5.3.2 adds migration 24, an anonymous **QR scan counter** (see below). v5.3.1 is the final beta preparation. It adds migration 23: **staff MFA**, so staff roles work only after an authenticator-app code. It also corrects the Vehicle Care Score. v5.3 added the user-experience changes and needed no database change. v5.2.1 was the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
 
 Everything below goes into a **separate MyGarage Supabase project**. Never use the HQ, Fleet Cloud or Partner Cloud projects. Never put the service-role key in `config.js`, the website or a phone.
 
@@ -15,15 +15,16 @@ Everything below goes into a **separate MyGarage Supabase project**. Never use t
 ## 1. Database
 | Project has | Run once |
 |---|---|
-| nothing (new project) | `sql/install.sql` (01–23) |
-| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–23) |
-| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–23) |
-| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–23) |
-| first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–23). See `docs/MIGRATION_21.md` |
-| v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–23) |
-| v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23, staff MFA) |
+| nothing (new project) | `sql/install.sql` (01–24) |
+| v3.9 (01–05) | `sql/upgrade_v4.sql` (06–24) |
+| v4.0 (01–14) | `sql/upgrade_v4_1.sql` (15–24) |
+| v4.1 (01–19) | `sql/upgrade_v5_2.sql` (20–24) |
+| first v5.2 package (01–20) | `sql/migration_21_standalone.sql`, then `sql/upgrade_v5_2_1.sql` (22–24). See `docs/MIGRATION_21.md` |
+| v5.2 with security review (01–21) | `sql/upgrade_v5_2_1.sql` (22–24) |
+| v5.2.1 or v5.3 (01–22) | `sql/upgrade_v5_3_1.sql` (23–24) |
+| v5.3.1 (01–23) | `sql/upgrade_v5_3_2.sql` (24, QR scan counter) |
 
-All seven paths are tested in SIMLAB (196/196 checks each, PostgreSQL 16 with a Supabase stand-in). Take a database backup before upgrading.
+All eight paths are tested in SIMLAB (206/206 checks each, PostgreSQL 16 with a Supabase stand-in). Take a database backup before upgrading.
 
 Migration 22 clears any contact details already stored on beta reports, because those were collected before consent was asked. The reports themselves are kept.
 
@@ -145,6 +146,13 @@ Partner API adapters (`<ID>_ENABLED=true`, `<ID>_BASE_URL`, `<ID>_API_KEY`, `<ID
 **Partner callbacks (v5.2.1).** Every callback body must also carry a unique `event_id` (callbacks without one get 400). A repeated `event_id` is acknowledged as a duplicate and changes nothing, and status changes must follow the allowed order (for example a *cancelled* referral cannot become *active* again). Rejected changes are answered `rejected_transition` and written to the audit log.
 
 **Beta feedback limits (v5.2.1).** The database itself limits reports: 10 an hour per network address for people not signed in (the address is stored only as a hash), 300 an hour across all anonymous reports, and 30 an hour per signed-in user. The count is atomic, so many reports at once cannot slip past it. Contact details are kept only when the tester ticks the consent box.
+
+**QR scan counter (24, v5.3.2).**
+- **How it works:** a QR code that opens `…/mygarage/?src=<code>` is counted per code and day, as opens and first-time phones. The app removes `?src=` from the address straight away, so bookmarks and the installed app never count again.
+- **What is stored:** nothing about the person or phone; a network can add at most 30 an hour.
+- **Before the cloud is on:** the phone keeps the count and sends it once the cloud is switched on.
+- **Reading the counts:** the control centre, **Beta feedback → QR code scans**.
+- **New codes:** use lower-case letters, digits and `-`, up to 32 characters, e.g. `beta-sq`, `flyer-lekki`, `stand-expo`.
 
 **Staff MFA (23, v5.3.1).** A staff account's roles only work when the session was completed with a second factor: an authenticator-app code (TOTP), recorded by Supabase as `aal2`. With a password alone the account has no staff access at all; the database enforces this, not only the page.
 1. In the Supabase dashboard, check **Authentication → Multi-Factor (MFA)**: TOTP must be enabled. It is on by default.

@@ -337,7 +337,7 @@ try:
     # ---------- v5.2 beta feedback: from the app to the database, signed in and not signed in ----------
     rec.evaluate("closeSheet();go('account')"); rec.wait_for_timeout(300); rec.click('[data-a=feedback]'); rec.wait_for_timeout(300)
     rec.fill('.sheet textarea[name=text]', 'E2E: wallet badge does not clear'); rec.click('#fbgo'); rec.wait_for_timeout(2000)
-    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.3.1'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
+    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.3.2'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
     actx = b.new_context(viewport={'width': 390, 'height': 844}); ap = actx.new_page(); ap.on('pageerror', lambda e: ERRS.append('anon ' + str(e)))
     ap.goto(GW + '/index.html'); ap.wait_for_timeout(900)
     ap.evaluate("()=>{S.vehicles.push({id:uid(),name:'Anon car',odo:1});save();render()}"); ap.wait_for_timeout(300)
@@ -357,6 +357,15 @@ try:
     cp.goto(GW + '/index.html'); cp.wait_for_timeout(800); t_app = cp.title()
     check('9 caching', 'offline: admin shows "never stored", portal shows last copy, app shell still works', 'never stored' in t_admin and 'Verified automotive providers' in t_portal and 'MyGarage' in t_app, [t_admin[:80], t_portal[:60], t_app])
     cctx.close()
+    # v5.3.2 QR scan counter: the QR code opens ?src=beta-sq; counted once per open, first-time phones counted once, address cleaned
+    qctx, qp, _ = mk(b, 'QR')
+    qp.goto(GW + '/index.html?src=beta-sq'); qp.wait_for_timeout(2500)
+    check('v5.3.2 scan counter', 'the code is removed from the address after opening (bookmarks and the installed app never count again)', 'src=' not in qp.url)
+    qp.goto(GW + '/index.html?src=beta-sq'); qp.wait_for_timeout(2500)
+    qp.goto(GW + '/index.html'); qp.wait_for_timeout(2000)
+    check('v5.3.2 scan counter', 'two scans on one phone: 2 opens, 1 new phone; a plain open is not counted', psql("select opens || '/' || new_devices from mg_scan_counts where src = 'beta-sq'") == '2/1')
+    check('v5.3.2 scan counter', 'the queue on the phone is empty once sent', qp.evaluate("localStorage.getItem('mg-scanq')") == '[]')
+    qctx.close()
     b.close()
 finally:
     for pr in procs: pr.terminate()
