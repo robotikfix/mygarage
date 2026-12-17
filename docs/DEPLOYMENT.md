@@ -1,4 +1,4 @@
-# Robotik MyGarage v5.3.2 — production deployment
+# Robotik MyGarage v5.5.1 — production deployment
 
 v5.3.2 adds migration 24, an anonymous **QR scan counter** (see below). v5.3.1 is the final beta preparation. It adds migration 23: **staff MFA**, so staff roles work only after an authenticator-app code. It also corrects the Vehicle Care Score. v5.3 added the user-experience changes and needed no database change. v5.2.1 was the security and beta release. It adds migration 22 (feedback rate limits by network address, contact consent, partner-callback deduplication and status rules), mandatory PIN protection for papers on the phone, and the VPS security headers. Deploy to **staging first** (`docs/STAGING.md`) and pass `docs/BETA_ACCEPTANCE.md` before production. v5.2 added the redesigned interface and migration 20 (beta feedback). For the private beta, follow `docs/BETA.md`; the design rules are in `docs/DESIGN.md`.
 

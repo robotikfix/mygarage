@@ -10,7 +10,7 @@
 2_replay => ✅ Already added  This update from Musa I
 8_after_receipt => [0, 0, 'acked']
 3_wallet_file_has_plaintext => False
-3_wallet_saved => {'ver': 1, 'exp': 1797603806198, 'iat': 1797431006198, 'count': 1}
+3_wallet_saved => {'ver': 1, 'exp': 1797638386922, 'iat': 1797465586922, 'count': 1}
 3_wallet_imgs => 1
 2_after_revoke => ⚠️ Update not added  This link is not from a driver or owner linked on this phon
 2_expired_invite => ⚠️ Invite not valid  This invite has expired. Ask the owner 

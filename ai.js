@@ -11,6 +11,28 @@
 const MGAI = (() => {
   if (typeof RAI === 'undefined') return null;
   RAI.init({ ns: 'mg' });
+  /* v5.5.1 storage: manuals live in S.aiLib (index) + the profile's encrypted file store (content), so they are
+     PIN-encrypted, separate for each profile/account, included in full and cloud backups and removed by erase. */
+  const AIID = id => 'ailib_' + id;
+  const STORE = {
+    async all() { const out = []; for (const m of (S.aiLib || [])) { try { const b = await FILES.get(m.att.id); if (b) out.push(Object.assign({}, JSON.parse(await b.text()), { id: m.id, name: m.name, added: m.added })); } catch (e) { } } return out; },
+    async before() { if (!(await requirePin('Manuals are kept encrypted on this phone. MyGarage only stores them in a profile protected by a PIN.'))) throw new Error('A PIN is needed to keep manuals on this phone.'); },
+    async put(rec) { const blob = new Blob([JSON.stringify({ chunks: rec.chunks })], { type: 'application/json' }), aid = AIID(rec.id);
+      await FILES.put(aid, blob); (S.aiLib = S.aiLib || []).push({ id: rec.id, name: rec.name, added: rec.added, chunks: rec.chunks.length, semantic: rec.chunks.some(c => c.v), att: { id: aid, name: rec.name + '.json', type: 'application/json', size: blob.size } }); save(); },
+    async del(id) { const m = (S.aiLib || []).find(x => x.id === id); if (m) { await FILES.del(m.att.id); S.aiLib = S.aiLib.filter(x => x.id !== id); save(); } },
+    async clear() { for (const m of (S.aiLib || []).slice()) await FILES.del(m.att.id); S.aiLib = []; save(); }
+  };
+  RAI.lib.useStore(STORE, { docs: 10, chunks: 1500 });
+  // online AI: the signed-in MyGarage account's access token, refreshed when close to expiry
+  RAI.setAuth(async () => { if (!cloudOn() || !CLOUD.token) return null; if (CLOUD.exp && CLOUD.exp - Date.now() < 120000) await refreshSession(); return CLOUD.token || null; });
+  // manuals saved by v5.4/v5.5 in the old unencrypted library: moved into the encrypted store once a PIN is set, then the old copy is deleted
+  async function migrateLegacy() {
+    let old = []; try { old = await RAI.lib.legacy.all(); } catch (e) { return 0; } if (!old.length) return 0;
+    if (!hasPin()) return -old.length;
+    for (const d of old) { if ((S.aiLib || []).some(x => x.name === d.name)) continue; await STORE.put({ id: d.id, name: d.name, added: d.added, chunks: d.chunks }); }
+    await RAI.lib.legacy.drop(); RAI.lib.useStore(STORE, { docs: 10, chunks: 1500 }); return old.length;
+  }
+  const _eraseAll = SEC.eraseEverything; SEC.eraseEverything = async function () { const r = await _eraseAll.apply(this, arguments); try { await RAI.lib.legacy.drop(); } catch (e) { } return r; };
   const st = { mode: 'rules', consent: false, photo: null, busy: false, ctl: null, vid: '' };
   const vehOf = () => V(st.vid) || V(curV()) || S.vehicles[0];
   const monthStart = () => today().slice(0, 8) + '01';
@@ -53,7 +75,7 @@ const MGAI = (() => {
     if (/summary|overview|everything|report|all/.test(s)) return TOPICS.map(([k]) => topic(k, v)).join('\n\n');
     return hit.length ? hit.slice(0, 2).map(k => topic(k, v)).join('\n\n') : 'Pick a topic above, or ask about papers, service, fuel, costs, safety, accidents or a warning light. For anything else, switch on the local AI or tap Ask Robotik Fix.';
   }
-  const evidence = v => ({ vehicle: vehicleLine(v, true), facts: TOPICS.map(([k]) => topic(k, v)).join('\n\n') });
+  const evidence = v => ({ vehicle: RAI.guard(vehicleLine(v, true)).text, facts: RAI.guard(TOPICS.map(([k]) => topic(k, v)).join('\n\n')).text });
 
   /* ---------- accident report / claim letter ---------- */
   function claimDraft(i) {
@@ -75,13 +97,15 @@ const MGAI = (() => {
       <label class="f">How to answer<select id="aimode"><option value="rules">Built-in — works offline, nothing leaves this phone</option><option value="ollama">${esc(RAI.remote() ? 'Robotik AI (online)' : 'Local AI on this computer (Ollama)')}</option></select></label>
       <div id="ailocal" hidden class="card" style="background:var(--bg)">
         <label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" id="aicons" style="width:auto;margin-top:3px"> <span class="small">${RAI.remote() ? 'Send this vehicle\'s records, my question and any photo to the Robotik AI server run by Robotik Fix, for this session. They are used only to answer and are not stored on the server. Do not include sensitive personal details.' : 'Let the local AI on this computer read this vehicle\'s records for this session. It only works when MyGarage is open on the same computer as Ollama; nothing is sent to the internet.'}</span></label>
+        ${RAI.remote() ? '<label class="row" id="aiphcrow" hidden style="align-items:flex-start;gap:8px;margin-top:6px"><input type="checkbox" id="aiphcons" style="width:auto;margin-top:3px"> <span class="small">Send this photo to the Robotik AI server for this question.</span></label>' : ''}
         <div class="row wrap" style="margin-top:8px;gap:8px;align-items:center"><label class="btn ghost sm" style="cursor:pointer">📷 Photo check<input id="aiph" type="file" accept="image/*" capture="environment" hidden></label><img id="aithumb" alt="Photo to check" hidden style="max-height:64px;border-radius:10px"><button class="btn ghost sm" id="ainoph" hidden>Remove photo</button></div>
         ${RAI.remote() ? '' : `<p class="small muted" style="margin:8px 0 0">Set up once on the computer: install Ollama, run <b>ollama pull ${esc(RAI.cfg().chat)}</b> and <b>ollama pull ${esc(RAI.cfg().vision)}</b>, and set OLLAMA_ORIGINS to https://robotikfix.github.io.</p>`}</div>
-      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ailib" style="width:auto"> <span class="small" id="ailibl">Search my manuals</span></label>
+      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ailib" style="width:auto"> <span class="small" id="ailibl">Search my manuals</span></label>${RAI.remote() ? '<p class="small muted" style="margin:-4px 0 8px">With the online AI, only the passages that match your question are sent with it.</p>' : ''}
       <div class="row wrap" style="gap:6px">${TOPICS.map(([k, l]) => `<button class="btn ghost sm" data-ait="${k}">${esc(l)}</button>`).join('')}</div>
       <label class="f" style="margin-top:8px">Your question<textarea id="aiq" maxlength="1500" rows="3" placeholder="e.g. Is my insurance still valid? · The oil light came on — what do I do? · Abeg, wetin dey due for my car?"></textarea></label>
       <div class="grid2"><button class="btn" id="aigo">Ask</button><button class="btn ghost" id="aistop">Stop</button></div>
       <p class="small muted" id="aist" role="status"></p><div class="answer" id="aiout" hidden style="white-space:pre-wrap"></div>
+      <div class="critb" id="aisafe" hidden role="alert"><p id="aisafet" style="margin:0 0 8px"></p><button class="btn" id="aisafebook">Book an inspection with Robotik Fix</button></div>
       <div class="row wrap noprint" id="aiacts" hidden style="gap:6px;margin-top:8px"><button class="btn ghost sm" id="aicopy">Copy</button>${RAI.canSpeak() ? '<button class="btn ghost sm" id="aispeak">🔊 Read aloud</button>' : ''}<button class="btn wa sm" id="aiwa">Ask Robotik Fix</button></div>
       <h3>Accident report or claim letter</h3>
       <div class="card">${open.length ? `<label class="f">Report<select id="aiinc">${open.map(i => `<option value="${esc(i.id)}">${esc(fdate(i.date) + ' · ' + (i.type || 'Incident') + ' · ' + (i.location || ''))}</option>`).join('')}</select></label>
@@ -100,12 +124,14 @@ const MGAI = (() => {
     if (q('#aiv')) q('#aiv').onchange = e => { stop(); st.vid = e.target.value; st.consent = false; page(el); };
     q('#aimode').onchange = e => { stop(); st.mode = e.target.value; st.consent = false; clearPhoto(); q('#ailocal').hidden = st.mode !== 'ollama'; q('#aicons').checked = false; };
     q('#aicons').onchange = e => { st.consent = e.target.checked; if (!st.consent) stop(); };
-    const clearPhoto = () => { st.photo = null; q('#aithumb').hidden = true; q('#ainoph').hidden = true; };
+    const clearPhoto = () => { st.photo = null; q('#aithumb').hidden = true; q('#ainoph').hidden = true; if (q('#aiphcrow')) { q('#aiphcrow').hidden = true; q('#aiphcons').checked = false; } };
     q('#aiph').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { st.photo = await RAI.shrinkImage(f); q('#aithumb').src = st.photo.dataUrl; q('#aithumb').hidden = false; q('#ainoph').hidden = false; if (!q('#aiq').value.trim()) q('#aiq').value = 'What does this photo show, and what should I do?'; }
-      catch (err) { clearPhoto(); stat.textContent = err.message; } };
+      catch (err) { clearPhoto(); stat.textContent = err.message; } if (q('#aiphcrow')) { q('#aiphcrow').hidden = !st.photo; q('#aiphcons').checked = false; } };
     q('#ainoph').onclick = clearPhoto;
-    const show = (t, s) => { out.textContent = t; out.hidden = !t; q('#aiacts').hidden = !t; stat.textContent = s || ''; };
+    const show = (t, s, qtext) => { out.textContent = t; out.hidden = !t; q('#aiacts').hidden = !t; stat.textContent = s || '';
+      const sf = t ? RAI.safety(qtext != null ? qtext : q('#aiq').value, t) : null; q('#aisafe').hidden = !sf; if (sf) q('#aisafet').textContent = sf.text; };
+    q('#aisafebook').onclick = () => { const v = vehOf(); window.open(waLink('Hello Robotik Fix, I would like a safety inspection for my ' + vehicleLine(v, true) + '. ' + (q('#aiq').value.trim() ? 'Problem: ' + q('#aiq').value.trim() : '')), '_blank', 'noopener'); };
     function stop() { if (st.ctl) st.ctl.abort(); st.ctl = null; RAI.stopSpeak(); }
     $$('[data-ait]', el).forEach(b => b.onclick = () => { q('#aiq').value = b.textContent; show(topic(b.dataset.ait, vehOf()), 'Built-in · from this phone\'s records'); });
     async function ask() {
@@ -114,10 +140,12 @@ const MGAI = (() => {
       try {
         if (st.mode === 'rules') {
           let a = builtIn(text, v); const hits = q('#ailib').checked ? await RAI.lib.search(text, { k: 3, semantic: false }).catch(() => []) : [];
-          if (hits.length) a = (/^Pick a topic/.test(a) ? '' : a + '\n\n') + 'From your manuals (keyword match — check the page):\n\n' + RAI.cite(hits);
+          if (hits.length) a = (/^Pick a topic/.test(a) ? '' : a + '\n\n') + 'From your manuals (keyword match — check the page):\n\n' + RAI.citeView(hits);
           return show(a, 'Built-in · from this phone\'s records' + (hits.length ? ' and manuals' : ''));
         }
-        if (!st.consent) throw new Error('Tick the box to let the local AI read this vehicle\'s records.');
+        if (!st.consent) throw new Error(RAI.remote() ? 'Tick the box to agree to send this vehicle\'s records to the Robotik AI server.' : 'Tick the box to let the local AI read this vehicle\'s records.');
+        if (st.photo && RAI.remote() && !q('#aiphcons').checked) throw new Error('Tick "Send this photo" to send the photo, or remove it.');
+        if (RAI.remote()) { S.settings.aiConsentAt = new Date().toISOString(); save(); }
         st.ctl = new AbortController(); const sig = st.ctl.signal, timer = setTimeout(() => st.ctl && st.ctl.abort(), 180000);
         try {
           const hits = q('#ailib').checked ? await RAI.lib.search(text, { k: 4, signal: sig }).catch(e => { if (e.name === 'AbortError') throw e; return []; }) : [];
@@ -151,8 +179,9 @@ const MGAI = (() => {
       q('#aiml').innerHTML = L.map(d => `<div class="item"><div style="flex:1"><b>${esc(d.name)}</b><div class="small muted">${d.chunks} passages · ${d.semantic ? 'smart search' : 'keyword search'}</div></div><button class="btn ghost sm" data-aimrm="${esc(d.id)}">Remove</button></div>`).join('');
       $$('[data-aimrm]', el).forEach(b => b.onclick = async () => { if (!confirm('Remove this manual from this device?')) return; await RAI.lib.remove(b.dataset.aimrm); libDraw(); }); };
     q('#aimf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; q('#aimst').textContent = 'Adding ' + f.name + '…';
-      try { const r = await RAI.lib.add(f, m => { if (q('#aimst')) q('#aimst').textContent = m; }); q('#aimst').textContent = r.name + ' added — ' + r.passages + ' passages' + (r.semantic ? '' : ' (keyword search; the AI was not reachable)'); }
-      catch (err) { q('#aimst').textContent = err.message || String(err); } libDraw(); };
+      try { const r = await RAI.lib.add(f, m => { if (q('#aimst')) q('#aimst').textContent = m; }); toast(r.name + ' added'); if (q('#aimst')) q('#aimst').textContent = r.name + ' added — ' + r.passages + ' passages' + (r.semantic ? '' : ' (keyword search; the AI was not reachable)'); }
+      catch (err) { if (q('#aimst')) q('#aimst').textContent = err.message || String(err); else toast(err.message || String(err)); } if (!el.isConnected && nav.page === 'svc' && nav.sub === 'ai') render(); else libDraw(); };
+    migrateLegacy().then(n => { if (n < 0 && q('#aimst')) q('#aimst').textContent = 'You have ' + (-n) + ' manual(s) from an earlier version. Set a PIN in Settings to keep them encrypted; they are not used until then.'; else if (n > 0) libDraw(); }).catch(() => { });
     libDraw();
     // settings
     q('#aisave').onclick = () => { try { RAI.setCfg({ chat: q('#aicm').value.trim(), vision: q('#aivm').value.trim(), embed: q('#aiem').value.trim() }); q('#aisetst').textContent = 'Saved'; } catch (e) { q('#aisetst').textContent = e.message; } };

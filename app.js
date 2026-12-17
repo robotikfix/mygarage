@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.5.0';
+const VERSION = '5.5.1';
 /* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
    this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
    and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
@@ -59,7 +59,7 @@ const inDays = n => n < 0 ? plural(-n, 'day') + ' overdue' : n === 0 ? 'Due toda
 const blank = () => ({
   ver: 3, profile: { name: '', phone: '' },
   vehicles: [], drivers: [], fuel: [], trips: [], maint: [], docs: [], expenses: [],
-  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [], incidents: [], feedback: [],
+  fixdocs: [], requests: [], cloudCache: [], orders: [], ddocs: [], glovebox: [], garages: [], checks: [], renewals: [], incidents: [], aiLib: [], feedback: [],
   cloud: {}, rem: {}, settings: { remindDays: 30, remindKm: 1000, theme: 'light', lastPopup: '', lastNotify: '', trusted: { name: '', phone: '' } },
   ui: { vehicle: '' }
 });
@@ -1070,7 +1070,7 @@ const hasPin = () => !!(SEC.active().lock && SEC.st.key);
 function sensitivePresent(d = S) {
   if (!d) return false; const c = d.cloud || {};
   return !!(c.backupKey || c.dk || (c.grant && (c.grant.docs || []).length) || (d.me && d.me.secret) || (d.drivers || []).some(x => x && x.secret)
-    || (d.docs || []).some(x => x && x.att) || (d.ddocs || []).length || (d.glovebox || []).some(x => x && x.att) || (d.me && d.me.wallet));
+    || (d.docs || []).some(x => x && x.att) || (d.ddocs || []).length || (d.glovebox || []).some(x => x && x.att) || (d.aiLib || []).length || (d.me && d.me.wallet));
 }
 function requirePin(why) {
   if (hasPin()) return Promise.resolve(true);

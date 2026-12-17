@@ -1,5 +1,67 @@
-# Robotik MyGarage v5.3.1: staging acceptance report
+# Robotik MyGarage v5.5.1: staging acceptance report
 
+| | |
+|---|---|
+| Release | v5.5.1 (git `main`; baseline v5.5.0) |
+| Report status | **NOT COMPLETED. Staging has not been deployed, the Robotik AI server is not running yet, and no physical-device tests have been run.** |
+| Reason | There is no staging Supabase project: the Free plan's two project slots are used by Robotik Fleet Cloud and the workshop project. There is no VPS for the AI server yet. Both need the owner's decision. |
+| Prepared by | Claude (automated preparation and SIMLAB testing) |
+| Date prepared | 2026-12-17 |
+
+Nothing here is marked as passed unless it was actually run. SIMLAB (`simlab/results/REPORT.md`) proves the code in a local lab; it does not replace this report.
+
+## v5.5.1 additions to complete on staging
+
+### A. Robotik AI server (items 1–4, 10, 17)
+| Step | Done by | Date | Result |
+|---|---|---|---|
+| VPS rented (8 vCPU / 16 GB recommended); `ai.<domain>` DNS A record set | | | ☐ |
+| `.env`: `SUPABASE_PROJECTS` = **staging** MyGarage URL + public anon key; `bash install.sh ai.<domain>` | | | ☐ |
+| `/api/tags` without sign-in returns 401; port 11434 closed from outside | | | ☐ |
+| Staging app built with `aiServer` and the address in `connect-src` (index.html + `deploy/vps`) | | | ☐ |
+| Signed-in user: Test connection lists 3 models; a question is answered | | | ☐ |
+| 11th question in one minute is refused (per-account quota); a second account still works | | | ☐ |
+| `docker compose logs gateway caddy` contain no question, answer or token | | | ☐ |
+| Real-model cases: `AI_SERVER=… AI_TOKEN=… python3 simlab/ai_cases/run_cases.py` all pass | | | ☐ |
+| `simlab/ai_cases/cases.json` reviewed and signed off by a qualified Robotik Fix technician (`validated_by`) | | | ☐ |
+
+### B. AI documents and consent (items 5–9, 11)
+| Step | Done by | Date | Result |
+|---|---|---|---|
+| Add a manual: PIN requested first; after PIN, the manual is listed | | | ☐ |
+| Lock and unlock: the manual is still searchable; a second profile on the phone sees none | | | ☐ |
+| Full encrypted backup → restore on another phone: the manual comes back | | | ☐ |
+| Cloud backup → restore: the manual comes back | | | ☐ |
+| Erase everything: no manual left (check Settings → What is stored where) | | | ☐ |
+| Online AI asks for records consent and, separately, for each photo | | | ☐ |
+| A brake question shows the red safety box and the WhatsApp booking opens | | | ☐ |
+
+### C. Physical devices (item 25): Android (Chrome) and iPhone (Safari, installed to Home Screen)
+| Check | Android | iPhone |
+|---|---|---|
+| Install, open offline, update banner works | ☐ | ☐ |
+| Vehicle form: colour + live picture; own photo from camera replaces it | ☐ | ☐ |
+| Robotik AI: built-in answers, warning lights, read aloud | ☐ | ☐ |
+| Manual PDF added (text PDF), page cited | ☐ | ☐ |
+| Photo check (online AI) with consent | ☐ | ☐ |
+| PIN, auto-lock, unlock | ☐ | ☐ |
+
+### D. Live account isolation and staff MFA (item 26)
+| Step | Done by | Date | Result |
+|---|---|---|---|
+| Two owners on two phones: neither sees the other's vehicles, papers, manuals or backups (`docs/STAGING.md` two-user test) | | | ☐ |
+| Staff account without MFA cannot open the control centre; with MFA it can | | | ☐ |
+| A token from another Supabase project is refused by the AI gateway | | | ☐ |
+
+### E. Cloud backup and restore (item 27)
+| Step | Done by | Date | Result |
+|---|---|---|---|
+| Back up now with photos, papers and a manual; restore onto a fresh phone; counts match | | | ☐ |
+| The 10-version history is kept; the oldest is removed on the 11th | | | ☐ |
+
+---
+
+## Earlier report (v5.3.1), still to complete
 | | |
 |---|---|
 | Release | v5.3.1 (see the git commit on `main`) |

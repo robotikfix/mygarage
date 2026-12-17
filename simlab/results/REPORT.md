@@ -1,10 +1,10 @@
-# SIMLAB results — Robotik MyGarage v5.3.2
+# SIMLAB results — Robotik MyGarage v5.5.1
 
-Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-17 01:11 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
-| 1. Database — fresh install (01–24) | 206 passed, 0 failed |
+| 1. Database — fresh install (01–24; the database is unchanged since v5.3.2) | 206 passed, 0 failed |
 | 1. Database — v3.9 → v5.3.2 upgrade | 206 passed, 0 failed |
 | 1. Database — v4.0 → v5.3.2 upgrade | 206 passed, 0 failed |
 | 1. Database — v4.1 → v5.3.2 upgrade | 206 passed, 0 failed |
@@ -15,14 +15,15 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 | 2. Concurrency (parallel sessions) | 11 passed, 0 failed |
 | 3. Edge functions (Deno) | 23 passed, 0 failed |
 | 4. End-to-end (browsers + DB + functions) | 89 passed, 0 failed |
-| 5. App regression (9 suites incl. search, warning lights, Colour/Calm looks) | all passed, no JavaScript errors |
+| 5. App regression (13 suites incl. search, warning lights, looks, vehicle pictures, Robotik AI, AI security, AI gateway) | all passed, no JavaScript errors |
+| 5b. Real-model automotive cases | not run here (needs the live AI server) |
 | 6. Accessibility (axe-core, WCAG 2.2 A/AA) | 96 of 96 screens with no WCAG 2.2 A/AA violations (axe-core rules) |
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 / v5.3.1 → v5.3.2 | all 9 upgrade scenarios (8 releases) passed without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 / v5.3.1 / v5.3.2 / v5.4.0 / v5.4.1 / v5.5.0 → v5.5.1 | all 13 upgrade scenarios (12 releases) passed without loss |
 | 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
-| 7. Installed PWA: v5.2, v5.2.1, v5.3 and v5.3.1 → v5.3.2 cache replacement | 32 of 32 checks passed |
+| 7. Installed PWA: v5.2, v5.2.1, v5.3, v5.3.1, v5.3.2, v5.4.0, v5.4.1 and v5.5.0 → v5.5.1 cache replacement | 64 of 64 checks passed |
 | 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
 | 8. v5.3 user-experience review (9 areas, axe on new screens) | 78 of 78 checks passed (13 screens checked with axe-core) |
 | 9. v5.3.1 corrections 1–5 (Care Score, safety, expiry, defects, confirmation) | 33 of 33 checks passed (3 screens checked with axe-core) |
@@ -155,6 +156,87 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS axe Robotik Fix ask
 - PASS axe privacy notice
 
+## v5.5.1 Robotik AI security, AI gateway and vehicle pictures
+
+**ai_security**
+
+- old_library_waits_for_pin => True
+- manual_added_after_pin => True
+- old_library_migrated_and_removed => True
+- manual_encrypted_at_rest => True
+- manual_in_full_backup => True
+- pin_now_required_to_stay => True
+- injection_sentence_removed => True
+- safety_banner_builtin => True
+- no_banner_for_normal_question => True
+- other_profile_cannot_see_manuals => True
+- server_mode_label => True
+- consent_required_nothing_sent => True
+- not_signed_in_blocked => True
+- signed_in_answer_with_token => True
+- safety_banner_on_ai_answer => True
+- consent_time_recorded => True
+- photo_needs_its_own_consent => True
+- photo_sent_after_consent => True
+- expired_signin_message => True
+
+**aigateway**
+
+- no_origin_refused => True
+- other_site_refused => True
+- no_signin_401 => True
+- tags_need_signin_too => True
+- forged_token_401 => True
+- expired_token_401 => True
+- other_project_token_401 => True
+- signed_in_answer => True
+- answer_length_capped => True
+- streaming_off_tokens_capped => True
+- tags_filtered_to_allowed_models => True
+- model_not_allowed => True
+- pull_blocked => True
+- too_big_refused => True
+- too_many_messages_refused => True
+- token_check_cached => True
+- per_account_quota => True
+- other_account_not_affected => True
+- preflight_allows_auth_header => True
+- health_counts_only => True
+- log_has_no_questions_or_answers => True
+
+**ai**
+
+- tile_added_nothing_removed => True
+- builtin_papers => True
+- builtin_warning_light => True
+- builtin_fuel => True
+- no_ai_calls_in_builtin_mode => True
+- manual_added => True
+- builtin_manual_page => True
+- consent_required => True
+- local_ai_records_and_manual => True
+- photo_on_vision_model => True
+- claim_draft_ai => True
+- claim_draft_builtin => True
+- records_unchanged => True
+
+**vpics**
+
+- multi_word_models => True
+- shape_with_hyphens => True
+- shapes => True
+- colours => True
+- home_has_picture => True
+- no_key_no_outside_requests => True
+- list_pictures => True
+- vehicle_page_picture => True
+- colour_visible_in_form => True
+- live_preview_van_blue => True
+- own_photo_first => True
+- studio_requested_with_details => True
+- studio_missing_falls_back_to_drawing => True
+
+
 ## v5.2.1 security controls
 
 - PASS 2_pin_asked_before_copy_is_kept
@@ -176,36 +258,68 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 7_screenshot_survives_restart
 - PASS v5.2 installed and controlled by its service worker
 - PASS v5.2: "Update now" offered
-- PASS v5.2: running v5.3.2 after the update
-- PASS v5.2: all old caches deleted, v5.3.2 caches in place
+- PASS v5.2: running v5.5.1 after the update
+- PASS v5.2: all old caches deleted, v5.5.1 caches in place
 - PASS v5.2: unprotected paper copy → required "Secure your papers" step
 - PASS v5.2: data kept and encrypted
 - PASS v5.2: offline after update, the NEW app shell opens
 - PASS v5.2: offline unlock shows the records and the offline notice
 - PASS v5.2.1 installed and controlled by its service worker
 - PASS v5.2.1: "Update now" offered
-- PASS v5.2.1: running v5.3.2 after the update
-- PASS v5.2.1: all old caches deleted, v5.3.2 caches in place
+- PASS v5.2.1: running v5.5.1 after the update
+- PASS v5.2.1: all old caches deleted, v5.5.1 caches in place
 - PASS v5.2.1: PIN profile opens on the PIN lock
 - PASS v5.2.1: data kept and encrypted
 - PASS v5.2.1: offline after update, the NEW app shell opens
 - PASS v5.2.1: offline unlock shows the records and the offline notice
 - PASS v5.3 installed and controlled by its service worker
 - PASS v5.3: "Update now" offered
-- PASS v5.3: running v5.3.2 after the update
-- PASS v5.3: all old caches deleted, v5.3.2 caches in place
+- PASS v5.3: running v5.5.1 after the update
+- PASS v5.3: all old caches deleted, v5.5.1 caches in place
 - PASS v5.3: PIN profile opens on the PIN lock
 - PASS v5.3: data kept and encrypted
 - PASS v5.3: offline after update, the NEW app shell opens
 - PASS v5.3: offline unlock shows the records and the offline notice
 - PASS v5.3.1 installed and controlled by its service worker
 - PASS v5.3.1: "Update now" offered
-- PASS v5.3.1: running v5.3.2 after the update
-- PASS v5.3.1: all old caches deleted, v5.3.2 caches in place
+- PASS v5.3.1: running v5.5.1 after the update
+- PASS v5.3.1: all old caches deleted, v5.5.1 caches in place
 - PASS v5.3.1: PIN profile opens on the PIN lock
 - PASS v5.3.1: data kept and encrypted
 - PASS v5.3.1: offline after update, the NEW app shell opens
 - PASS v5.3.1: offline unlock shows the records and the offline notice
+- PASS v5.3.2 installed and controlled by its service worker
+- PASS v5.3.2: "Update now" offered
+- PASS v5.3.2: running v5.5.1 after the update
+- PASS v5.3.2: all old caches deleted, v5.5.1 caches in place
+- PASS v5.3.2: PIN profile opens on the PIN lock
+- PASS v5.3.2: data kept and encrypted
+- PASS v5.3.2: offline after update, the NEW app shell opens
+- PASS v5.3.2: offline unlock shows the records and the offline notice
+- PASS v5.4.0 installed and controlled by its service worker
+- PASS v5.4.0: "Update now" offered
+- PASS v5.4.0: running v5.5.1 after the update
+- PASS v5.4.0: all old caches deleted, v5.5.1 caches in place
+- PASS v5.4.0: PIN profile opens on the PIN lock
+- PASS v5.4.0: data kept and encrypted
+- PASS v5.4.0: offline after update, the NEW app shell opens
+- PASS v5.4.0: offline unlock shows the records and the offline notice
+- PASS v5.4.1 installed and controlled by its service worker
+- PASS v5.4.1: "Update now" offered
+- PASS v5.4.1: running v5.5.1 after the update
+- PASS v5.4.1: all old caches deleted, v5.5.1 caches in place
+- PASS v5.4.1: PIN profile opens on the PIN lock
+- PASS v5.4.1: data kept and encrypted
+- PASS v5.4.1: offline after update, the NEW app shell opens
+- PASS v5.4.1: offline unlock shows the records and the offline notice
+- PASS v5.5.0 installed and controlled by its service worker
+- PASS v5.5.0: "Update now" offered
+- PASS v5.5.0: running v5.5.1 after the update
+- PASS v5.5.0: all old caches deleted, v5.5.1 caches in place
+- PASS v5.5.0: PIN profile opens on the PIN lock
+- PASS v5.5.0: data kept and encrypted
+- PASS v5.5.0: offline after update, the NEW app shell opens
+- PASS v5.5.0: offline unlock shows the records and the offline notice
 - PASS app_has_all_security_headers
 - PASS app_works_under_header_csp
 - PASS portal.html_headers
@@ -221,22 +335,26 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.3.2: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v3.9 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2 → v5.3.2: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v5.2 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2.1 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3.1 (PIN) → v5.3.2: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.5.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.5.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3.2 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.4.0 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.4.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.5.0 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
-- PASS Home (restrained look): performance 97, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0.005)
+- PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.7 s, layout shift 0)
-- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0.001)
+- PASS First-run welcome: performance 95, accessibility 100, best practices 100 (largest paint 3.0 s, layout shift 0)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0)
 - PASS first open downloads 268 KB (JavaScript 155 KB gzip) — budget 400 KB
 
 ## Responsive
@@ -256,7 +374,7 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS tabs_click_and_mark_current 
 - PASS papers_card_opens_wallet 
 - PASS all_service_tiles_open 
-- PASS tiles_opened 24
+- PASS tiles_opened 25
 - PASS no_service_lost 
 - PASS wallet_lists_papers 
 - PASS wallet_tools_open 
@@ -378,7 +496,7 @@ Run: 2026-12-16 15:33 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 - PASS v5.2.1 pin — old records holding a paper copy without a PIN open on the required "Secure your papers" step
 - PASS v5.2.1 pin — after securing: records encrypted on the phone, nothing lost
-- PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
+- PASS baseline — v3.9 records, all 32 service tiles intact (31 + v5.4 Robotik AI; v5: flat icons, 6 groups)
 - PASS auth — owner signs in; refresh token kept only inside the PIN-encrypted profile
 - PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 - PASS backup — one-time recovery code shown (key recovery without Robotik Fix)

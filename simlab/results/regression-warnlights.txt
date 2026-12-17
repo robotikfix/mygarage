@@ -19,5 +19,5 @@ guide_opens_sign => True
 search_finds_sign => ['Check engine light', 'Warning Lights']
 turn_off_respected => True
 never_interrupts_other_screens => True
-tile_present => 31
+tile_present => 32
 NO ERRORS

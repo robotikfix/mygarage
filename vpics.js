@@ -18,17 +18,17 @@ const MGPIC = (() => {
     const m = COLOURS.find(([r]) => r.test(s)); return m ? m[1] : '#9aa3ad';
   }
   const STYLES = {
-    pickup: /hilux|tacoma|tundra|navara|ranger|d-?max|f-?150|f150|frontier|l200|triton|amarok|bt-?50|silverado|sierra|ram\b|pick-?up|gladiator|t60|landtrek|kb\b/,
+    pickup: /hi ?-?lux|tacoma|tundra|navara|ranger|d-?max|f-?150|f150|frontier|l200|triton|amarok|bt-?50|silverado|sierra|ram\b|pick-?up|gladiator|t60|landtrek|kb\b/,
     van: /hiace|sienna|odyssey|quest|sprinter|transit|coaster|rosa|bus|van|hiroof|urvan|alphard|previa|estima|starex|h-?1|carnival|sedona|vito|caravan|grand caravan|master|boxer|ducato|toyota noah|voxy|alza|innova/,
-    suv: /rav ?4|highlander|prado|land ?cruiser|4runner|sequoia|fortuner|venza|c-?hr|cr-?v|pilot|hr-?v|passport|santa ?fe|tucson|creta|palisade|kona|sportage|sorento|seltos|telluride|pathfinder|murano|x-?trail|rogue|armada|patrol|qashqai|explorer|edge|escape|expedition|everest|bronco|x[1-7]\b|gl[abcesk]|ml\b|g-?class|g ?wagon|range ?rover|discovery|defender|evoque|velar|rx\b|gx\b|lx\b|nx\b|ux\b|q[3-8]\b|tiguan|touareg|cayenne|macan|outlander|pajero|montero|grand cherokee|cherokee|compass|wrangler|tahoe|suburban|traverse|equinox|trailblazer|captiva|escalade|navigator|cx-?[3-9]|terrain|acadia|yukon|mdx|rdx|qx\d+|fx\d+|xc\d0|jeep|suv|geely|chery tiggo|tiggo|haval|jetour|terios|rush|duster/,
+    suv: /rav ?4|highlander|prado|land ?cruiser|4runner|sequoia|fortuner|venza|c-?hr|cr-?v|pilot|hr-?v|passport|santa ?fe|tucson|creta|palisade|kona|sportage|sorento|seltos|telluride|pathfinder|murano|x[- ]?trail|rogue|armada|patrol|qashqai|explorer|edge|escape|expedition|everest|bronco|\bx[1-7]\b|gl[abcesk]|\bml\b|g-?class|g ?wagon|range ?rover|discovery|defender|evoque|velar|\b(rx|gx|lx|nx|ux)\b|\bq[3-8]\b|tiguan|touareg|cayenne|macan|outlander|pajero|montero|grand cherokee|cherokee|compass|wrangler|tahoe|suburban|traverse|equinox|trailblazer|captiva|escalade|navigator|cx-?[3-9]|terrain|acadia|yukon|mdx|rdx|qx\d+|fx\d+|xc\d0|jeep|suv|geely|chery tiggo|tiggo|haval|jetour|terios|rush|duster/,
     hatch: /yaris|vitz|fit\b|jazz|golf|polo|i10|i20|picanto|rio\b|matrix|swift|alto|celerio|micra|march|note|spark|aveo|sandero|clio|208|fiesta|focus hatch|mini\b|up!?|hatch|corolla hatch|auris|ist\b|passo/,
     coupe: /coupe|mustang|camaro|86\b|gt86|supra|370z|350z|challenger|corvette|911|tt\b|rc\b|brz/
   };
   function styleOf(v) {
     const p = String((v && v.picStyle) || '').toLowerCase();
     if (p && p !== 'auto') return { saloon: 'saloon', hatchback: 'hatch', suv: 'suv', pickup: 'pickup', 'van / bus': 'van', coupe: 'coupe' }[p] || 'saloon';
-    const t = ((v && v.make) || '') + ' ' + ((v && v.model) || '') + ' ' + ((v && v.bodyType) || ''); const s = t.toLowerCase();
-    for (const k of ['pickup', 'van', 'suv', 'coupe', 'hatch']) if (STYLES[k].test(s)) return k;
+    const t = ((v && v.make) || '') + ' ' + ((v && v.model) || '') + ' ' + ((v && v.bodyType) || ''), s = t.toLowerCase().replace(/\s+/g, ' '), s2 = s.replace(/[-_/]+/g, ' ');
+    for (const k of ['pickup', 'van', 'suv', 'coupe', 'hatch']) if (STYLES[k].test(s) || STYLES[k].test(s2)) return k;
     return 'saloon';
   }
   const shade = (hex, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)))).map(n => n.toString(16).padStart(2, '0')).join('');
@@ -55,10 +55,26 @@ ${d.wh.map(wheel).join('')}</svg>`;
   }
   const dataUrl = v => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(v));
   const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  /* v5.5.1: multi-word and written-differently model names ("Land Cruiser Prado", "Range Rover Sport", "CRV", "Rav-4",
+     "C300") are mapped to one model family (and range). To be checked against the studio's car list once a key is issued. */
+  const FAM = [['land cruiser prado', 'land-cruiser', 'land-cruiser-prado'], ['land cruiser', 'land-cruiser'], ['range rover sport', 'range-rover-sport'], ['range rover evoque', 'range-rover-evoque'],
+    ['range rover velar', 'range-rover-velar'], ['range rover', 'range-rover'], ['grand cherokee', 'grand-cherokee'], ['grand caravan', 'grand-caravan'], ['santa fe', 'santa-fe'], ['x trail', 'x-trail'],
+    ['cr v', 'cr-v'], ['hr v', 'hr-v'], ['c hr', 'c-hr'], ['rav 4', 'rav4'], ['4 runner', '4runner'], ['f 150', 'f-150'], ['d max', 'd-max'], ['bt 50', 'bt-50'], ['corolla cross', 'corolla-cross'],
+    ['model 3', 'model-3'], ['model y', 'model-y'], ['model s', 'model-s'], ['model x', 'model-x'], ['1 series', '1-series'], ['3 series', '3-series'], ['5 series', '5-series'], ['7 series', '7-series'],
+    ['a class', 'a-class'], ['c class', 'c-class'], ['e class', 'e-class'], ['s class', 's-class'], ['g class', 'g-class'], ['m class', 'm-class'], ['gl class', 'gl-class']];
+  function family(model) {
+    let m = ' ' + String(model || '').toLowerCase().replace(/[-_/.]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    m = m.replace(/ rav4 /, ' rav 4 ').replace(/ crv /, ' cr v ').replace(/ hrv /, ' hr v ').replace(/ chr /, ' c hr ').replace(/ xtrail /, ' x trail ').replace(/ 4runner /, ' 4 runner ').replace(/ f150 /, ' f 150 ').replace(/ dmax /, ' d max ')
+      .replace(/ ([aces])\s?(\d{3})(\s?[a-z]+)? /, ' $1 class ').replace(/ ml\s?\d{3} /, ' m class ').replace(/ gl\s?\d{3} /, ' gl class ').replace(/ ([1357])\d{2}[a-z]* /, ' $1 series ');
+    const t = m.trim(), f = FAM.find(([k]) => t === k || t.startsWith(k + ' '));
+    if (f) return { family: f[1], range: f[2] || '' };
+    return { family: slug(t.split(' ')[0]), range: '' };
+  }
   function imaginUrl(v) {
     if (!KEY || !v || !v.make || !v.model) return '';
-    const m = String(v.model).trim().split(/\s+/)[0];
-    const q = { customer: KEY, make: slug(v.make), modelFamily: slug(m), angle: '23', zoomType: 'fullscreen', width: '400' };
+    const fm = family(v.model);
+    const q = { customer: KEY, make: slug(v.make), modelFamily: fm.family, angle: '23', zoomType: 'fullscreen', width: '400' };
+    if (fm.range) q.modelRange = fm.range;
     if (/^\d{4}$/.test(String(v.year || ''))) q.modelYear = String(v.year);
     if (v.colour) q.paintDescription = slug(v.colour);
     return 'https://cdn.imagin.studio/getImage?' + new URLSearchParams(q).toString();
@@ -102,5 +118,5 @@ ${d.wh.map(wheel).join('')}</svg>`;
   css.textContent = '.autopic{background:linear-gradient(180deg,#eef2f7,#dfe6ee)!important}.autopic img,.vimg img.mgpic,.vpic img.mgpic{width:100%;height:100%;object-fit:contain}body.dark .autopic{background:linear-gradient(180deg,#1d2633,#141b24)!important}';
   document.head.appendChild(css);
   if (S && !SEC.st.locked) try { render(); } catch (e) { }
-  return { svg, dataUrl, styleOf, colourHex, imaginUrl, fillAuto };
+  return { svg, dataUrl, styleOf, colourHex, imaginUrl, family, fillAuto };
 })();

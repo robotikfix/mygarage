@@ -1,0 +1,1 @@
+Real-model cases skipped: set AI_SERVER and AI_TOKEN to run them against the Robotik AI server.

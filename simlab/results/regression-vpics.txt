@@ -1,0 +1,14 @@
+multi_word_models => True
+shape_with_hyphens => True
+shapes => True
+colours => True
+home_has_picture => True
+no_key_no_outside_requests => True
+list_pictures => True
+vehicle_page_picture => True
+colour_visible_in_form => True
+live_preview_van_blue => True
+own_photo_first => True
+studio_requested_with_details => True
+studio_missing_falls_back_to_drawing => True
+NO ERRORS

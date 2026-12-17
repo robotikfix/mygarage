@@ -16,6 +16,10 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://127.0.0.1:8785/manifest.webmanifest'); pg.evaluate(SEED); pg.goto('http://127.0.0.1:8785/index.html'); pg.wait_for_timeout(1200)
     pg.evaluate("closeSheet()")
+    fam = pg.evaluate("['Land Cruiser Prado','Range Rover Sport','CRV','Rav-4','C300','Santa Fe','Corolla','4Runner','X-Trail','E 350'].map(m=>{const f=MGPIC.family(m);return f.family+(f.range?'/'+f.range:'')}).join(',')")
+    R['multi_word_models'] = fam == 'land-cruiser/land-cruiser-prado,range-rover-sport,cr-v,rav4,c-class,santa-fe,corolla,4runner,x-trail,e-class'
+    if not R['multi_word_models']: print('FAM', fam)
+    R['shape_with_hyphens'] = pg.evaluate("[{make:'Toyota',model:'Land-Cruiser'},{make:'Honda',model:'CRV'},{make:'Nissan',model:'X Trail'},{make:'Toyota',model:'Hi-Lux'}].map(MGPIC.styleOf).join(',')") == 'suv,suv,suv,pickup'
     R['shapes'] = pg.evaluate("S.vehicles.map(v=>MGPIC.styleOf(v)).join(',')") == 'saloon,pickup,suv'
     R['colours'] = pg.evaluate("['Silver','Wine','Ash','pearl white','#123456','unknown'].map(MGPIC.colourHex).join(',')") == '#c3c7cc,#6d1a2a,#7c8289,#f4f5f2,#123456,#9aa3ad'
     R['home_has_picture'] = pg.evaluate("[...document.querySelectorAll('.vpic.autopic img')].length") >= 1

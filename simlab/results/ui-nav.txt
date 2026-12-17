@@ -2,7 +2,7 @@ PASS five_tabs
 PASS tabs_click_and_mark_current 
 PASS papers_card_opens_wallet 
 PASS all_service_tiles_open 
-PASS tiles_opened 24
+PASS tiles_opened 25
 PASS no_service_lost 
 PASS wallet_lists_papers 
 PASS wallet_tools_open 

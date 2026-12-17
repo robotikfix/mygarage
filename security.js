@@ -191,7 +191,7 @@ const SEC = (() => {
     for (const f of ['date', 'expiry', 'issueDate', 'nextDate', 'licenceExpiry', 'extExpiry', 'odoDate', 'neededBy']) if (o[f] !== undefined && o[f] !== '' && !DATE_RE.test(o[f])) delete o[f];
     return o;
   }
-  const STORES = ['vehicles', 'drivers', 'fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'requests', 'orders', 'ddocs', 'glovebox', 'garages', 'checks', 'renewals', 'incidents'];
+  const STORES = ['vehicles', 'drivers', 'fuel', 'trips', 'maint', 'docs', 'expenses', 'fixdocs', 'requests', 'orders', 'ddocs', 'glovebox', 'garages', 'checks', 'renewals', 'incidents', 'aiLib'];
   function cleanData(d, opts = {}) {
     if (!d || typeof d !== 'object') throw Error('Invalid data');
     const out = {};

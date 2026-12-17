@@ -1,6 +1,6 @@
 PASS v5.2.1 pin — old records holding a paper copy without a PIN open on the required "Secure your papers" step
 PASS v5.2.1 pin — after securing: records encrypted on the phone, nothing lost
-PASS baseline — v3.9 records, all 31 service tiles intact (v5: flat icons, 6 groups)
+PASS baseline — v3.9 records, all 32 service tiles intact (31 + v5.4 Robotik AI; v5: flat icons, 6 groups)
 PASS auth — owner signs in; refresh token kept only inside the PIN-encrypted profile
 PASS whatsapp — owner opts in to WhatsApp alerts (consent stored with time)
 PASS backup — one-time recovery code shown (key recovery without Robotik Fix)

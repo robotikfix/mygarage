@@ -1,6 +1,7 @@
 # SIMLAB: Robotik AI (v5.4) — built-in answers offline, warning-light lookup, local AI (mock Ollama) with consent,
 # photo check on the vision model, manuals library with page citations, accident-claim draft, nothing removed
 from playwright.sync_api import sync_playwright
+import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); from _pin import pin
 import http.server, threading, functools, os, json, re, tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT); H.log_message = lambda *a: None
@@ -43,8 +44,8 @@ with sync_playwright() as p:
     R['no_ai_calls_in_builtin_mode'] = not any('/api/chat' in c for c in calls)
     # manuals
     f = os.path.join(tempfile.gettempdir(), 'corolla-manual.txt'); open(f, 'w').write('[page 210] Tyre pressure front 2.3 bar, rear 2.3 bar. [page 211] Spare tyre: temporary, max 80 km/h.')
-    pg.set_input_files('#aimf', f); pg.wait_for_timeout(1500)
-    R['manual_added'] = 'corolla-manual.txt added' in pg.inner_text('#aimst') and pg.is_checked('#ailib')
+    pg.set_input_files('#aimf', f); pin(pg); pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(800); R['manual_added'] = pg.evaluate("(S.aiLib||[]).some(x=>x.name==='corolla-manual.txt')") and 'corolla-manual.txt' in pg.inner_text('#aiml') and pg.is_checked('#ailib')
     pg.fill('#aiq', 'tyre pressure front'); pg.click('#aigo'); pg.wait_for_timeout(400); R['builtin_manual_page'] = 'page 210' in pg.inner_text('#aiout')
     # local AI: consent first
     pg.select_option('#aimode', 'ollama'); pg.fill('#aiq', 'anything due?'); pg.click('#aigo'); pg.wait_for_timeout(500)

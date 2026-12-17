@@ -1,4 +1,13 @@
-# Robotik MyGarage v5.3.2 — private beta: deployment and running the test
+# Robotik MyGarage v5.5.1 — private beta: deployment and running the test
+
+## v5.5.1: private beta deployment, in order
+1. **Staging first** (`docs/STAGING.md`): create a separate MyGarage staging Supabase project, then run `sql/install.sql` (01–24, unchanged since v5.3.2) and deploy the edge functions with staging secrets.
+2. **AI server** (optional for the beta; without it Robotik AI gives built-in answers only): `deploy/ai-gateway/README.md`, with `SUPABASE_PROJECTS` set to the **staging** project. Then set `aiServer` in `config.js` and add the address to `connect-src` in `index.html` and `deploy/vps`.
+3. **Vehicle pictures:** leave `imaginKey` empty until IMAGIN.studio's licence and a domain-restricted key are in writing.
+4. **Acceptance:** complete every v5.5.1 section of `docs/STAGING_ACCEPTANCE_REPORT.md` (AI server, AI documents and consent, Android and iPhone, live isolation and MFA, cloud backup and restore). Have a qualified technician sign off `simlab/ai_cases/cases.json`.
+5. **Production:** only after staging is signed off, repeat steps 1–2 on the production project, publish (GitHub Pages or the VPS) and invite testers. Testers must not upload sensitive documents or make real payments. Insurance sales and live payments stay off.
+6. **Rollback:** the app has no database change in v5.5.1, so reverting the web files to v5.5.0 is enough. Phones keep their data, and manuals already moved into the encrypted store stay there (v5.5.0 ignores them).
+
 
 ## Knowing who is testing
 - **Invite list:** keep your own list of who you invited (name, phone, Android or iPhone).

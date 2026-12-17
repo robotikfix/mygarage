@@ -5,6 +5,7 @@ Owner, driver, Robotik Fix staff, rider and a service provider each use their ow
 Run: python3 simlab/e2e.py   (needs PostgreSQL 16 on /tmp/pg:5544, Deno, Playwright)  → simlab/results/e2e.json
 """
 import base64, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+APPV = open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', 'sw.js')).read().split("const V = '")[1].split("'")[0]   # current app version
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -337,7 +338,7 @@ try:
     # ---------- v5.2 beta feedback: from the app to the database, signed in and not signed in ----------
     rec.evaluate("closeSheet();go('account')"); rec.wait_for_timeout(300); rec.click('[data-a=feedback]'); rec.wait_for_timeout(300)
     rec.fill('.sheet textarea[name=text]', 'E2E: wallet badge does not clear'); rec.click('#fbgo'); rec.wait_for_timeout(2000)
-    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '5.3.2'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
+    check('v5.2 feedback', 'signed-in report reaches the database with app version and is marked sent on the phone', psql("select count(*) from mg_feedback where body like 'E2E:%' and user_id is not null and app_version = '" + APPV + "'") == '1' and rec.evaluate("S.feedback.slice(-1)[0].status") == 'sent')
     actx = b.new_context(viewport={'width': 390, 'height': 844}); ap = actx.new_page(); ap.on('pageerror', lambda e: ERRS.append('anon ' + str(e)))
     ap.goto(GW + '/index.html'); ap.wait_for_timeout(900)
     ap.evaluate("()=>{S.vehicles.push({id:uid(),name:'Anon car',odo:1});save();render()}"); ap.wait_for_timeout(300)

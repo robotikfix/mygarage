@@ -54,6 +54,10 @@ with sync_playwright() as p:
     run(p, 'v5.2.1', '7a34292', '5.2.1', True)
     run(p, 'v5.3', '7dab8d0', '5.3', True)
     run(p, 'v5.3.1', 'd90eef0', '5.3.1', True)
+    run(p, 'v5.3.2', 'ccecb75', '5.3.2', True)
+    run(p, 'v5.4.0', 'a2db611', '5.4.0', True)
+    run(p, 'v5.4.1', 'b16cefc', '5.4.1', True)
+    run(p, 'v5.5.0', 'a291c6c', '5.5.0', True)
 for k, v in R.items(): print(('PASS ' if v else 'FAIL ') + k)
 for k, (a, b) in CACHES.items(): print(f'  {k} caches before:', a, '→ after:', b)
 ok = all(R.values()) and not errs

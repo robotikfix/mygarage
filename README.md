@@ -1,4 +1,17 @@
-# Robotik MyGarage v5.5.0
+# Robotik MyGarage v5.5.1
+
+v5.5.1 is the AI security, integration and beta-readiness release (no new features, nothing removed):
+- **Robotik AI gateway v1.1** (`deploy/ai-gateway`): signed-in accounts only, per-account and per-address quotas, allowed models and size limits, Ollama never public, no content logging (`PRIVACY_AND_RETENTION.md`);
+- **manuals** are now PIN-encrypted, kept per profile, and included in backup, export and erase. Old manuals are migrated;
+- **consent** for records and for each photo before anything goes to the AI server; prompt-injection filtering of documents; a fixed **safety box** with "Book an inspection with Robotik Fix";
+- **vehicle pictures** recognise multi-word model names; privacy notice updated for picture requests;
+- **SIMLAB:** 4 new suites (vpics, ai, ai_security, aigateway), upgrades from v5.3.2, v5.4.0, v5.4.1 and v5.5.0, and real-model cases ready in `simlab/ai_cases`.
+
+Read: [docs/RELEASE_v5.5.1.md](docs/RELEASE_v5.5.1.md) · [docs/AI_SECURITY_ASSESSMENT_v5.5.1.md](docs/AI_SECURITY_ASSESSMENT_v5.5.1.md) · [docs/STAGING_ACCEPTANCE_REPORT.md](docs/STAGING_ACCEPTANCE_REPORT.md) (staging and phones still to do) · [simlab/results/REPORT.md](simlab/results/REPORT.md).
+
+---
+
+## v5.5.0
 
 v5.5.0 adds **automatic vehicle pictures**. A vehicle with no photo of its own gets a small picture made from its year, make, model and colour, on Home, in the vehicle list, on the vehicle page and live in the vehicle form:
 - **built-in drawing**: the right body shape (saloon, hatchback, SUV, pickup, van/bus or coupe, worked out from the model, or chosen under More details → Picture shape), painted in the colour typed (including "ash", "wine", "champagne"…). Works offline and nothing is uploaded;

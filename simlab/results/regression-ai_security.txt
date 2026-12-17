@@ -1,0 +1,20 @@
+old_library_waits_for_pin => True
+manual_added_after_pin => True
+old_library_migrated_and_removed => True
+manual_encrypted_at_rest => True
+manual_in_full_backup => True
+pin_now_required_to_stay => True
+injection_sentence_removed => True
+safety_banner_builtin => True
+no_banner_for_normal_question => True
+other_profile_cannot_see_manuals => True
+server_mode_label => True
+consent_required_nothing_sent => True
+not_signed_in_blocked => True
+signed_in_answer_with_token => True
+safety_banner_on_ai_answer => True
+consent_time_recorded => True
+photo_needs_its_own_consent => True
+photo_sent_after_consent => True
+expired_signin_message => True
+NO ERRORS

@@ -1,0 +1,14 @@
+tile_added_nothing_removed => True
+builtin_papers => True
+builtin_warning_light => True
+builtin_fuel => True
+no_ai_calls_in_builtin_mode => True
+manual_added => True
+builtin_manual_page => True
+consent_required => True
+local_ai_records_and_manual => True
+photo_on_vision_model => True
+claim_draft_ai => True
+claim_draft_builtin => True
+records_unchanged => True
+NO ERRORS
