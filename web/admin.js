@@ -7,10 +7,10 @@ async function boot() {
   if (!SES.token) return signInForm(app, 'Staff / rider sign in', false, boot);
   if (!A.mfa) { A.mfa = true; return staffMfaGate(app, boot); }   // v5.3.1: staff roles only work after the second factor
   $('#who').innerHTML = `${esc(SES.email)} <button class="sm" id="so">Sign out</button>`; $('#so').onclick = signOut;
-  A.roles = (await rpc('mg_my_roles').catch(() => [])) || [];
+  let rerr = ''; A.roles = (await rpc('mg_my_roles').catch(e => { rerr = e.message; return []; })) || [];
   A.staff = A.roles.length > 0;
   A.rider = !!((await rest('mg_riders?select=user_id&user_id=eq.' + SES.uid)) || []).length;
-  if (!A.staff && !A.rider) { app.innerHTML = '<div class="card">This account is not Robotik Fix staff or a rider. Ask an administrator to add it.</div>'; return; }
+  if (!A.staff && !A.rider) { app.innerHTML = '<div class="card">This account is not Robotik Fix staff or a rider. Ask an administrator to add it.' + (rerr ? '<p class="small muted">Server said: ' + esc(rerr) + '</p>' : '') + '</div>'; return; }
   const T = [];
   if (A.staff) T.push(['home', 'Overview'], ['appr', 'Approvals']);
   if (has('operations')) T.push(['ren', 'Renewals'], ['disp', 'Dispatch'], ['book', 'Bookings']);

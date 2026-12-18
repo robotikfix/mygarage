@@ -38,7 +38,11 @@ function signInForm(el, title, allowSignup, after) {
 /* v5.3.1: Robotik Fix staff must complete a second factor (authenticator-app code) before any staff role works. The database
    enforces it (migration 23: roles only count at aal2); this screen gets the staff member there. Riders and customers skip it. */
 async function staffMfaGate(el, after) {
-  let st = null; try { st = await rpc('mg_staff_mfa_state'); } catch (e) { }
+  let st = null, err = ''; try { st = await rpc('mg_staff_mfa_state'); } catch (e) { err = e && e.message || String(e); }
+  if (!st) {   // v5.5.3: say why instead of quietly treating the account as non-staff
+    el.innerHTML = `<div class="card" style="max-width:460px;margin:30px auto"><h2 style="margin-top:0">Could not check your account</h2><p>The server did not answer the staff check: <code>${esc(err || 'no answer')}</code></p><div class="row"><button class="or" id="mfr">Try again</button><button class="ghost" id="mfo">Sign out</button></div></div>`;
+    $('#mfr', el).onclick = () => location.reload(); $('#mfo', el).onclick = signOut; return;
+  }
   if (!st || !st.staff || st.aal === 'aal2') return after();
   const u = await req('/auth/v1/user'), totp = (u.factors || []).filter(f => f.factor_type === 'totp'), ver = totp.find(f => f.status === 'verified');
   if (ver) return codeForm(ver.id, null);
