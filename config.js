@@ -9,4 +9,4 @@ window.MG_CONFIG = { email: 'robotikfix@gmail.com', url: '', key: '', whatsappNu
   // IMAGIN.studio customer key for real studio pictures of each make/model/colour (ask service@imagin.studio). Empty = built-in drawings.
   imaginKey: '',
   // Set to 'https://mygarage.robotikfix.com' ONLY in the old GitHub copy when owners should move. Empty = no move banner.
-  moveTo: '' };
+  moveTo: 'https://mygarage.robotikfix.com' };
