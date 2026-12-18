@@ -55,7 +55,7 @@ ${d.wh.map(wheel).join('')}</svg>`;
   }
   const dataUrl = v => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(v));
   const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  /* v5.5.3: multi-word and written-differently model names ("Land Cruiser Prado", "Range Rover Sport", "CRV", "Rav-4",
+  /* v5.5.4: multi-word and written-differently model names ("Land Cruiser Prado", "Range Rover Sport", "CRV", "Rav-4",
      "C300") are mapped to one model family (and range). To be checked against the studio's car list once a key is issued. */
   const FAM = [['land cruiser prado', 'land-cruiser', 'land-cruiser-prado'], ['land cruiser', 'land-cruiser'], ['range rover sport', 'range-rover-sport'], ['range rover evoque', 'range-rover-evoque'],
     ['range rover velar', 'range-rover-velar'], ['range rover', 'range-rover'], ['grand cherokee', 'grand-cherokee'], ['grand caravan', 'grand-caravan'], ['santa fe', 'santa-fe'], ['x trail', 'x-trail'],

@@ -7,4 +7,6 @@ window.MG_CONFIG = { email: 'robotikfix@gmail.com', url: '', key: '', whatsappNu
   // When set, also add the address to connect-src in index.html's Content-Security-Policy and deploy/vps (see robotik-fix-app deploy/ai-server/README.md).
   aiServer: '',
   // IMAGIN.studio customer key for real studio pictures of each make/model/colour (ask service@imagin.studio). Empty = built-in drawings.
-  imaginKey: '' };
+  imaginKey: '',
+  // Set to 'https://mygarage.robotikfix.com' ONLY in the old GitHub copy when owners should move. Empty = no move banner.
+  moveTo: '' };

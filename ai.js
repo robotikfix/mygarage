@@ -11,7 +11,7 @@
 const MGAI = (() => {
   if (typeof RAI === 'undefined') return null;
   RAI.init({ ns: 'mg' });
-  /* v5.5.3 storage: manuals live in S.aiLib (index) + the profile's encrypted file store (content), so they are
+  /* v5.5.4 storage: manuals live in S.aiLib (index) + the profile's encrypted file store (content), so they are
      PIN-encrypted, separate for each profile/account, included in full and cloud backups and removed by erase. */
   const AIID = id => 'ailib_' + id;
   const STORE = {
