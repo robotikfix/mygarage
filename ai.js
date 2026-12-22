@@ -146,13 +146,13 @@ const MGAI = (() => {
         if (!st.consent) throw new Error(RAI.remote() ? 'Tick the box to agree to send this vehicle\'s records to the Robotik AI server.' : 'Tick the box to let the local AI read this vehicle\'s records.');
         if (st.photo && RAI.remote() && !q('#aiphcons').checked) throw new Error('Tick "Send this photo" to send the photo, or remove it.');
         if (RAI.remote()) { S.settings.aiConsentAt = new Date().toISOString(); save(); }
-        st.ctl = new AbortController(); const sig = st.ctl.signal, timer = setTimeout(() => st.ctl && st.ctl.abort(), 180000);
+        st.ctl = new AbortController(); const sig = st.ctl.signal, timer = setTimeout(() => st.ctl && st.ctl.abort(), 300000);
         try {
           const hits = q('#ailib').checked ? await RAI.lib.search(text, { k: 4, signal: sig }).catch(e => { if (e.name === 'AbortError') throw e; return []; }) : [];
           const L = lightFor(text), ev = evidence(v), man = hits.length ? '\n\nManual passages:\n' + RAI.cite(hits) : '';
           const sys = 'You are Robotik AI inside MyGarage, a friendly vehicle-care assistant for car owners in Nigeria, by Robotik Fix (Lekki, Lagos, 0803 251 6258). Answer in simple English; if the owner writes in Pidgin, answer in Pidgin. Use ONLY the records given for facts about this vehicle. ' + (hits.length ? 'For technical facts use the manual passages and cite them like [1]. ' : '') + RAI.RULES + ' When a repair is needed, suggest booking Robotik Fix. Keep it short.';
           stat.textContent = st.photo ? 'Looking at the photo…' : 'Thinking…';
-          const ans = await RAI.chat({ signal: sig, images: st.photo ? [st.photo.b64] : null, messages: [{ role: 'system', content: st.photo ? RAI.PHOTO + ' Speak to a car owner, not a mechanic. ' + sys : sys },
+          const ans = await RAI.chat({ signal: sig, maxTokens: 500, onToken: t => { if (out.isConnected) out.textContent = t; }, images: st.photo ? [st.photo.b64] : null, messages: [{ role: 'system', content: st.photo ? RAI.PHOTO + ' Speak to a car owner, not a mechanic. ' + sys : sys },
             { role: 'user', content: 'Vehicle: ' + ev.vehicle + '\n\nRecords:\n' + ev.facts + (L ? '\n\nWarning-light guide:\n' + lightText(L) : '') + man + '\n\nQuestion: ' + text }] });
           if (!out.isConnected) return;
           show(ans + '\n\n— Sources —\n' + ['Your records for ' + v.name, st.photo ? '📷 Your photo' : '', L ? 'MyGarage warning-light guide' : '', hits.length ? '📚 ' + RAI.sources(hits) : ''].filter(Boolean).join('\n'), RAI.where() + ' (' + (st.photo ? RAI.cfg().vision : RAI.cfg().chat) + ') · check before you act');
