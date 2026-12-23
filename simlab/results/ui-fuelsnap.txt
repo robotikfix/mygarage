@@ -1,0 +1,41 @@
+PASS maths: full to full is exact and unchanged (500 km / 40 L = 12.5 km/L)
+PASS maths: full to full still works with no tank size
+PASS maths: the worked example — ¼ + 25 L in a 50 L tank, 320 km, ¼ again → 25 L used, 12.8 km/L, marked estimated
+PASS maths: a fill without a gauge reading in between is added in (60 + 10 − 30 = 40 L over 600 km)
+PASS maths: gauge then full tank: after = 30 + 30 = 60 L, before the full fill = 60 − 40 = 20 L → 40 L over 400 km
+PASS maths: gauge readings with no tank size are not guessed (no result)
+PASS maths: an impossible result from a misread gauge (333 km/L) is kept out of the average
+PASS maths: fuelEconomy and Fuel intelligence use the new calculation
+PASS labels: Records → Fuel shows km/L marked "(estimated)"
+PASS labels: Fuel intelligence says "estimated"
+PASS tank list: Toyota Camry 2010 → 70 L; 2015 → 64 L; 2019 → 60 L (by model generation)
+PASS tank list: Corolla 50, Sienna 2008 79, Lexus RX 72, Honda Accord 2005 65, Hilux 80
+PASS tank list: an unknown model gives no guess
+PASS vehicle form: tank size filled in from year, make and model, with a confirm button
+PASS vehicle form: not saved until the suggested tank size is confirmed
+PASS vehicle form: after "Yes, 72 litres is right" it saves with the tank size
+PASS vehicle form: typing your own size replaces the suggestion (no confirmation needed)
+PASS vehicle form: model not on the list → "Ask Robotik AI for the tank size" (nothing sent until tapped)
+PASS vehicle form: Robotik AI answer is a suggestion to confirm, and only year, make and model were sent
+PASS fuel form: three snaps at the top (odometer, fuel gauge, pump display)
+PASS fuel form: the gauge slider is hidden while "Filled the tank" is ticked
+PASS fuel form: odometer photo read on the phone → 126480 km filled in, marked to check
+PASS fuel form: pump photo read on the phone → 33 L, ₦29,700, ₦900 per litre (the three numbers agree)
+PASS fuel form: Robotik AI was not asked (only when the owner taps)
+PASS fuel form: a gauge photo switches to a partial fill-up and shows the slider
+PASS fuel form: slider at ¼ → "about ¼ — 18 L of 70 L before pumping, about 51 L after"
+PASS fuel form: "Read with Robotik AI" sends that one photo and moves the slider for the owner to check
+PASS fuel form: litres × price ≠ amount is pointed out (₦29,700 expected, ₦31,000 typed)
+PASS fuel form: saved with the gauge reading and all three photos
+PASS photos: kept in the phone's file store and included in backups
+PASS photos: not included when a driver's record is sent to the owner
+PASS editing: the photos show again as thumbnails and the slider keeps ¼
+PASS older vehicle without a tank size: the form suggests one (70 L for a 2010 Camry) to check
+PASS …and will not save a gauge reading without one
+PASS …then stores it on the vehicle, once
+PASS economy from the two partial fill-ups appears, marked estimated
+PASS deleting a fuel record deletes its photos from the phone
+PASS axe vehicle form with suggested tank size
+PASS axe fuel form with snaps and gauge
+FUEL-SNAPS: 39 of 39 checks passed (2 screens checked with axe-core)
+NO ERRORS

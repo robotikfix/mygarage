@@ -1,74 +1,83 @@
 PASS v5.2 installed and controlled by its service worker
 PASS v5.2: "Update now" offered
-PASS v5.2: running v5.5.1 after the update
-PASS v5.2: all old caches deleted, v5.5.1 caches in place
+PASS v5.2: running v5.6.0 after the update
+PASS v5.2: all old caches deleted, v5.6.0 caches in place
 PASS v5.2: unprotected paper copy → required "Secure your papers" step
 PASS v5.2: data kept and encrypted
 PASS v5.2: offline after update, the NEW app shell opens
 PASS v5.2: offline unlock shows the records and the offline notice
 PASS v5.2.1 installed and controlled by its service worker
 PASS v5.2.1: "Update now" offered
-PASS v5.2.1: running v5.5.1 after the update
-PASS v5.2.1: all old caches deleted, v5.5.1 caches in place
+PASS v5.2.1: running v5.6.0 after the update
+PASS v5.2.1: all old caches deleted, v5.6.0 caches in place
 PASS v5.2.1: PIN profile opens on the PIN lock
 PASS v5.2.1: data kept and encrypted
 PASS v5.2.1: offline after update, the NEW app shell opens
 PASS v5.2.1: offline unlock shows the records and the offline notice
 PASS v5.3 installed and controlled by its service worker
 PASS v5.3: "Update now" offered
-PASS v5.3: running v5.5.1 after the update
-PASS v5.3: all old caches deleted, v5.5.1 caches in place
+PASS v5.3: running v5.6.0 after the update
+PASS v5.3: all old caches deleted, v5.6.0 caches in place
 PASS v5.3: PIN profile opens on the PIN lock
 PASS v5.3: data kept and encrypted
 PASS v5.3: offline after update, the NEW app shell opens
 PASS v5.3: offline unlock shows the records and the offline notice
 PASS v5.3.1 installed and controlled by its service worker
 PASS v5.3.1: "Update now" offered
-PASS v5.3.1: running v5.5.1 after the update
-PASS v5.3.1: all old caches deleted, v5.5.1 caches in place
+PASS v5.3.1: running v5.6.0 after the update
+PASS v5.3.1: all old caches deleted, v5.6.0 caches in place
 PASS v5.3.1: PIN profile opens on the PIN lock
 PASS v5.3.1: data kept and encrypted
 PASS v5.3.1: offline after update, the NEW app shell opens
 PASS v5.3.1: offline unlock shows the records and the offline notice
 PASS v5.3.2 installed and controlled by its service worker
 PASS v5.3.2: "Update now" offered
-PASS v5.3.2: running v5.5.1 after the update
-PASS v5.3.2: all old caches deleted, v5.5.1 caches in place
+PASS v5.3.2: running v5.6.0 after the update
+PASS v5.3.2: all old caches deleted, v5.6.0 caches in place
 PASS v5.3.2: PIN profile opens on the PIN lock
 PASS v5.3.2: data kept and encrypted
 PASS v5.3.2: offline after update, the NEW app shell opens
 PASS v5.3.2: offline unlock shows the records and the offline notice
 PASS v5.4.0 installed and controlled by its service worker
 PASS v5.4.0: "Update now" offered
-PASS v5.4.0: running v5.5.1 after the update
-PASS v5.4.0: all old caches deleted, v5.5.1 caches in place
+PASS v5.4.0: running v5.6.0 after the update
+PASS v5.4.0: all old caches deleted, v5.6.0 caches in place
 PASS v5.4.0: PIN profile opens on the PIN lock
 PASS v5.4.0: data kept and encrypted
 PASS v5.4.0: offline after update, the NEW app shell opens
 PASS v5.4.0: offline unlock shows the records and the offline notice
 PASS v5.4.1 installed and controlled by its service worker
 PASS v5.4.1: "Update now" offered
-PASS v5.4.1: running v5.5.1 after the update
-PASS v5.4.1: all old caches deleted, v5.5.1 caches in place
+PASS v5.4.1: running v5.6.0 after the update
+PASS v5.4.1: all old caches deleted, v5.6.0 caches in place
 PASS v5.4.1: PIN profile opens on the PIN lock
 PASS v5.4.1: data kept and encrypted
 PASS v5.4.1: offline after update, the NEW app shell opens
 PASS v5.4.1: offline unlock shows the records and the offline notice
 PASS v5.5.0 installed and controlled by its service worker
 PASS v5.5.0: "Update now" offered
-PASS v5.5.0: running v5.5.1 after the update
-PASS v5.5.0: all old caches deleted, v5.5.1 caches in place
+PASS v5.5.0: running v5.6.0 after the update
+PASS v5.5.0: all old caches deleted, v5.6.0 caches in place
 PASS v5.5.0: PIN profile opens on the PIN lock
 PASS v5.5.0: data kept and encrypted
 PASS v5.5.0: offline after update, the NEW app shell opens
 PASS v5.5.0: offline unlock shows the records and the offline notice
-  v5.2 caches before: ['mygarage-v5.2'] → after: ['mygarage-v5.5.1']
-  v5.2.1 caches before: ['mygarage-v5.2.1'] → after: ['mygarage-v5.5.1']
-  v5.3 caches before: ['mygarage-v5.3'] → after: ['mygarage-v5.5.1']
-  v5.3.1 caches before: ['mygarage-v5.3.1'] → after: ['mygarage-v5.5.1']
-  v5.3.2 caches before: ['mygarage-v5.3.2'] → after: ['mygarage-v5.5.1']
-  v5.4.0 caches before: ['mygarage-v5.4.0'] → after: ['mygarage-v5.5.1']
-  v5.4.1 caches before: ['mygarage-v5.4.1'] → after: ['mygarage-v5.5.1']
-  v5.5.0 caches before: ['mygarage-v5.5.0'] → after: ['mygarage-v5.5.1']
-PWA-UPGRADE: 64 of 64 checks passed
+PASS v5.5.7 installed and controlled by its service worker
+PASS v5.5.7: "Update now" offered
+PASS v5.5.7: running v5.6.0 after the update
+PASS v5.5.7: all old caches deleted, v5.6.0 caches in place
+PASS v5.5.7: PIN profile opens on the PIN lock
+PASS v5.5.7: data kept and encrypted
+PASS v5.5.7: offline after update, the NEW app shell opens
+PASS v5.5.7: offline unlock shows the records and the offline notice
+  v5.2 caches before: ['mygarage-v5.2'] → after: ['mygarage-v5.6.0']
+  v5.2.1 caches before: ['mygarage-v5.2.1'] → after: ['mygarage-v5.6.0']
+  v5.3 caches before: ['mygarage-v5.3'] → after: ['mygarage-v5.6.0']
+  v5.3.1 caches before: ['mygarage-v5.3.1'] → after: ['mygarage-v5.6.0']
+  v5.3.2 caches before: ['mygarage-v5.3.2'] → after: ['mygarage-v5.6.0']
+  v5.4.0 caches before: ['mygarage-v5.4.0'] → after: ['mygarage-v5.6.0']
+  v5.4.1 caches before: ['mygarage-v5.4.1'] → after: ['mygarage-v5.6.0']
+  v5.5.0 caches before: ['mygarage-v5.5.0'] → after: ['mygarage-v5.6.0']
+  v5.5.7 caches before: ['mygarage-v5.5.7'] → after: ['mygarage-v5.6.0']
+PWA-UPGRADE: 72 of 72 checks passed
 NO ERRORS

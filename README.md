@@ -1,4 +1,15 @@
-# Robotik MyGarage v5.5.1
+# Robotik MyGarage v5.6.0
+
+v5.6.0 adds **fuel snaps and partial fill-ups**:
+- **Tank size:** filled in from year, make and model (48 common models, or Robotik AI), and confirmed by the owner once.
+- **Three photos per fuel record:** odometer, fuel gauge and pump display. The numbers are read on the phone, or by Robotik AI only when the owner taps; the gauge is set with an E–F slider against the photo.
+- **km per litre without a full tank:** worked out from gauge readings and marked "estimated"; full-to-full stays exact.
+
+Read: [docs/RELEASE_v5.6.0.md](docs/RELEASE_v5.6.0.md).
+
+---
+
+## v5.5.1
 
 v5.5.1 is the AI security, integration and beta-readiness release (no new features, nothing removed):
 - **Robotik AI gateway v1.1** (`deploy/ai-gateway`): signed-in accounts only, per-account and per-address quotas, allowed models and size limits, Ollama never public, no content logging (`PRIVACY_AND_RETENTION.md`);

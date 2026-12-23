@@ -1,6 +1,6 @@
-# SIMLAB results — Robotik MyGarage v5.5.1
+# SIMLAB results — Robotik MyGarage v5.6.0
 
-Run: 2026-12-17 01:11 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
+Run: 2026-12-23 08:05 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)
 
 | Suite | Result |
 |---|---|
@@ -21,12 +21,55 @@ Run: 2026-12-17 01:11 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 | 6. Responsive (8 screen sizes) | 8 of 8 sizes passed |
 | 6. Navigation | 22 of 22 checks passed |
 | 6. Performance (Lighthouse + size budget) | all targets met |
-| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 / v5.3.1 / v5.3.2 / v5.4.0 / v5.4.1 / v5.5.0 → v5.5.1 | all 13 upgrade scenarios (12 releases) passed without loss |
+| 6. Phone data: v3.0 / v3.9 / v4.4 / v5.1 / v5.2 / v5.2+PIN / v5.2.1 / v5.3 / v5.3.1 / v5.3.2 / v5.4.0 / v5.4.1 / v5.5.0 / v5.5.7 → v5.6.0 | all 14 upgrade scenarios (13 releases) passed without loss |
 | 7. v5.2.1 PIN, auto-lock, migration, tokens, feedback | 17 of 17 checks passed |
-| 7. Installed PWA: v5.2, v5.2.1, v5.3, v5.3.1, v5.3.2, v5.4.0, v5.4.1 and v5.5.0 → v5.5.1 cache replacement | 64 of 64 checks passed |
+| 7. Installed PWA: v5.2, v5.2.1, v5.3, v5.3.1, v5.3.2, v5.4.0, v5.4.1, v5.5.0 and v5.5.7 → v5.6.0 cache replacement | 72 of 72 checks passed |
 | 7. v5.2.1 VPS security headers (CSP frame-ancestors) | 12 of 12 checks passed |
 | 8. v5.3 user-experience review (9 areas, axe on new screens) | 78 of 78 checks passed (13 screens checked with axe-core) |
+| 10. v5.6 fuel snaps, tank sizes and partial fill-ups | 39 of 39 checks passed (2 screens checked with axe-core) |
 | 9. v5.3.1 corrections 1–5 (Care Score, safety, expiry, defects, confirmation) | 33 of 33 checks passed (3 screens checked with axe-core) |
+
+## v5.6 fuel snaps, tank sizes and partial fill-ups
+
+- PASS maths: full to full is exact and unchanged (500 km / 40 L = 12.5 km/L)
+- PASS maths: full to full still works with no tank size
+- PASS maths: the worked example — ¼ + 25 L in a 50 L tank, 320 km, ¼ again → 25 L used, 12.8 km/L, marked estimated
+- PASS maths: a fill without a gauge reading in between is added in (60 + 10 − 30 = 40 L over 600 km)
+- PASS maths: gauge then full tank: after = 30 + 30 = 60 L, before the full fill = 60 − 40 = 20 L → 40 L over 400 km
+- PASS maths: gauge readings with no tank size are not guessed (no result)
+- PASS maths: an impossible result from a misread gauge (333 km/L) is kept out of the average
+- PASS maths: fuelEconomy and Fuel intelligence use the new calculation
+- PASS labels: Records → Fuel shows km/L marked "(estimated)"
+- PASS labels: Fuel intelligence says "estimated"
+- PASS tank list: Toyota Camry 2010 → 70 L; 2015 → 64 L; 2019 → 60 L (by model generation)
+- PASS tank list: Corolla 50, Sienna 2008 79, Lexus RX 72, Honda Accord 2005 65, Hilux 80
+- PASS tank list: an unknown model gives no guess
+- PASS vehicle form: tank size filled in from year, make and model, with a confirm button
+- PASS vehicle form: not saved until the suggested tank size is confirmed
+- PASS vehicle form: after "Yes, 72 litres is right" it saves with the tank size
+- PASS vehicle form: typing your own size replaces the suggestion (no confirmation needed)
+- PASS vehicle form: model not on the list → "Ask Robotik AI for the tank size" (nothing sent until tapped)
+- PASS vehicle form: Robotik AI answer is a suggestion to confirm, and only year, make and model were sent
+- PASS fuel form: three snaps at the top (odometer, fuel gauge, pump display)
+- PASS fuel form: the gauge slider is hidden while "Filled the tank" is ticked
+- PASS fuel form: odometer photo read on the phone → 126480 km filled in, marked to check
+- PASS fuel form: pump photo read on the phone → 33 L, ₦29,700, ₦900 per litre (the three numbers agree)
+- PASS fuel form: Robotik AI was not asked (only when the owner taps)
+- PASS fuel form: a gauge photo switches to a partial fill-up and shows the slider
+- PASS fuel form: slider at ¼ → "about ¼ — 18 L of 70 L before pumping, about 51 L after"
+- PASS fuel form: "Read with Robotik AI" sends that one photo and moves the slider for the owner to check
+- PASS fuel form: litres × price ≠ amount is pointed out (₦29,700 expected, ₦31,000 typed)
+- PASS fuel form: saved with the gauge reading and all three photos
+- PASS photos: kept in the phone's file store and included in backups
+- PASS photos: not included when a driver's record is sent to the owner
+- PASS editing: the photos show again as thumbnails and the slider keeps ¼
+- PASS older vehicle without a tank size: the form suggests one (70 L for a 2010 Camry) to check
+- PASS …and will not save a gauge reading without one
+- PASS …then stores it on the vehicle, once
+- PASS economy from the two partial fill-ups appears, marked estimated
+- PASS deleting a fuel record deletes its photos from the phone
+- PASS axe vehicle form with suggested tank size
+- PASS axe fuel form with snaps and gauge
 
 ## v5.3.1 corrections 1–5
 
@@ -258,68 +301,76 @@ Run: 2026-12-17 01:11 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 - PASS 7_screenshot_survives_restart
 - PASS v5.2 installed and controlled by its service worker
 - PASS v5.2: "Update now" offered
-- PASS v5.2: running v5.5.1 after the update
-- PASS v5.2: all old caches deleted, v5.5.1 caches in place
+- PASS v5.2: running v5.6.0 after the update
+- PASS v5.2: all old caches deleted, v5.6.0 caches in place
 - PASS v5.2: unprotected paper copy → required "Secure your papers" step
 - PASS v5.2: data kept and encrypted
 - PASS v5.2: offline after update, the NEW app shell opens
 - PASS v5.2: offline unlock shows the records and the offline notice
 - PASS v5.2.1 installed and controlled by its service worker
 - PASS v5.2.1: "Update now" offered
-- PASS v5.2.1: running v5.5.1 after the update
-- PASS v5.2.1: all old caches deleted, v5.5.1 caches in place
+- PASS v5.2.1: running v5.6.0 after the update
+- PASS v5.2.1: all old caches deleted, v5.6.0 caches in place
 - PASS v5.2.1: PIN profile opens on the PIN lock
 - PASS v5.2.1: data kept and encrypted
 - PASS v5.2.1: offline after update, the NEW app shell opens
 - PASS v5.2.1: offline unlock shows the records and the offline notice
 - PASS v5.3 installed and controlled by its service worker
 - PASS v5.3: "Update now" offered
-- PASS v5.3: running v5.5.1 after the update
-- PASS v5.3: all old caches deleted, v5.5.1 caches in place
+- PASS v5.3: running v5.6.0 after the update
+- PASS v5.3: all old caches deleted, v5.6.0 caches in place
 - PASS v5.3: PIN profile opens on the PIN lock
 - PASS v5.3: data kept and encrypted
 - PASS v5.3: offline after update, the NEW app shell opens
 - PASS v5.3: offline unlock shows the records and the offline notice
 - PASS v5.3.1 installed and controlled by its service worker
 - PASS v5.3.1: "Update now" offered
-- PASS v5.3.1: running v5.5.1 after the update
-- PASS v5.3.1: all old caches deleted, v5.5.1 caches in place
+- PASS v5.3.1: running v5.6.0 after the update
+- PASS v5.3.1: all old caches deleted, v5.6.0 caches in place
 - PASS v5.3.1: PIN profile opens on the PIN lock
 - PASS v5.3.1: data kept and encrypted
 - PASS v5.3.1: offline after update, the NEW app shell opens
 - PASS v5.3.1: offline unlock shows the records and the offline notice
 - PASS v5.3.2 installed and controlled by its service worker
 - PASS v5.3.2: "Update now" offered
-- PASS v5.3.2: running v5.5.1 after the update
-- PASS v5.3.2: all old caches deleted, v5.5.1 caches in place
+- PASS v5.3.2: running v5.6.0 after the update
+- PASS v5.3.2: all old caches deleted, v5.6.0 caches in place
 - PASS v5.3.2: PIN profile opens on the PIN lock
 - PASS v5.3.2: data kept and encrypted
 - PASS v5.3.2: offline after update, the NEW app shell opens
 - PASS v5.3.2: offline unlock shows the records and the offline notice
 - PASS v5.4.0 installed and controlled by its service worker
 - PASS v5.4.0: "Update now" offered
-- PASS v5.4.0: running v5.5.1 after the update
-- PASS v5.4.0: all old caches deleted, v5.5.1 caches in place
+- PASS v5.4.0: running v5.6.0 after the update
+- PASS v5.4.0: all old caches deleted, v5.6.0 caches in place
 - PASS v5.4.0: PIN profile opens on the PIN lock
 - PASS v5.4.0: data kept and encrypted
 - PASS v5.4.0: offline after update, the NEW app shell opens
 - PASS v5.4.0: offline unlock shows the records and the offline notice
 - PASS v5.4.1 installed and controlled by its service worker
 - PASS v5.4.1: "Update now" offered
-- PASS v5.4.1: running v5.5.1 after the update
-- PASS v5.4.1: all old caches deleted, v5.5.1 caches in place
+- PASS v5.4.1: running v5.6.0 after the update
+- PASS v5.4.1: all old caches deleted, v5.6.0 caches in place
 - PASS v5.4.1: PIN profile opens on the PIN lock
 - PASS v5.4.1: data kept and encrypted
 - PASS v5.4.1: offline after update, the NEW app shell opens
 - PASS v5.4.1: offline unlock shows the records and the offline notice
 - PASS v5.5.0 installed and controlled by its service worker
 - PASS v5.5.0: "Update now" offered
-- PASS v5.5.0: running v5.5.1 after the update
-- PASS v5.5.0: all old caches deleted, v5.5.1 caches in place
+- PASS v5.5.0: running v5.6.0 after the update
+- PASS v5.5.0: all old caches deleted, v5.6.0 caches in place
 - PASS v5.5.0: PIN profile opens on the PIN lock
 - PASS v5.5.0: data kept and encrypted
 - PASS v5.5.0: offline after update, the NEW app shell opens
 - PASS v5.5.0: offline unlock shows the records and the offline notice
+- PASS v5.5.7 installed and controlled by its service worker
+- PASS v5.5.7: "Update now" offered
+- PASS v5.5.7: running v5.6.0 after the update
+- PASS v5.5.7: all old caches deleted, v5.6.0 caches in place
+- PASS v5.5.7: PIN profile opens on the PIN lock
+- PASS v5.5.7: data kept and encrypted
+- PASS v5.5.7: offline after update, the NEW app shell opens
+- PASS v5.5.7: offline unlock shows the records and the offline notice
 - PASS app_has_all_security_headers
 - PASS app_works_under_header_csp
 - PASS portal.html_headers
@@ -335,27 +386,28 @@ Run: 2026-12-17 01:11 WAT on Linux x86_64, PostgreSQL 16.15, deno 2.9.9 (stable,
 
 ## Phone-data upgrades (real earlier releases, realistic 2-year history)
 
-- PASS v3.0 → v5.5.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v3.9 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v4.4 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.1 → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2 → v5.5.1: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
-- PASS v5.2 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.2.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.3.2 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.4.0 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.4.1 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
-- PASS v5.5.0 (PIN) → v5.5.1: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v3.0 → v5.6.0: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v3.9 → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v4.4 → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.1 → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2 → v5.6.0: 661 records, 19 photos/copies, unprotected papers secured with a new PIN and encrypted, all kept
+- PASS v5.2 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.2.1 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3.1 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.3.2 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.4.0 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.4.1 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.5.0 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
+- PASS v5.5.7 (PIN) → v5.6.0: 661 records, 19 photos/copies, PIN-locked profile unlocked with the same PIN, all kept
 
 ## Performance
 
-- PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0.005)
+- PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
 - PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-- PASS First-run welcome: performance 95, accessibility 100, best practices 100 (largest paint 3.0 s, layout shift 0)
-- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.8 s, layout shift 0)
-- PASS first open downloads 268 KB (JavaScript 155 KB gzip) — budget 400 KB
+- PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.8 s, layout shift 0)
+- PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
+- PASS first open downloads 268 KB (JavaScript 156 KB gzip) — budget 400 KB
 
 ## Responsive
 

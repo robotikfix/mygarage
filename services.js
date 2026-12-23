@@ -575,9 +575,9 @@ SVC.intel = el => {
     const spark = pts.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:60px"><polyline fill="none" stroke="var(--accent-ui)" stroke-width="3" stroke-linejoin="round" points="${pts.map((c, i) => `${(i / (pts.length - 1) * 290 + 5).toFixed(1)},${(55 - (c.eco - mn) / Math.max(mx - mn, .1) * 48).toFixed(1)}`).join(' ')}"/></svg>` : '';
     return `<div class="card"><div class="row"><div class="ring" style="--p:${hs};--c:${hc}"><span>${hs}</span></div><div class="grow"><b>${esc(v.name)}</b><div class="small muted">Vehicle Care Score · papers, service, safety and mileage</div></div></div>
     ${worse ? `<div class="answer" style="background:var(--amberbg);margin-top:10px">⚠️ Fuel economy has dropped ${Math.round((1 - eco / base) * 100)}% (${eco.toFixed(1)} vs ${base.toFixed(1)} km/L). Check tyre pressure, air filter, plugs and dragging brakes. <a href="#" data-ask="${v.id}">Ask Robotik Fix</a></div>` : ''}
-    <div class="grid2" style="margin-top:10px"><div class="kpi"><span>Fuel economy (recent)</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div><div class="kpi"><span>Consumption</span><b>${eco ? (100 / eco).toFixed(1) + ' L/100km' : '—'}</b></div>
+    <div class="grid2" style="margin-top:10px"><div class="kpi"><span>Fuel economy (recent${last.some(c => c.est) ? ', estimated' : ''})</span><b>${eco ? eco.toFixed(1) + ' km/L' : '—'}</b></div><div class="kpi"><span>Consumption</span><b>${eco ? (100 / eco).toFixed(1) + ' L/100km' : '—'}</b></div>
     <div class="kpi"><span>Cost per km (this year)</span><b>${dist ? money(sp.total / dist) : '—'}</b></div><div class="kpi"><span>Projected yearly cost</span><b>${sp.total ? money(sp.total / dayOfYear * 365) : '—'}</b></div></div>
-    ${spark ? `<div class="small muted" style="margin-top:10px">km per litre, last ${pts.length} fills</div>${spark}` : `<p class="small muted">Log at least three full-tank fills with odometer readings to see fuel trends.</p>`}</div>`;
+    ${spark ? `<div class="small muted" style="margin-top:10px">km per litre, last ${pts.length} fills</div>${spark}` : `<p class="small muted">Log at least three fills with odometer readings (a full tank, or a fuel gauge reading) to see fuel trends.</p>`}</div>`;
   }).join('');
   $$('[data-ask]', el).forEach(a => a.onclick = e => { e.preventDefault(); askFix(a.dataset.ask, 'Question', 'My fuel consumption has gone up. Please check the car.'); });
 };
@@ -727,7 +727,7 @@ function checkView(c) {
 /* ---------- owner ⇄ driver links (v3.9: per-driver secret, expiring invites, signed updates & receipts) ---------- */
 const APP_URL = () => location.origin + location.pathname.replace(/index\.html$/, '');
 const intl = ph => String(ph || '').replace(/\D/g, '').replace(/^0/, '234');
-const strip = r => { const o = Object.assign({}, r); for (const k of ['att', 'photo', 'sent', 'dstate', 'openedAt', 'ackedAt', 'byDriver']) delete o[k]; if (o.pics) { o.picCount = o.pics.length; delete o.pics; } return o; };
+const strip = r => { const o = Object.assign({}, r); for (const k of ['att', 'photo', 'snapOdo', 'snapGauge', 'snapPump', 'sent', 'dstate', 'openedAt', 'ackedAt', 'byDriver']) delete o[k]; if (o.pics) { o.picCount = o.pics.length; delete o.pics; } return o; };
 const INVITE_HOURS = 72;
 
 function shareApp() {
@@ -1207,7 +1207,7 @@ function passSheet(title, confirm2, cb) {
 }
 function attIds(o, out = new Set()) {
   if (Array.isArray(o)) o.forEach(x => attIds(x, out));
-  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if ((k === 'att' || k === 'photo') && v && v.id) out.add(v.id); else if (k === 'pics' && Array.isArray(v)) v.forEach(x => x && x.id && out.add(x.id)); else if (typeof v === 'object') attIds(v, out); }
+  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if ((k === 'att' || k === 'photo' || /^snap[A-Z]/.test(k)) && v && v.id) out.add(v.id); else if (k === 'pics' && Array.isArray(v)) v.forEach(x => x && x.id && out.add(x.id)); else if (typeof v === 'object') attIds(v, out); }
   return out;
 }
 function fullBackup() {

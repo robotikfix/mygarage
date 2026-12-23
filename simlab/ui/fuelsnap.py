@@ -1,0 +1,126 @@
+# SIMLAB v5.6 — fuel snaps and partial fill-ups, in headless Chromium on a 390 × 844 phone:
+#  maths (full-to-full exact, gauge estimates, mixed, no tank size, impossible results dropped), tank sizes from the built-in list
+#  (confirmation required, Robotik AI for others), the fuel form (three snaps, on-phone reading, gauge slider, AI reading only
+#  when tapped, price check, tank size asked once), storage, backup and deletion of the photos, labels and accessibility.
+import os, tempfile
+from PIL import Image, ImageDraw, ImageFont
+from playwright.sync_api import sync_playwright
+from common import *
+PORT = 8793; srv = serve(PORT); errs = []; R = {}; AX = []
+axe = open(AXE).read(); TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+def run_axe(pg, name):
+    pg.add_script_tag(content=axe)
+    v = pg.evaluate("async t => { const r = await axe.run(document, { runOnly: { type: 'tag', values: t }, resultTypes: ['violations'] }); return r.violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, html: v.nodes.slice(0, 2).map(n => n.html.slice(0, 140)) })) }", TAGS)
+    AX.append((name, v))
+def check(k, v): R[k] = bool(v)
+# test photos (printed digits the on-phone reader can read; real LED pumps are harder, which is why everything is checked)
+D = tempfile.mkdtemp(); FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'
+def card(lines, name, size=(900, 500)):
+    im = Image.new('RGB', size, 'white'); d = ImageDraw.Draw(im); y = 40
+    for txt, sz in lines: d.text((40, y), txt, fill='black', font=ImageFont.truetype(FONT, sz)); y += sz + 30
+    im.save(os.path.join(D, name)); return os.path.join(D, name)
+ODO = card([('ODO 126480 km', 90), ('TRIP A 312.4', 50)], 'odo.png')
+PUMP = card([('AMOUNT  29700.00', 70), ('LITRES  33.00', 70), ('PRICE   900.00', 70)], 'pump.png')
+GAUGE = card([('E    1/2    F', 80)], 'gauge.png')
+SEED = """()=>{S.vehicles=[{id:'v1',name:'Camry',make:'Toyota',model:'Camry',year:2010,plate:'KJA 412 BC',odo:126000,odoDate:today(),tank:70}];S.fuel=[];
+  S.settings.firstVehicle=addDays(today(),-10);S.settings.lastPopup=today();S.settings.setupHidden=today();S.settings.lastFullBackup=today();save();render()}"""
+M = lambda pg, js: pg.evaluate(js)
+with sync_playwright() as p:
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True); pg = ctx.new_page()
+    pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e))); pg.on('dialog', lambda d: d.accept())
+    pg.goto(f'http://127.0.0.1:{PORT}/index.html'); pg.wait_for_timeout(600); pg.evaluate(SEED); pg.wait_for_timeout(300)
+    # ---------- maths ----------
+    def seg(recs, tank=70):
+        return pg.evaluate("([r, t]) => { V('v1').tank = t; const x = FUEL.segments('v1', r.map((o, i) => Object.assign({ id: 'r' + i, vehicleId: 'v1', date: '2026-12-0' + (i + 1) }, o))); return x.map(s => [Math.round(s.km), +s.litres.toFixed(2), +s.eco.toFixed(2), s.est, s.ok]); }", [recs, tank])
+    s = seg([{'odo': 1000, 'litres': 40, 'full': True}, {'odo': 1500, 'litres': 40, 'full': True}])
+    check('maths: full to full is exact and unchanged (500 km / 40 L = 12.5 km/L)', s == [[500, 40, 12.5, False, True]])
+    s = seg([{'odo': 1000, 'litres': 40, 'full': True}, {'odo': 1500, 'litres': 40, 'full': True}], tank=0)
+    check('maths: full to full still works with no tank size', s == [[500, 40, 12.5, False, True]])
+    s = seg([{'odo': 1000, 'litres': 25, 'full': False, 'gauge': 0.25}, {'odo': 1320, 'litres': 20, 'full': False, 'gauge': 0.25}], tank=50)
+    check("maths: the worked example — ¼ + 25 L in a 50 L tank, 320 km, ¼ again → 25 L used, 12.8 km/L, marked estimated", s == [[320, 25, 12.8, True, True]])
+    s = seg([{'odo': 1000, 'litres': 40, 'full': True}, {'odo': 1300, 'litres': 10, 'full': False}, {'odo': 1600, 'litres': 30, 'full': False, 'gauge': 0.5}], tank=60)
+    check('maths: a fill without a gauge reading in between is added in (60 + 10 − 30 = 40 L over 600 km)', s == [[600, 40, 15, True, True]])
+    s = seg([{'odo': 1000, 'litres': 30, 'full': False, 'gauge': 0.5}, {'odo': 1400, 'litres': 40, 'full': True}], tank=60)
+    check('maths: gauge then full tank: after = 30 + 30 = 60 L, before the full fill = 60 − 40 = 20 L → 40 L over 400 km', s == [[400, 40, 10, True, True]])
+    s = seg([{'odo': 1000, 'litres': 30, 'full': False, 'gauge': 0.5}, {'odo': 1400, 'litres': 40, 'full': False, 'gauge': 0.5}], tank=0)
+    check('maths: gauge readings with no tank size are not guessed (no result)', s == [])
+    s = seg([{'odo': 1000, 'litres': 5, 'full': False, 'gauge': 0.5}, {'odo': 2000, 'litres': 5, 'full': False, 'gauge': 0.45}], tank=60)
+    check('maths: an impossible result from a misread gauge (333 km/L) is kept out of the average', len(s) == 1 and s[0][4] is False)
+    pg.evaluate("V('v1').tank=50; S.fuel=[{id:'a',vehicleId:'v1',date:'2026-12-01',odo:1000,litres:25,cost:22500,full:false,gauge:0.25},{id:'b',vehicleId:'v1',date:'2026-12-05',odo:1320,litres:20,cost:18000,full:false,gauge:0.25}];save()")
+    check('maths: fuelEconomy and Fuel intelligence use the new calculation', abs(pg.evaluate("fuelEconomy('v1')") - 12.8) < 0.01 and pg.evaluate("fuelCycles('v1').length") == 1)
+    pg.evaluate("go('records','fuel')"); pg.wait_for_timeout(300)
+    check('labels: Records → Fuel shows km/L marked "(estimated)"', '12.8 km/L' in pg.inner_text('#view') and '(estimated)' in pg.inner_text('#view'))
+    pg.evaluate("go('svc','intel')"); pg.wait_for_timeout(300)
+    check('labels: Fuel intelligence says "estimated"', 'estimated' in pg.inner_text('#view'))
+    # ---------- tank sizes ----------
+    T = lambda a, b, c: pg.evaluate(f"FUEL.tankFor({a!r}, {b!r}, {c})")
+    check('tank list: Toyota Camry 2010 → 70 L; 2015 → 64 L; 2019 → 60 L (by model generation)', [T('Toyota', 'Camry', 2010), T('toyota', 'camry', 2015), T('Toyota', 'Camry', 2019)] == [70, 64, 60])
+    check('tank list: Corolla 50, Sienna 2008 79, Lexus RX 72, Honda Accord 2005 65, Hilux 80', [T('Toyota', 'Corolla', 2012), T('Toyota', 'Sienna', 2008), T('Lexus', 'RX 350', 2011), T('Honda', 'Accord', 2005), T('Toyota', 'Hilux', 2016)] == [50, 79, 72, 65, 80])
+    check('tank list: an unknown model gives no guess', T('Innoson', 'G5', 2020) is None and T('Toyota', '', 2010) is None)
+    pg.evaluate("openForm('vehicle')"); pg.wait_for_timeout(300)
+    pg.fill('#ff [name=make]', 'Toyota'); pg.fill('#ff [name=model]', 'Highlander'); pg.fill('#ff [name=year]', '2012'); pg.wait_for_timeout(700)
+    check('vehicle form: tank size filled in from year, make and model, with a confirm button', pg.input_value('#ff [name=tank]') == '72' and pg.is_visible('#ff [data-fk=tank] .fconfirm button') and 'Suggested for 2012 Toyota Highlander' in pg.inner_text('#ff [data-fk=tank] .fmsg'))
+    run_axe(pg, 'vehicle form with suggested tank size')
+    pg.fill('#ff [name=plate]', 'LND 555 AA'); pg.fill('#ff [name=odo]', '90000'); pg.click('#ff button.or'); pg.wait_for_timeout(300)
+    check('vehicle form: not saved until the suggested tank size is confirmed', pg.evaluate("S.vehicles.length") == 1 and 'Confirm the suggested tank size' in pg.inner_text('#ff [data-fk=tank] .fmsg'))
+    pg.click('#ff [data-fk=tank] .fconfirm button'); pg.click('#ff button.or'); pg.wait_for_timeout(500)
+    check('vehicle form: after "Yes, 72 litres is right" it saves with the tank size', pg.evaluate("S.vehicles.find(v=>v.plate==='LND 555 AA').tank") == 72)
+    pg.evaluate("closeSheet();openForm('vehicle')"); pg.wait_for_timeout(300)
+    pg.fill('#ff [name=make]', 'Toyota'); pg.fill('#ff [name=model]', 'Corolla'); pg.wait_for_timeout(700); pg.fill('#ff [name=tank]', '55'); pg.wait_for_timeout(100)
+    check('vehicle form: typing your own size replaces the suggestion (no confirmation needed)', not pg.is_visible('#ff [data-fk=tank] .fconfirm button'))
+    pg.evaluate("closeSheet()")
+    # Robotik AI for a model not on the list (AI stubbed: SIMLAB has no model server)
+    pg.evaluate("window.__aiq=[]; RAI.fixed=true; CLOUD.token='simlab'; RAI.chat=async o=>{window.__aiq.push(o); return '{\"litres\": 45}'}")
+    pg.evaluate("openForm('vehicle')"); pg.wait_for_timeout(300)
+    pg.fill('#ff [name=make]', 'Innoson'); pg.fill('#ff [name=model]', 'IVM Fox'); pg.wait_for_timeout(700)
+    check('vehicle form: model not on the list → "Ask Robotik AI for the tank size" (nothing sent until tapped)', pg.is_visible('#ftankai') and pg.evaluate("window.__aiq.filter(Boolean).length") == 0)
+    pg.click('#ftankai'); pg.wait_for_timeout(300)
+    check('vehicle form: Robotik AI answer is a suggestion to confirm, and only year, make and model were sent', pg.input_value('#ff [name=tank]') == '45' and pg.is_visible('#ff [data-fk=tank] .fconfirm button') and pg.evaluate("(()=>{const q=window.__aiq.filter(Boolean);return q.length===1 && !q[0].images && /Innoson IVM Fox/.test(q[0].messages[1].content)})()"))
+    pg.evaluate("closeSheet()")
+    # ---------- fuel form ----------
+    pg.evaluate("V('v1').tank=70; V('v1').odo=126000; S.fuel=[]; save(); window.__aiq=[]; openForm('fuel')"); pg.wait_for_timeout(400)
+    check('fuel form: three snaps at the top (odometer, fuel gauge, pump display)', pg.evaluate("[...document.querySelectorAll('#fsnaps .fsnl')].map(x=>x.textContent).join()") == 'Odometer,Fuel gauge,Pump display')
+    check('fuel form: the gauge slider is hidden while "Filled the tank" is ticked', not pg.is_visible('#fgauge'))
+    pg.set_input_files('#fsnaps [data-snap=snapOdo] input[type=file]', ODO); pg.wait_for_timeout(9000)
+    check('fuel form: odometer photo read on the phone → 126480 km filled in, marked to check', pg.input_value('#ff [name=odo]') == '126480' and 'odometer photo' in pg.inner_text('#ff [data-fk=odo] .fmsg'))
+    pg.set_input_files('#fsnaps [data-snap=snapPump] input[type=file]', PUMP); pg.wait_for_timeout(6000)
+    check('fuel form: pump photo read on the phone → 33 L, ₦29,700, ₦900 per litre (the three numbers agree)', pg.input_value('#ff [name=litres]') == '33' and pg.input_value('#ff [name=cost]') == '29700' and pg.input_value('#ff [name=ppl]') == '900')
+    check('fuel form: Robotik AI was not asked (only when the owner taps)', pg.evaluate("window.__aiq.length") == 0 and pg.is_visible('[data-snap=snapPump] .fsnai'))
+    pg.set_input_files('#fsnaps [data-snap=snapGauge] input[type=file]', GAUGE); pg.wait_for_timeout(500)
+    check('fuel form: a gauge photo switches to a partial fill-up and shows the slider', pg.is_visible('#fgauge') and not pg.evaluate("document.querySelector('#ff [name=full]').checked"))
+    pg.fill('#fgr', '0.25'); pg.wait_for_timeout(150)
+    check('fuel form: slider at ¼ → "about ¼ — 18 L of 70 L before pumping, about 51 L after"', 'About ¼ of the tank — 18 L of 70 L before pumping, about 51 L after' in pg.inner_text('#fgt'))
+    pg.evaluate("RAI.chat=async o=>{window.__aiq.push(o); return '{\"level\": 0.375}'}")
+    pg.click('[data-snap=snapGauge] .fsnai'); pg.wait_for_timeout(500)
+    check('fuel form: "Read with Robotik AI" sends that one photo and moves the slider for the owner to check', abs(float(pg.input_value('#fgr')) - 0.375) < 0.001 and pg.evaluate("(()=>{const q=window.__aiq.filter(Boolean);return q.length===1 && q[0].images.length===1})()"))
+    run_axe(pg, 'fuel form with snaps and gauge')
+    pg.fill('#fgr', '0.25'); pg.fill('#ff [name=cost]', '31000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(200)
+    check('fuel form: litres × price ≠ amount is pointed out (₦29,700 expected, ₦31,000 typed)', 'Check the pump display' in pg.inner_text('#ff [data-fk=cost] .fmsg'))
+    pg.fill('#ff [name=cost]', '29700'); pg.click('#ff button.or'); pg.wait_for_timeout(800)
+    r = pg.evaluate("S.fuel[0]")
+    check('fuel form: saved with the gauge reading and all three photos', r and r['gauge'] == 0.25 and not r['full'] and all(r.get(k, {}).get('id') for k in ['snapOdo', 'snapGauge', 'snapPump']))
+    check('photos: kept in the phone\'s file store and included in backups', pg.evaluate("async()=>{const r=S.fuel[0];for(const k of ['snapOdo','snapGauge','snapPump']) if(!(await FILES.get(r[k].id))) return false; const ids=[...attIds(coreData())]; return ['snapOdo','snapGauge','snapPump'].every(k=>ids.includes(r[k].id))}"))
+    check('photos: not included when a driver\'s record is sent to the owner', pg.evaluate("(()=>{const o=strip(S.fuel[0]);return !o.snapOdo && !o.snapGauge && !o.snapPump})()"))
+    pg.evaluate("openForm('fuel', S.fuel[0])"); pg.wait_for_timeout(600)
+    check('editing: the photos show again as thumbnails and the slider keeps ¼', pg.evaluate("document.querySelectorAll('#fsnaps .fsn.has').length") == 3 and pg.input_value('#fgr') == '0.25')
+    pg.evaluate("closeSheet()")
+    # tank size asked once in the fuel form for a vehicle that has none
+    pg.evaluate("V('v1').tank=''; save(); openForm('fuel')"); pg.wait_for_timeout(300)
+    pg.click('#ff [name=full]'); pg.wait_for_timeout(200)
+    check('older vehicle without a tank size: the form suggests one (70 L for a 2010 Camry) to check', pg.is_visible('#fgtank') and pg.input_value('#fgtank') == '70')
+    pg.fill('#ff [name=litres]', '20'); pg.fill('#ff [name=cost]', '18000'); pg.fill('#ff [name=odo]', '126900'); pg.fill('#fgr', '0.5'); pg.fill('#fgtank', ''); pg.click('#ff button.or'); pg.wait_for_timeout(300)
+    check('…and will not save a gauge reading without one', pg.evaluate("S.fuel.length") == 1 and 'tank size' in pg.inner_text('#fgtankm'))
+    pg.fill('#fgtank', '70'); pg.click('#ff button.or'); pg.wait_for_timeout(600)
+    check('…then stores it on the vehicle, once', pg.evaluate("V('v1').tank") == 70 and pg.evaluate("S.fuel.length") == 2)
+    pg.evaluate("go('records','fuel')"); pg.wait_for_timeout(200)
+    check('economy from the two partial fill-ups appears, marked estimated', pg.evaluate("FUEL.info('v1').est && FUEL.info('v1').n===1") and '(estimated)' in pg.inner_text('#view'))
+    # deleting a record removes its photos
+    ids = pg.evaluate("['snapOdo','snapGauge','snapPump'].map(k=>S.fuel[0][k].id)")
+    pg.evaluate(f"removeRecord('fuel', S.fuel[0].id)"); pg.wait_for_timeout(400)
+    check('deleting a fuel record deletes its photos from the phone', pg.evaluate(f"async()=>{{for(const id of {ids}) if(await FILES.get(id)) return false; return true}}"))
+    b.close()
+for k, v in R.items(): print(('PASS ' if v else 'FAIL ') + k)
+for name, v in AX: print(('PASS ' if not v else 'FAIL ') + f'axe {name}' + ('' if not v else ' — ' + '; '.join(f"{x['id']} ({x['impact']}, {x['n']}): {x['html']}" for x in v)))
+n = len(R) + len(AX); good = sum(R.values()) + sum(1 for _, v in AX if not v)
+print(f'FUEL-SNAPS: {good} of {n} checks passed ({len(AX)} screens checked with axe-core)')
+print('\n'.join(errs) if errs else ('NO ERRORS' if good == n else 'FAILED'))
