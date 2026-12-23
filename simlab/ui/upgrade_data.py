@@ -14,7 +14,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 NEW = open(os.path.join(ROOT, 'sw.js')).read().split("const V = '")[1].split("'")[0]
-RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True), ('v5.2.1 (PIN)', '7a34292', True), ('v5.3 (PIN)', '7dab8d0', True), ('v5.3.1 (PIN)', 'd90eef0', True), ('v5.3.2 (PIN)', 'ccecb75', True), ('v5.4.0 (PIN)', 'a2db611', True), ('v5.4.1 (PIN)', 'b16cefc', True), ('v5.5.0 (PIN)', 'a291c6c', True), ('v5.5.7 (PIN)', '6c87ed4', True)]
+RELEASES = [('v3.0', '6a509df', False), ('v3.9', '6350e5b', True), ('v4.4', 'ec7aff9', True), ('v5.1', '9055708', True), ('v5.2', '7fe10e4', False), ('v5.2 (PIN)', '7fe10e4', True), ('v5.2.1 (PIN)', '7a34292', True), ('v5.3 (PIN)', '7dab8d0', True), ('v5.3.1 (PIN)', 'd90eef0', True), ('v5.3.2 (PIN)', 'ccecb75', True), ('v5.4.0 (PIN)', 'a2db611', True), ('v5.4.1 (PIN)', 'b16cefc', True), ('v5.5.0 (PIN)', 'a291c6c', True), ('v5.5.7 (PIN)', '6c87ed4', True), ('v5.6.0 (PIN)', 'e4b91f0', True)]
 def tree(commit):
     d = os.path.join(tempfile.gettempdir(), 'mg-up-' + commit)
     if not os.path.isdir(d):

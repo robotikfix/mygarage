@@ -22,6 +22,7 @@ PASS fuel form: the gauge slider is hidden while "Filled the tank" is ticked
 PASS fuel form: odometer photo read on the phone → 126480 km filled in, marked to check
 PASS fuel form: pump photo read on the phone → 33 L, ₦29,700, ₦900 per litre (the three numbers agree)
 PASS fuel form: Robotik AI was not asked (only when the owner taps)
+PASS fuel form: a text-only AI server (no photo model) → no "Read with Robotik AI" button on photos
 PASS fuel form: a gauge photo switches to a partial fill-up and shows the slider
 PASS fuel form: slider at ¼ → "about ¼ — 18 L of 70 L before pumping, about 51 L after"
 PASS fuel form: "Read with Robotik AI" sends that one photo and moves the slider for the owner to check
@@ -37,5 +38,5 @@ PASS economy from the two partial fill-ups appears, marked estimated
 PASS deleting a fuel record deletes its photos from the phone
 PASS axe vehicle form with suggested tank size
 PASS axe fuel form with snaps and gauge
-FUEL-SNAPS: 39 of 39 checks passed (2 screens checked with axe-core)
+FUEL-SNAPS: 40 of 40 checks passed (2 screens checked with axe-core)
 NO ERRORS

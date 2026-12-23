@@ -22,6 +22,7 @@ def card(lines, name, size=(900, 500)):
 ODO = card([('ODO 126480 km', 90), ('TRIP A 312.4', 50)], 'odo.png')
 PUMP = card([('AMOUNT  29700.00', 70), ('LITRES  33.00', 70), ('PRICE   900.00', 70)], 'pump.png')
 GAUGE = card([('E    1/2    F', 80)], 'gauge.png')
+ODO2 = card([('ODO 126480 km', 90), ('TRIP A 312.4', 50)], 'odo2.png')
 SEED = """()=>{S.vehicles=[{id:'v1',name:'Camry',make:'Toyota',model:'Camry',year:2010,plate:'KJA 412 BC',odo:126000,odoDate:today(),tank:70}];S.fuel=[];
   S.settings.firstVehicle=addDays(today(),-10);S.settings.lastPopup=today();S.settings.setupHidden=today();S.settings.lastFullBackup=today();save();render()}"""
 M = lambda pg, js: pg.evaluate(js)
@@ -70,7 +71,7 @@ with sync_playwright() as p:
     check('vehicle form: typing your own size replaces the suggestion (no confirmation needed)', not pg.is_visible('#ff [data-fk=tank] .fconfirm button'))
     pg.evaluate("closeSheet()")
     # Robotik AI for a model not on the list (AI stubbed: SIMLAB has no model server)
-    pg.evaluate("window.__aiq=[]; RAI.fixed=true; CLOUD.token='simlab'; RAI.chat=async o=>{window.__aiq.push(o); return '{\"litres\": 45}'}")
+    pg.evaluate("window.__aiq=[]; RAI.fixed=true; CLOUD.token='simlab'; RAI.status=async()=>({ok:true,vision:true}); RAI.chat=async o=>{window.__aiq.push(o); return '{\"litres\": 45}'}")
     pg.evaluate("openForm('vehicle')"); pg.wait_for_timeout(300)
     pg.fill('#ff [name=make]', 'Innoson'); pg.fill('#ff [name=model]', 'IVM Fox'); pg.wait_for_timeout(700)
     check('vehicle form: model not on the list → "Ask Robotik AI for the tank size" (nothing sent until tapped)', pg.is_visible('#ftankai') and pg.evaluate("window.__aiq.filter(Boolean).length") == 0)
@@ -86,6 +87,10 @@ with sync_playwright() as p:
     pg.set_input_files('#fsnaps [data-snap=snapPump] input[type=file]', PUMP); pg.wait_for_timeout(6000)
     check('fuel form: pump photo read on the phone → 33 L, ₦29,700, ₦900 per litre (the three numbers agree)', pg.input_value('#ff [name=litres]') == '33' and pg.input_value('#ff [name=cost]') == '29700' and pg.input_value('#ff [name=ppl]') == '900')
     check('fuel form: Robotik AI was not asked (only when the owner taps)', pg.evaluate("window.__aiq.length") == 0 and pg.is_visible('[data-snap=snapPump] .fsnai'))
+    pg.evaluate("RAI.status=async()=>({ok:true,vision:false}); FUEL.recheckAI()")
+    pg.set_input_files('#fsnaps [data-snap=snapOdo] input[type=file]', ODO2); pg.wait_for_timeout(5000)
+    check('fuel form: a text-only AI server (no photo model) → no "Read with Robotik AI" button on photos', not pg.is_visible('[data-snap=snapOdo] .fsnai'))
+    pg.evaluate("RAI.status=async()=>({ok:true,vision:true}); FUEL.recheckAI()")
     pg.set_input_files('#fsnaps [data-snap=snapGauge] input[type=file]', GAUGE); pg.wait_for_timeout(500)
     check('fuel form: a gauge photo switches to a partial fill-up and shows the slider', pg.is_visible('#fgauge') and not pg.evaluate("document.querySelector('#ff [name=full]').checked"))
     pg.fill('#fgr', '0.25'); pg.wait_for_timeout(150)

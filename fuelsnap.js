@@ -39,6 +39,14 @@ const FUEL = (() => {
     return null;
   }
   const aiReady = () => typeof RAI !== 'undefined' && RAI.fixed && typeof CLOUD !== 'undefined' && !!CLOUD.token;
+  /* v5.6.1: the photo button only shows when the AI server has its photo model (the server may run text only) */
+  let VIS = { ok: false, at: 0 };
+  const photoAI = () => aiReady() && VIS.ok;
+  async function checkPhotoAI() {
+    if (!aiReady()) return false;
+    if (Date.now() - VIS.at > 10 * 60 * 1000) { let st = null; try { st = await RAI.status(); } catch (e) { } VIS = { ok: !!(st && st.ok && st.vision), at: Date.now() }; }
+    return VIS.ok;
+  }
   const pickJSON = t => { const m = String(t || '').match(/\{[\s\S]*?\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { return null; } };
   async function aiTank(make, model, year) {
     const a = await RAI.chat({ temperature: 0, maxTokens: 60, messages: [{ role: 'system', content: 'You give vehicle specifications. Reply with JSON only.' },
@@ -184,15 +192,15 @@ const FUEL = (() => {
       inp.onchange = async () => {
         file = inp.files && inp.files[0]; if (!file) return;
         try { const dt = new DataTransfer(); dt.items.add(file); real.files = dt.files; real.dispatchEvent(new Event('change')); } catch (e) { }
-        show(file); ai.hidden = !aiReady();
+        show(file); ai.hidden = true; checkPhotoAI().then(v => { ai.hidden = !v; });
         if (kind === 'gauge') { if (f.full.checked) { f.full.checked = false; syncFull(); } st.textContent = 'Move the slider to where the needle is.'; range.focus(); return; }
         st.textContent = 'Reading…';
         try {
           const shrunk = await shrinkBlob(file, 1600, true);
           const text = await ocrRead(shrunk || file);
           const val = kind === 'odo' ? { km: parseOdo(text, (vOf() || {}).odo) } : parsePump(text);
-          st.textContent = apply(kind, val, '') ? 'Filled in. Please check.' : 'Could not read it. Type the numbers' + (aiReady() ? ' or ask Robotik AI.' : '.');
-        } catch (e) { st.textContent = 'Could not read it. Type the numbers' + (aiReady() ? ' or ask Robotik AI.' : '.'); }
+          st.textContent = apply(kind, val, '') ? 'Filled in. Please check.' : 'Could not read it. Type the numbers' + (photoAI() ? ' or ask Robotik AI.' : '.');
+        } catch (e) { st.textContent = 'Could not read it. Type the numbers' + (photoAI() ? ' or ask Robotik AI.' : '.'); }
       };
       ai.onclick = async () => {
         if (!file) return; ai.disabled = true; st.textContent = 'Asking Robotik AI…';
@@ -274,5 +282,5 @@ const FUEL = (() => {
 .fgticks{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);padding:0 4px;margin-top:-6px}
 .fgtank{margin-top:8px}`;
   document.head.appendChild(css);
-  return { tankFor, segments, info, parseOdo, parsePump, aiReady, TANKS: T };
+  return { tankFor, segments, info, parseOdo, parsePump, aiReady, checkPhotoAI, recheckAI: () => { VIS = { ok: false, at: 0 }; }, TANKS: T };
 })();

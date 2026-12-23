@@ -1,7 +1,7 @@
-PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.005)
+PASS Home (restrained look): performance 100, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0.005)
 PASS Home (Colour look): performance 100, accessibility 100, best practices 100 (largest paint 0.8 s, layout shift 0.007)
-PASS First-run welcome: performance 96, accessibility 100, best practices 100 (largest paint 2.8 s, layout shift 0)
-PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 1.5 s, layout shift 0)
+PASS First-run welcome: performance 97, accessibility 100, best practices 100 (largest paint 2.6 s, layout shift 0)
+PASS Public portal: performance 100, accessibility 100, best practices 100 (largest paint 0.9 s, layout shift 0)
 PASS first open downloads 268 KB (JavaScript 156 KB gzip) — budget 400 KB
 PERF: all targets met
 NO ERRORS
