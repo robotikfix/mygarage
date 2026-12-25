@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.6.2';
+const VERSION = '5.7.0';
 /* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
    this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
    and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
@@ -1288,11 +1288,12 @@ function fixAccount(body) {
   if (!cloudOn()) { body.innerHTML = `<div class="card"><h3 style="margin-top:0">Workshop inbox</h3><p>When Robotik Fix connects your account, job cards, quotations and invoices arrive here automatically and you can approve quotations in the app.</p><p class="small muted">Until then: everything else works offline on this phone, questions go by WhatsApp, and you can save documents Robotik Fix sends you under 🧾 Documents.</p><a class="btn wa block" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, please connect my MyGarage account to your workshop inbox.')}">Ask Robotik Fix to connect me</a></div>`; return; }
   if (!CLOUD.token) {
     body.innerHTML = `<div class="card"><h3 style="margin-top:0">Sign in to the Robotik Fix inbox</h3><p class="small muted">Use the account Robotik Fix created for you. Your vehicle records stay on this phone unless you choose to back them up.</p>
-    <form id="lf"><label class="f">Email<input name="email" type="email" autocomplete="username" required></label><label class="f">Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label><p class="small muted">Used to sign you in and answer your requests. If you create an account you accept the <a href="https://app.robotikfix.com/legal/terms.html" target="_blank" rel="noopener">Terms of use</a>. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p><button class="btn or block">Sign in</button>${CFG.allowSignup ? '<button type="button" class="btn ghost block" id="su" style="margin-top:8px">Create account</button>' : ''}</form></div>`;
+    <form id="lf"><label class="f">Email<input name="email" type="email" autocomplete="username" required></label><label class="f">Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label><p class="small muted">Used to sign you in and answer your requests. If you create an account you accept the <a href="https://app.robotikfix.com/legal/terms.html" target="_blank" rel="noopener">Terms of use</a>. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p><button class="btn or block">Sign in</button><button type="button" class="btn ghost block" id="fgp" style="margin-top:8px">Forgot password?</button>${CFG.allowSignup ? '<button type="button" class="btn ghost block" id="su" style="margin-top:8px">Create account</button>' : ''}</form></div>`;
     const go2 = async signup => { const f = $('#lf', body); const data = { email: f.email.value.trim(), password: f.password.value }; if (!data.email || data.password.length < 8) return toast('Enter email and a password of 8+ characters');
       try { const a = await api('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', data, false); if (!a.access_token) return toast('Check your email to confirm, then sign in'); { const ps = SEC.profiles(), me = ps.find(x => x.id === SEC.active().id); if (me.cloudUid && me.cloudUid !== a.user.id) return toast('This profile belongs to another account — switch profile in Settings'); me.cloudUid = a.user.id; SEC.saveProfiles(ps); } setSession(a); toast('Signed in'); await syncCloud(true); go('fix', 'docs'); } catch (e) { toast(e.message); } };
     $('#lf', body).onsubmit = e => { e.preventDefault(); go2(false); };
     if ($('#su', body)) $('#su', body).onclick = () => go2(true);
+    $('#fgp', body).onclick = () => forgotCloud($('#lf', body));
     return;
   }
   body.innerHTML = `<div class="card"><h3 style="margin-top:0">☁️ Connected</h3><p class="small">${esc(CLOUD.email)}</p><div class="grid2"><button class="btn" id="sync">⟳ Refresh inbox</button><button class="btn ghost" id="out">Sign out</button></div></div>
@@ -1343,6 +1344,8 @@ function renderAccount(view) {
     ['records', 'book2', 'All records', 'Fuel, trips, maintenance, papers, expenses'],
     ['reminders', 'bell', 'Reminders', rem ? rem + ' need attention' : 'All caught up'],
     ['reports', 'chart', 'Reports', 'Spending, cost per km, fuel economy, export']]],
+  ['Help', [
+    ['support', 'bell', 'Help & support', 'Answers, contact us, report a lost phone or leak']]],
   ['App', [
     ['settings', 'gear', 'Settings & backup', 'Backup file, PIN lock, profile, look, alerts'],
     ['feedback', 'sparkle', 'Beta feedback & bug report', fbq ? fbq + ' waiting to send' : 'Tell us what to fix or improve'],
@@ -1354,7 +1357,22 @@ function renderAccount(view) {
   ${SECS.map(([h, rows]) => `<h3>${h}</h3><div class="menu2">${rows.map(([k, g, t, d]) => `<button data-a="${k}" type="button"><span class="rf3d">${ico(g)}</span><span class="grow">${esc(t)}<span>${esc(d)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}`;
   $('#prof', view).onclick = () => go('more', 'settings');
   $('#mbk', view).onclick = backupNow;
-  $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), feedback: () => feedbackForm(), privacy: () => window.open('privacy.html', '_blank', 'noopener') })[b.dataset.a]());
+  $$('[data-a]', view).forEach(b => b.onclick = () => ({ fixacct: () => go('fix'), cloud: () => go('fix', 'docs'), records: () => go('records'), reminders: () => go('more', 'reminders'), reports: () => go('more', 'reports'), settings: () => go('more', 'settings'), feedback: () => feedbackForm(), privacy: () => window.open('privacy.html', '_blank', 'noopener'), support: () => supportHelp() })[b.dataset.a]());
+}
+
+/* ---------- HELP & SUPPORT (v5.7): the playbook shared with the other Robotik apps (support.js). Nothing is sent until the owner presses send. ---------- */
+function supportHelp(o) {
+  if (!window.RFSupport) return toast('Help did not load. Call or WhatsApp 0803 251 6258');
+  RFSupport.open(Object.assign({ app: 'motami', version: VERSION, legal: 'https://app.robotikfix.com/legal/', info: () => [['Cloud', CLOUD.token ? 'signed in' : cloudOn() ? 'not signed in' : 'off'], ['Last error', FB.lastError.slice(0, 120)]] }, o || {}));
+}
+// "Forgot password?" for the cloud account: the database emails a link to reset.html. Same answer whether or not the address has an account.
+async function forgotCloud(form) {
+  const em = form.email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { toast('Type your email first'); form.email.focus(); return; }
+  if (!cloudOn()) return toast('The cloud is not switched on in this copy');
+  try {
+    const r = await fetch(CFG.url.replace(/\/$/, '') + '/auth/v1/recover?redirect_to=' + encodeURIComponent(new URL('reset.html', location.href.split(/[?#]/)[0]).href), { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em }) });
+    toast(r.status === 429 ? 'A link was sent a moment ago. Wait a minute, then try again.' : 'If that email has an account, a link is on its way. Look in Spam too.');
+  } catch (e) { toast('No internet connection'); }
 }
 
 /* ---------- BETA FEEDBACK & BUG REPORTS (v5.2) ---------- */
@@ -1562,7 +1580,7 @@ function moreSettings(el) {
   <div class="card"><h3 style="margin-top:0">🤝 Share MyGarage</h3><p class="small muted">Send the app to friends, family or other car owners. Each person's records stay on their own phone.</p><button class="btn wa block" id="shapp">Share the app</button>${S.owner ? `<button class="btn ghost block" id="leave" style="margin-top:8px">Stop being ${esc(S.owner.name || 'the owner')}'s driver</button>` : ''}</div>
   <div class="card"><h3 style="margin-top:0">🔔 Notifications</h3><p class="small muted">Status: ${'Notification' in window ? Notification.permission : 'not supported'}. Install MyGarage on your home screen (browser menu → Add to Home screen) for the best experience.</p><div class="grid2"><button class="btn" id="np">Turn on</button><button class="btn ghost" id="ics">📅 All to calendar</button></div></div>
   ${securityCardHTML()}
-  <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" width="480" height="398" style="max-width:180px;width:55%;height:auto"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p>
+  <div class="card"><h3 style="margin-top:0">About</h3><div style="background:#fff;border-radius:12px;text-align:center;padding:8px;margin-bottom:8px"><img src="logo.png" alt="Robotik Fix" width="480" height="398" style="max-width:180px;width:55%;height:auto"></div><p class="small">Robotik MyGarage v${VERSION} — personal fleet manager for 1 to ${MAXV} vehicles. © ${new Date().getFullYear()} Robotik Fix Automobile Services Ltd. Free to use. ${esc(WS.address)} · ${esc(WS.phone)}${WS.email ? ' · ' + esc(WS.email) : ''}</p><p class="small">${[['terms', 'Terms of use'], ['refunds', 'Refund policy'], ['support', 'Support policy'], ['cyber', 'Cyber liability']].map(x => `<a href="https://app.robotikfix.com/legal/${x[0]}.html" target="_blank" rel="noopener">${x[1]}</a>`).join(' · ')} · <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
 </div>`;
   $('#sf').onsubmit = e => { e.preventDefault(); const f = e.target; S.profile.name = f.name.value.trim(); S.profile.phone = f.phone.value.trim(); S.settings.remindDays = Math.max(1, num(f.rd.value) || 30); S.settings.remindKm = Math.max(100, num(f.rk.value) || 1000); S.settings.theme = f.dark.checked ? 'dark' : 'light'; if (f.look && f.look.value !== S.settings.look) { S.settings.look = f.look.value; S.settings.lookSince = today(); } save(); render(); toast('Settings saved'); };
   $('#np').onclick = askNotify; $('#shapp').onclick = shareApp;
