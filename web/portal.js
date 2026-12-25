@@ -2,7 +2,7 @@
 (async () => {
   const app = $('#app');
   app.innerHTML = `<div class="card"><div class="row"><input id="q" class="grow" aria-label="Search providers" placeholder="Search name, service or area" style="flex:2"><select id="cat" aria-label="Category" style="flex:1"><option value="">All categories</option>${CATS.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
-    <p class="small muted" style="margin-bottom:0">Every provider here has been checked by Robotik Fix: CAC or ID on file, plus the licence their trade requires (e.g. NAICOM for insurance agents). Ratings come only from customers who completed a booking. Book and pay inside the free MyGarage app. <a href="privacy.html">Privacy</a></p></div><div id="list" class="grid"></div>
+    <p class="small muted" style="margin-bottom:0">Every provider here has been checked by Robotik Fix: CAC or ID on file, plus the licence their trade requires (e.g. NAICOM for insurance agents). Ratings come only from customers who completed a booking. Book and pay inside the free MyGarage app. <a href="privacy.html">Privacy</a> · <a href="cookies.html">Cookies</a> · <a href="https://app.robotikfix.com/legal/terms.html">Terms</a></p></div><div id="list" class="grid"></div>
     <div class="card" style="margin-top:12px"><b>Are you a workshop, vulcanizer, parts dealer or agent?</b><p class="small">Apply to be listed. Robotik Fix verifies your documents before you appear here.</p><a class="btn or" href="provider.html">Apply as a provider</a> <a class="btn ghost" href="./">Open MyGarage</a></div>`;
   let all = [], cat = {};
   try {
