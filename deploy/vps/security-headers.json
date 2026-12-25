@@ -20,5 +20,5 @@
     "web/provider.js": "no-store",
     "default": "public, max-age=600"
   },
-  "web_pages": ["portal.html", "provider.html", "admin.html", "privacy.html", "cookies.html"]
+  "web_pages": ["portal.html", "provider.html", "admin.html", "privacy.html", "cookies.html", "reset.html"]
 }
