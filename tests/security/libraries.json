@@ -1,0 +1,7 @@
+{
+  "_note": "Third-party libraries shipped inside MotaMi, exactly as built in. check.py asks the npm advisory database about them.",
+  "accepted": {},
+  "npm": {
+    "pdfjs-dist": {"version": "4.10.38", "file": "pdfjs/pdf.min.mjs"}
+  }
+}
