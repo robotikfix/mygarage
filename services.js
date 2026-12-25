@@ -212,6 +212,7 @@ SVC.roadside = el => {
   <label class="f">Where are you? (landmark, road, bus stop)<textarea id="rl" placeholder="e.g. Lekki-Epe Expressway, after Chevron roundabout, by the filling station"></textarea></label>
   <button class="btn ghost block" id="gps" type="button">📍 Add my GPS location</button>
   <label class="f" style="margin-top:10px">Anything else?<input id="rd" placeholder="e.g. car is on the hard shoulder, two passengers"></label>
+  <p class="small muted">Used only to send you help. Your location is added only if you tap the button, and you see the message before you send it. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
   ${sendButtons()}</div>`;
   $('#gps', el).onclick = () => {
     if (!navigator.geolocation) return toast('Location is not available on this phone');

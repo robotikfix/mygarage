@@ -155,6 +155,10 @@ const MGS = (() => {
   const voiceOK = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   function listen(cb) {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return;
+    if (!S.settings.micOkAt) {   // say once where the voice goes, before the microphone is used
+      if (!confirm("Voice search sends what you say to your browser's speech service (Google on Android and Chrome, Apple on iPhone) to turn it into text. Robotik Fix does not keep the recording. Go ahead?")) return;
+      S.settings.micOkAt = new Date().toISOString(); save();
+    }
     const r = new R(); r.lang = 'en-NG'; r.interimResults = false; r.maxAlternatives = 1;
     r.onresult = e => cb(e.results[0][0].transcript); r.onerror = () => toast('Could not hear that — please type instead'); r.start(); toast('Listening…');
   }

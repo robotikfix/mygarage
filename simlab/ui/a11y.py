@@ -16,7 +16,7 @@ with sync_playwright() as p:
             rows.append((f'{look}/{theme}', name, v)); fails += len(v)
         b.close()
     b = p.chromium.launch()
-    for page in ['portal.html', 'privacy.html', 'provider.html', 'admin.html']:
+    for page in ['portal.html', 'privacy.html', 'cookies.html', 'provider.html', 'admin.html']:
         for scheme in ['light', 'dark']:
             pg = b.new_context(color_scheme=scheme, bypass_csp=True).new_page(); pg.goto(f'http://127.0.0.1:8781/{page}'); pg.wait_for_timeout(700)
             v = run_axe(pg); rows.append((f'web/{scheme}', page, v)); fails += len(v); pg.context.close()

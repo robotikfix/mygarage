@@ -39,7 +39,7 @@ const FUEL = (() => {
     return null;
   }
   const aiReady = () => typeof RAI !== 'undefined' && RAI.fixed && typeof CLOUD !== 'undefined' && !!CLOUD.token;
-  /* v5.6.1: the photo button only shows when the AI server has its photo model (the server may run text only) */
+  /* v5.6.2: the photo button only shows when the AI server has its photo model (the server may run text only) */
   let VIS = { ok: false, at: 0 };
   const photoAI = () => aiReady() && VIS.ok;
   async function checkPhotoAI() {
