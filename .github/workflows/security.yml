@@ -15,10 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tests/security/check.py secrets files
+      - run: python3 simlab/security/check.py secrets files
   libraries:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tests/security/check.py libraries
+      - run: python3 simlab/security/check.py libraries

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Robotik security checks. python3 tests/security/check.py secrets | files | libraries
+"""Robotik security checks. python3 simlab/security/check.py secrets | files | libraries
 secrets   : no private key, live payment key or server key in any tracked file (public browser keys are allowed)
 files     : no build leftovers, every page has a Content-Security-Policy, no eval
 libraries : the libraries shipped in the apps have no known vulnerability (npm advisory database; needs internet)
