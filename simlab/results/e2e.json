@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-23 11:17:32",
- "passed": 89,
+ "run_at": "2026-12-27 04:49:23",
+ "passed": 94,
  "failed": 0,
  "results": [
   {
@@ -510,6 +510,36 @@
   {
    "area": "caching",
    "test": "offline: admin shows \"never stored\", portal shows last copy, app shell still works",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.7.1 sign-out",
+   "test": "app: the old sign-in is refused by the server and gone from the phone",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.7.1 sign-out",
+   "test": "app with an expired pass: the old sign-in is refused by the server and gone from the phone",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.7.1 sign-out",
+   "test": "app without internet: cleared at once, and the owner is told the server was not reached",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.7.1 sign-out",
+   "test": "admin.html: the old sign-in is refused by the server",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "v5.7.1 sign-out",
+   "test": "provider.html: the old sign-in is refused by the server",
    "pass": true,
    "detail": ""
   },

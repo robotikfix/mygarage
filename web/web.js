@@ -13,12 +13,22 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 
 const SES = { token: '', refresh: '', exp: 0, uid: '', email: '' };
 try { Object.assign(SES, JSON.parse(sessionStorage.getItem('mgweb-session') || '{}')); } catch (e) { }
 function setSes(a) { Object.assign(SES, { token: a.access_token, refresh: a.refresh_token, exp: Date.now() + (a.expires_in || 3600) * 1000, uid: a.user ? a.user.id : SES.uid, email: a.user ? a.user.email : SES.email }); sessionStorage.setItem('mgweb-session', JSON.stringify(SES)); }
-function signOut() { sessionStorage.removeItem('mgweb-session'); location.reload(); }
+// v5.7.1: also cancels the sign-in on the server (an expired pass is renewed first); never waits more than 5 seconds
+async function signOut() {
+  const s = { ...SES }; sessionStorage.removeItem('mgweb-session'); Object.assign(SES, { token: '', refresh: '', exp: 0, uid: '', email: '' });
+  const end = async () => {
+    const base = CFG.url.replace(/\/$/, '') + '/auth/v1/', H = { apikey: CFG.key, 'Content-Type': 'application/json' }; let t = s.token;
+    if (s.refresh && s.exp && Date.now() > s.exp - 60000) { const r = await fetch(base + 'token?grant_type=refresh_token', { method: 'POST', keepalive: true, headers: H, body: JSON.stringify({ refresh_token: s.refresh }) }); if (!r.ok) return; t = (await r.json()).access_token; }
+    await fetch(base + 'logout?scope=local', { method: 'POST', keepalive: true, headers: { ...H, Authorization: 'Bearer ' + t } });
+  };
+  if (s.token) await Promise.race([end().catch(() => { }), new Promise(ok => setTimeout(ok, 5000))]);
+  location.reload();
+}
 async function req(path, method = 'GET', body, auth = true, extra = {}) {
   if (!CFG.url || !CFG.key) throw Error('The MyGarage cloud is not configured (config.js)');
   if (auth && SES.refresh && Date.now() > SES.exp - 60000) {
     const r = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: SES.refresh }) });
-    if (r.ok) setSes(await r.json()); else return signOut();
+    if (r.ok) setSes(await r.json()); else { await signOut(); throw Error('Please sign in again'); }
   }
   const r = await fetch(CFG.url.replace(/\/$/, '') + path, { method, headers: { apikey: CFG.key, Authorization: 'Bearer ' + (auth && SES.token ? SES.token : CFG.key), 'Content-Type': 'application/json', Prefer: 'return=representation', ...extra }, ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }) });
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { }

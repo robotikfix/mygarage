@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.7.0';
+const VERSION = '5.7.1';
 /* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
    this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
    and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
@@ -1137,7 +1137,22 @@ async function api(path, method = 'GET', body, auth = true, retried) {
   if (!r.ok) throw Error((data && (data.message || data.msg || data.error_description || data.error)) || 'Request failed (' + r.status + ')');
   return data;
 }
-function signOut() { CLOUD.token = CLOUD.uid = CLOUD.email = CLOUD.refresh = ''; CLOUD.exp = 0; try { sessionStorage.removeItem('mg3-session'); } catch (e) { } if (S && !SEC.st.locked) { S.cloudCache = []; if (S.cloud) delete S.cloud.session; save(); } }
+/* v5.7.1: signing out also cancels the sign-in on the server, so a copied one stops working. An expired pass is renewed first,
+   because the server refuses an expired one. Works on its own copy: the phone is cleared at once, even without internet. */
+async function endSession(s) {
+  if (!cloudOn() || !s.token) return true;
+  const base = CFG.url.replace(/\/$/, '') + '/auth/v1/', H = { apikey: CFG.key, 'Content-Type': 'application/json' }; let t = s.token;
+  try {
+    if (s.refresh && s.exp && Date.now() > s.exp - 60000) {
+      const r = await fetch(base + 'token?grant_type=refresh_token', { method: 'POST', keepalive: true, headers: H, body: JSON.stringify({ refresh_token: s.refresh }) });
+      if (r.status >= 400 && r.status < 500 && r.status !== 429) return true;   // already cancelled
+      const a = await r.json(); if (!a.access_token) return false; t = a.access_token;
+    }
+    const r = await fetch(base + 'logout?scope=local', { method: 'POST', keepalive: true, headers: { ...H, Authorization: 'Bearer ' + t } });
+    return r.ok || r.status === 401 || r.status === 403 || r.status === 404;
+  } catch (e) { return false; }
+}
+function signOut() { const old = { token: CLOUD.token, refresh: CLOUD.refresh, exp: CLOUD.exp }; CLOUD.token = CLOUD.uid = CLOUD.email = CLOUD.refresh = ''; CLOUD.exp = 0; try { sessionStorage.removeItem('mg3-session'); } catch (e) { } if (S && !SEC.st.locked) { S.cloudCache = []; if (S.cloud) delete S.cloud.session; save(); } return endSession(old); }
 async function syncCloud(quiet) {
   if (!CLOUD.token) return;
   try {
@@ -1299,7 +1314,7 @@ function fixAccount(body) {
   body.innerHTML = `<div class="card"><h3 style="margin-top:0">☁️ Connected</h3><p class="small">${esc(CLOUD.email)}</p><div class="grid2"><button class="btn" id="sync">⟳ Refresh inbox</button><button class="btn ghost" id="out">Sign out</button></div></div>
   <div class="card"><h3 style="margin-top:0">Cloud backup</h3><p class="small muted">Copies your vehicles and records (not photos or files) to your private account so you can restore them on a new phone.</p><div class="grid2"><button class="btn" id="up">⬆️ Back up</button><button class="btn ghost" id="down">⬇️ Restore</button></div></div>`;
   $('#sync', body).onclick = () => syncCloud();
-  $('#out', body).onclick = () => { signOut(); render(); toast('Signed out'); };
+  $('#out', body).onclick = async () => { const p = signOut(); render(); toast('Signed out'); if (await p === false) toast('Signed out on this phone. No connection to the server, so the sign-in there was not cancelled.'); };
   $('#up', body).onclick = async () => {
     try {
       const rec = { format: 'mygarage-v3', Vehicles: S.vehicles, data: coreData() };

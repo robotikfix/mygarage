@@ -151,7 +151,7 @@ try:
     check('4 offline', 'signing out wipes the owner\'s papers and their key from the phone (v5.2)', drv.evaluate("""(async()=>{const keep={t:CLOUD.token,r:CLOUD.refresh,u:CLOUD.uid,e:CLOUD.email,x:CLOUD.exp,s:JSON.stringify(S.cloud.session||null)};
       signOut(); await new Promise(r=>setTimeout(r,400));
       const left=(await FILES.keys()).filter(k=>String(k).startsWith('reg_')).length, wiped=!S.cloud.grant&&!S.cloud.dk&&left===0;
-      Object.assign(CLOUD,{token:keep.t,refresh:keep.r,uid:keep.u,email:keep.e,exp:keep.x}); S.cloud.session=JSON.parse(keep.s); save();
+      const a=await (await fetch(CFG.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify({email:keep.e,password:'Simlab-pass-123'})})).json(); setSession(a);   /* v5.7.1: the old sign-in is cancelled, so sign in again */
       await MGC.renewGrant(true); return wiped && MGC.grantValid();})()"""))
     drv.evaluate("""S.fuel.push({id:crypto.randomUUID(),vehicleId:S.me.vehicleId,date:'2026-12-14',litres:40,cost:46000,odo:150300,byDriver:true,dstate:'pending'});
       S.incidents.push({id:crypto.randomUUID(),vehicleId:S.me.vehicleId,date:'2026-12-14',time:'08:10',type:'Collision with another vehicle',location:'Chevron roundabout',injuries:'No',drivable:'Yes',desc:'Minor scratch',byDriver:true,dstate:'pending'});save()""")
@@ -358,6 +358,27 @@ try:
     cp.goto(GW + '/index.html'); cp.wait_for_timeout(800); t_app = cp.title()
     check('9 caching', 'offline: admin shows "never stored", portal shows last copy, app shell still works', 'never stored' in t_admin and 'Verified automotive providers' in t_portal and 'MyGarage' in t_app, [t_admin[:80], t_portal[:60], t_app])
     cctx.close()
+    # v5.7.1 sign-out: the sign-in is cancelled on the server, also when the pass had already run out
+    def refused(rt): return http('POST', '/auth/v1/token?grant_type=refresh_token', {'refresh_token': rt})[0] == 400
+    signup('leaver@simlab.ng')
+    for late in (False, True):
+        oc, op, _ = mk(b, 'SIGNOUT'); op.goto(GW + '/manifest.webmanifest'); op.evaluate(SEED); op.goto(GW + '/index.html'); op.wait_for_timeout(1500); secure(op, '480213'); seen = []
+        op.on('request', lambda r: seen.append(r.url.split('/auth/v1/')[1]) if '/auth/v1/' in r.url else None)
+        sign_in_app(op, 'leaver@simlab.ng'); k = op.evaluate('({at: CLOUD.token, rt: CLOUD.refresh})')
+        if late: op.evaluate('CLOUD.exp = 1')
+        op.evaluate("closeSheet(); go('fix','account')"); op.wait_for_timeout(1200) if late else op.wait_for_timeout(300)
+        k = op.evaluate('({at: CLOUD.token, rt: CLOUD.refresh})')
+        if late: op.evaluate('CLOUD.exp = 1')
+        seen.clear(); op.click('#out'); op.wait_for_timeout(1200)
+        check('v5.7.1 sign-out', 'app' + (' with an expired pass' if late else '') + ': the old sign-in is refused by the server and gone from the phone', k['rt'] and refused(k['rt']) and any(x.startswith('logout') for x in seen) and (not late or seen[0].startswith('token')) and not op.evaluate('CLOUD.token || CLOUD.refresh'), (k and bool(k['rt']), seen))
+        oc.close()
+    oc, op, _ = mk(b, 'SIGNOUT-OFF'); op.goto(GW + '/manifest.webmanifest'); op.evaluate(SEED); op.goto(GW + '/index.html'); op.wait_for_timeout(1500); secure(op, '480213'); sign_in_app(op, 'leaver@simlab.ng')
+    op.evaluate("closeSheet(); go('fix','account')"); op.wait_for_timeout(300); oc.set_offline(True); op.click('#out'); op.wait_for_timeout(900)
+    check('v5.7.1 sign-out', 'app without internet: cleared at once, and the owner is told the server was not reached', not op.evaluate('CLOUD.token || CLOUD.refresh') and 'not cancelled' in op.inner_text('body'), op.inner_text('body')[-200:]); oc.close()
+    for page in ('admin.html', 'provider.html'):
+        oc, op, _ = mk(b, 'SIGNOUT-WEB'); sign_in_web(op, page, 'rider@simlab.ng', mfa=False); op.wait_for_timeout(900); rt = op.evaluate('SES.refresh')
+        op.evaluate('void signOut()'); op.wait_for_timeout(1500)
+        check('v5.7.1 sign-out', page + ': the old sign-in is refused by the server', rt and refused(rt) and not op.evaluate('SES.token'), rt and rt[:6]); oc.close()
     # v5.3.2 QR scan counter: the QR code opens ?src=beta-sq; counted once per open, first-time phones counted once, address cleaned
     qctx, qp, _ = mk(b, 'QR')
     qp.goto(GW + '/index.html?src=beta-sq'); qp.wait_for_timeout(2500)
