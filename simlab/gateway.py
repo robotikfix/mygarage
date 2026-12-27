@@ -26,6 +26,7 @@ DENO = os.environ.get('SIMLAB_DENO', 'http://127.0.0.1:8091')
 ANON, SERVICE = 'simlab-anon-key', 'simlab-service-key'
 OFFLINE_PUBLIC_JWK = json.loads(os.environ.get('OFFLINE_PUBLIC_JWK', 'null'))
 TOKENS = {}            # access token -> uid
+PAIR = {}              # access token -> its refresh token (sign-out cancels both)
 REFRESH = {}           # refresh token -> uid
 FILES = {}             # (bucket, path) -> (bytes, mime)
 SIGNED = {}            # signed token -> (bucket, path)
@@ -233,7 +234,7 @@ class H(http.server.BaseHTTPRequestHandler):
     # ---- auth ----
     def issue(self, uid, email, aal='aal1'):
         at, rt = 'at_' + secrets.token_urlsafe(24), 'rt_' + secrets.token_urlsafe(24)
-        TOKENS[at] = uid; REFRESH[rt] = uid; AAL[at] = AAL[rt] = aal
+        TOKENS[at] = uid; REFRESH[rt] = uid; PAIR[at] = rt; AAL[at] = AAL[rt] = aal
         return {'access_token': at, 'refresh_token': rt, 'expires_in': 3600, 'token_type': 'bearer', 'user': {'id': uid, 'email': email}}
     def auth(self, method, p, params):
         if method == 'GET' and p == 'user':
@@ -263,6 +264,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 f['status'] = 'verified'
                 _, r = run('postgres', None, 'select email from auth.users where id = %s', (uid,)); return self.send(200, self.issue(uid, r[0][0], 'aal2'))
             return self.err(404, 'factor route')
+        if p == 'logout':   # like the real server: the pass must be live; the sign-in's renewal key stops working
+            role, uid = caller(self.headers); tok = (self.headers.get('Authorization') or '').replace('Bearer ', ''); self.body()
+            if role != 'authenticated': return self.err(403, 'invalid JWT')
+            rt = PAIR.pop(tok, None); REFRESH.pop(rt, None); TOKENS.pop(tok, None); return self.send(204, b'', 'text/plain')
         b = json.loads(self.body() or b'{}')
         if p == 'signup':
             email = b.get('email', '').lower(); pw = hashlib.sha256(b.get('password', '').encode()).hexdigest()
