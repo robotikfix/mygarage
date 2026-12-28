@@ -31,7 +31,7 @@ async function boot() {
 }
 const st = (s, good, bad) => chip(s, good.includes(s) ? 'green' : bad.includes(s) ? 'red' : 'amber');
 async function home(el) {
-  const [r, d, p, o, rc] = await Promise.all([rest('rc_requests?select=status'), rest('mg_deliveries?select=status'), rest('mg_providers?select=status'), rest('mg_notification_outbox?select=status&created_at=gte.' + new Date(Date.now() - 7 * 864e5).toISOString()), rest('mg_reconciliation?select=recon_status,amount_kobo,refunded_kobo,status')]);
+  const [r, d, p, o, rc] = await Promise.all([rest('rc_requests?select=status&status=not.in.(Delivered,Cancelled)'), rest('mg_deliveries?select=status&status=not.in.(Delivered,Cancelled,Returned)'), rest('mg_providers?select=status&status=eq.pending'), rest('mg_notification_outbox?select=status&created_at=gte.' + new Date(Date.now() - 7 * 864e5).toISOString()), rest('mg_reconciliation?select=recon_status,amount_kobo,refunded_kobo,status')]);
   const n = (a, f) => (a || []).filter(f).length;
   const paid = (rc || []).filter(x => ['success', 'refunded', 'partially_refunded'].includes(x.status)).reduce((s, x) => s + x.amount_kobo - x.refunded_kobo, 0) / 100;
   el.innerHTML = `<div class="kpi"><div>Renewals open<b>${n(r, x => !['Delivered', 'Cancelled'].includes(x.status))}</b></div><div>Awaiting quote<b>${n(r, x => x.status === 'Requested')}</b></div><div>Deliveries active<b>${n(d, x => !['Delivered', 'Cancelled', 'Returned'].includes(x.status))}</b></div>

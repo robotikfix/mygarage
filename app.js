@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.7.2';
+const VERSION = '5.7.3';
 /* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
    this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
    and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
@@ -1156,7 +1156,7 @@ function signOut() { const old = { token: CLOUD.token, refresh: CLOUD.refresh, e
 async function syncCloud(quiet) {
   if (!CLOUD.token) return;
   try {
-    const d = await api('/rest/v1/mg_requests?select=*,mg_messages(*),mg_workshop_docs(*,mg_quote_decisions(*))&order=created_at.desc');
+    const d = await api('/rest/v1/mg_requests?select=id,vehicle,kind,subject,details,created_at,mg_messages(id,sender,kind,body,created_at),mg_workshop_docs(id,kind,reference,details,amount,created_at,mg_quote_decisions(decision))&owner=eq.' + CLOUD.uid + '&order=created_at.desc&limit=100');
     S.cloudCache = Array.isArray(d) ? d : []; save(); if (!quiet) toast('Workshop inbox updated');
     if (nav.page === 'fix' || nav.page === 'home') render();
   } catch (e) { if (!quiet) toast(e.message); }
