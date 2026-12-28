@@ -137,6 +137,14 @@ try:
     other.fill('#jf [name=email]', 'intruder@simlab.ng'); other.fill('#jf [name=password]', 'Simlab-pass-123'); other.click('#jf button.or'); other.wait_for_timeout(1800)
     check('2 invites', 'same link refused on a second phone (globally single-use)', 'already used' in other.inner_text('.sheet').lower(), other.inner_text('.sheet')[:120]); xctx.close()
 
+    # 5.7.2: somebody already signed in opens an invite → asked first, nothing joined by the link alone
+    yctx, sig, _ = mk(b, 'SIGNEDIN'); sig.goto(GW + '/index.html'); sig.wait_for_timeout(900)
+    sig.evaluate("(async()=>{const s=x=>x;window.__calls=[];const f=window.fetch;window.fetch=(u,o)=>{if(/mg_accept_invite/.test(String(u)))window.__calls.push(1);return f(u,o)}})()")
+    sig.evaluate("(()=>{CLOUD.token='x.y.z';CLOUD.exp=Date.now()+36e5;location.hash='sjoin=abcdefghijklmnop.qrstuv'})()"); sig.wait_for_timeout(1500)
+    asked = sig.is_visible('#sjy') and sig.evaluate("window.__calls.length===0 && !(S.me && S.me.server)")
+    sig.click('#sjn'); sig.wait_for_timeout(500); check('5.7.2 invite', 'signed-in person is asked before a link makes them a driver; “Not now” joins nothing', asked and sig.evaluate("window.__calls.length===0"))
+    sig.evaluate("location.hash='sjoin=abcdefghijklmnop.qrstuv'"); sig.wait_for_timeout(900); sig.click('#sjy'); sig.wait_for_timeout(900); check('5.7.2 invite', 'after “Join as driver” the invite is sent to the server', sig.evaluate("window.__calls.length>0")); yctx.close()
+
     # ---------- 4 sync + offline authorization ----------
     check('4 offline', 'driver receives a device-bound signed 48 h grant and the paper, encrypted on the phone', drv.evaluate("(async()=>{const g=S.cloud.grant;const f=await FILES.get('reg_'+g.docs[0].id.replace(/-/g,'')+'_v'+g.docs[0].v);const b=new Uint8Array(await f.arrayBuffer());return [Math.round((g.exp-g.iat)/3600), g.docs.length, g.dev===S.cloud.dev, g.aud, !(b[1]===80&&b[2]===78&&b[3]===71)]})()") == [48, 1, True, 'mygarage-driver-papers', True])
     check('4 offline', 'grant registered on the server for audit and revocation', psql("select count(*) from mg_offline_grants where revoked_at is null") == '1')

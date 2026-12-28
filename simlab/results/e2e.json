@@ -1,6 +1,6 @@
 {
- "run_at": "2026-12-27 04:49:23",
- "passed": 94,
+ "run_at": "2026-12-28 06:20:02",
+ "passed": 96,
  "failed": 0,
  "results": [
   {
@@ -96,6 +96,18 @@
   {
    "area": "invites",
    "test": "same link refused on a second phone (globally single-use)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5.7.2 invite",
+   "test": "signed-in person is asked before a link makes them a driver; \u201cNot now\u201d joins nothing",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "area": "5.7.2 invite",
+   "test": "after \u201cJoin as driver\u201d the invite is sent to the server",
    "pass": true,
    "detail": ""
   },

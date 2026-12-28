@@ -13,7 +13,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 
 const SES = { token: '', refresh: '', exp: 0, uid: '', email: '' };
 try { Object.assign(SES, JSON.parse(sessionStorage.getItem('mgweb-session') || '{}')); } catch (e) { }
 function setSes(a) { Object.assign(SES, { token: a.access_token, refresh: a.refresh_token, exp: Date.now() + (a.expires_in || 3600) * 1000, uid: a.user ? a.user.id : SES.uid, email: a.user ? a.user.email : SES.email }); sessionStorage.setItem('mgweb-session', JSON.stringify(SES)); }
-// v5.7.1: also cancels the sign-in on the server (an expired pass is renewed first); never waits more than 5 seconds
+// v5.7.2: also cancels the sign-in on the server (an expired pass is renewed first); never waits more than 5 seconds
 async function signOut() {
   const s = { ...SES }; sessionStorage.removeItem('mgweb-session'); Object.assign(SES, { token: '', refresh: '', exp: 0, uid: '', email: '' });
   const end = async () => {
