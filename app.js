@@ -5,7 +5,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
    Local-first (this device). Optional Robotik Fix cloud inbox via config.js (same MyGarage Supabase schema as v1.1–v2.8). */
 
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258', allowSignup: false, offlinePublicJwk: null }, window.MG_CONFIG || {});
-const VERSION = '5.7.1';
+const VERSION = '5.7.2';
 /* v5.3.2 QR scan counter. A printed or posted QR code opens MyGarage at ?src=<code>. The app notes the code once (and whether
    this phone had opened that code before), removes it from the address so a bookmark or the installed app never counts again,
    and sends only "code + first time on this phone" to the anonymous counter when the cloud is on. Nothing about the person. */
@@ -1137,7 +1137,7 @@ async function api(path, method = 'GET', body, auth = true, retried) {
   if (!r.ok) throw Error((data && (data.message || data.msg || data.error_description || data.error)) || 'Request failed (' + r.status + ')');
   return data;
 }
-/* v5.7.1: signing out also cancels the sign-in on the server, so a copied one stops working. An expired pass is renewed first,
+/* v5.7.2: signing out also cancels the sign-in on the server, so a copied one stops working. An expired pass is renewed first,
    because the server refuses an expired one. Works on its own copy: the phone is cleared at once, even without internet. */
 async function endSession(s) {
   if (!cloudOn() || !s.token) return true;
