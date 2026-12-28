@@ -378,7 +378,7 @@ const MGC = (() => {
   async function tabRegistry(el) {
     if (S.me) { el.innerHTML = driverDocsCard(); wireDriverDocs(el); return; }
     await syncDocs();
-    const reg = await api('/rest/v1/mg_document_current?select=id,kind,title,version,expires_on,validity,status,local_id,share_with_drivers&order=kind');
+    const reg = await api('/rest/v1/mg_document_current?select=id,kind,title,version,expires_on,validity,status,local_id,share_with_drivers&owner=eq.' + CLOUD.uid + '&order=kind');
     el.innerHTML = `<div class="card small">Your insurance and licence papers are registered with version history. A new photo or expiry date creates a new version automatically; drivers always get the current one.</div>
       ${(reg || []).map(r => `<div class="card"><div class="row between"><b>${esc(r.kind)}</b>${chip(r.status === 'cancelled' ? 'Cancelled' : r.validity, r.status === 'cancelled' ? 'red' : r.validity === 'valid' ? 'green' : r.validity === 'expiring' ? 'amber' : 'red')}</div>
         <div class="small muted">${esc(r.title || '')} · version ${r.version || 0}${r.expires_on ? ' · expires ' + fdate(r.expires_on) : ''}</div>
@@ -391,7 +391,7 @@ const MGC = (() => {
   }
   async function tabDrivers(el) {
     if (S.me) { const n = await pushDriverRecords(); el.innerHTML = `<div class="card"><h3 style="margin-top:0">Sending to the owner</h3><p>${n ? `Sent ${n} new record${n === 1 ? '' : 's'}.` : 'Everything you saved has been sent.'}</p><p class="small muted">${driverRecs().filter(([, r]) => r.dstate !== 'acked').length} waiting for the owner to receive.</p></div>${driverDocsCard()}`; wireDriverDocs(el); return; }
-    const asg = await api('/rest/v1/mg_assignments?select=id,driver_name,status,offline_hours,started_at,vehicle_id,local_driver_id&order=started_at.desc');
+    const asg = await api('/rest/v1/mg_assignments?select=id,driver_name,status,offline_hours,started_at,vehicle_id,local_driver_id&owner=eq.' + CLOUD.uid + '&order=started_at.desc');
     const back = Object.fromEntries(Object.entries(C().vmap || {}).map(([l, s]) => [s, l]));
     el.innerHTML = `<div class="card small">Secure invites are checked by the server: each link works once, for one driver, for 72 hours. Drivers' records arrive here automatically.</div>
       <div class="row" style="margin-bottom:10px"><button class="btn or grow" id="pull">⟳ Get driver records</button></div>
@@ -406,7 +406,7 @@ const MGC = (() => {
   }
   const DSTEPS = ['Pending', 'Assigned', 'Picked up', 'In transit', 'Delivered'];
   async function tabDelivery(el) {
-    const list = await api('/rest/v1/mg_deliveries?select=id,description,status,recipient_name,address,created_at,delivered_at,pod_name,mg_delivery_events(status,at,note)&order=created_at.desc&limit=30');
+    const list = await api('/rest/v1/mg_deliveries?select=id,description,status,recipient_name,address,created_at,delivered_at,pod_name,mg_delivery_events(status,at,note)&owner=eq.' + CLOUD.uid + '&order=created_at.desc&limit=30');
     const docs = S.docs.filter(d => d.regId && !d.regCancelled);
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Deliver my papers</h3><p class="small muted">A Robotik Fix rider brings the physical document. The receiver gives the 6-digit code sent to their WhatsApp; the rider takes a photo as proof of delivery.</p>
       <form id="dlf"><label class="f">Document<select name="doc">${docs.map(d => `<option value="${d.regId}">${esc(d.type)} — ${esc(vname(d.vehicleId))}</option>`).join('')}<option value="">Other item</option></select></label>
@@ -440,8 +440,8 @@ const MGC = (() => {
   }
   async function tabBookings(el) {
     const [prov, books, quotes, pays, revs] = await Promise.all([
-      api('/rest/v1/mg_public_providers?select=*&order=name'), api('/rest/v1/mg_bookings?select=id,slot_at,status,provider_id,vehicle,notes&order=slot_at.desc&limit=30'),
-      api('/rest/v1/mg_quotations?select=id,provider_id,items,subtotal,vat,total,status,valid_until&order=created_at.desc&limit=30'), api('/rest/v1/mg_payments?select=id,reference,amount_kobo,status,paid_at,gateway,duplicate_of&order=created_at.desc&limit=20'),
+      api('/rest/v1/mg_public_providers?select=id,name,category,area,rating,reviews&order=name'), api('/rest/v1/mg_bookings?select=id,slot_at,status,provider_id,vehicle&owner=eq.' + CLOUD.uid + '&order=slot_at.desc&limit=30'),
+      api('/rest/v1/mg_quotations?select=id,provider_id,items,subtotal,vat,total,status,valid_until&owner=eq.' + CLOUD.uid + '&order=created_at.desc&limit=30'), api('/rest/v1/mg_payments?select=id,reference,amount_kobo,status,paid_at,gateway,duplicate_of&owner=eq.' + CLOUD.uid + '&order=created_at.desc&limit=20'),
       api('/rest/v1/mg_reviews?select=booking_id&owner=eq.' + CLOUD.uid)]);
     const pname = id => (prov.find(p => p.id === id) || {}).name || 'Provider';
     const reviewed = new Set((revs || []).map(r => r.booking_id));
@@ -481,7 +481,7 @@ const MGC = (() => {
     });
   }
   async function tabCare(el) {
-    const list = await api('/rest/v1/mg_complaints?select=*,mg_complaint_messages(role,body,at)&order=created_at.desc');
+    const list = await api('/rest/v1/mg_complaints?select=id,category,status,created_at,sla_due,resolution,mg_complaint_messages(role,body,at)&owner=eq.' + CLOUD.uid + '&order=created_at.desc');
     el.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn or grow" id="newc">Report a problem</button></div>` + ((list || []).map(c => `<div class="card"><div class="row between"><b>${esc(c.category)}</b>${chip(c.status, c.status === 'resolved' ? 'green' : c.status === 'rejected' ? 'red' : 'amber')}</div>
       <div class="small muted">Opened ${fdate(c.created_at.slice(0, 10))} · answer due by ${fdate(c.sla_due.slice(0, 10))}</div>
       ${(c.mg_complaint_messages || []).sort((a, b) => a.at.localeCompare(b.at)).map(m => `<div class="thread"><b>${{ customer: 'You', provider: 'Provider', staff: 'Robotik Fix care' }[m.role]}</b><br>${esc(m.body)}</div>`).join('')}
@@ -491,7 +491,7 @@ const MGC = (() => {
     $$('[data-esc]', el).forEach(b => b.onclick = async () => { if (!confirm('Escalate this complaint to Robotik Fix for a decision?')) return; try { await rpc('mg_complaint_escalate', { p_complaint: b.dataset.esc }); tabCare(el); } catch (x) { toast(x.message); } });
   }
   async function tabPrivacy(el) {
-    const reqs = await api('/rest/v1/mg_dsr?select=kind,status,created_at,due_at,response&order=created_at.desc');
+    const reqs = await api('/rest/v1/mg_dsr?select=kind,status,created_at,due_at,response&user_id=eq.' + CLOUD.uid + '&order=created_at.desc');
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">🛡 Your data</h3><p class="small">Your vehicle records live on this phone. With cloud on, Robotik Fix processes the data listed in the <a href="privacy.html" target="_blank" rel="noopener">privacy notice</a> under the Nigeria Data Protection Act 2023.</p>
       <div class="grid2"><button class="btn" id="dx">Download my data</button><button class="btn ghost" id="dc">Correct my data</button></div><button class="btn ghost block" id="dd" style="margin-top:8px;color:var(--red)">Delete my account</button></div>
       <h3>My requests</h3>${(reqs || []).map(r => `<div class="card small"><div class="row between"><b>${esc(r.kind)}</b>${chip(r.status, r.status === 'completed' ? 'green' : r.status === 'refused' ? 'red' : 'amber')}</div>Made ${fdate(r.created_at.slice(0, 10))} · due ${fdate(r.due_at.slice(0, 10))}${r.response ? '<br>' + esc(r.response) : ''}</div>`).join('') || '<p class="small muted">None.</p>'}`;
