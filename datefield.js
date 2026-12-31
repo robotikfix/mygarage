@@ -1,4 +1,4 @@
-/* Robotik MyGarage v5.3 — dd/mm/yyyy date field.
+/* MotaMi by Robotik v5.3 — dd/mm/yyyy date field.
    Every <input type="date"> on the page is upgraded automatically: the original input becomes a hidden field that keeps
    the ISO value (yyyy-mm-dd) the rest of the app already reads and writes, and a typed dd/mm/yyyy box with its own calendar
    is shown in its place. The calendar is drawn here, not by the browser, so every phone shows day/month/year. */

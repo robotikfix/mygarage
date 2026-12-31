@@ -1,6 +1,6 @@
 /* v5.2: refuse to run inside another site's frame (clickjacking); GitHub Pages cannot send frame-ancestors headers */
 if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location.replace(window.location.href); } catch (e) { } throw new Error('MyGarage cannot be shown inside another page'); }
-/* Shared helpers for the MyGarage web pages (portal, provider, admin). Uses config.js of the MyGarage project:
+/* Shared helpers for the MotaMi web pages (portal, provider, admin). Uses config.js of the MotaMi project:
    only the publishable anon key — every permission is enforced by the database (RLS + SQL functions). */
 const CFG = Object.assign({ url: '', key: '', whatsappNumber: '2348032516258' }, window.MG_CONFIG || {});
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -25,7 +25,7 @@ async function signOut() {
   location.reload();
 }
 async function req(path, method = 'GET', body, auth = true, extra = {}) {
-  if (!CFG.url || !CFG.key) throw Error('The MyGarage cloud is not configured (config.js)');
+  if (!CFG.url || !CFG.key) throw Error('The MotaMi cloud is not configured (config.js)');
   if (auth && SES.refresh && Date.now() > SES.exp - 60000) {
     const r = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: SES.refresh }) });
     if (r.ok) setSes(await r.json()); else { await signOut(); throw Error('Please sign in again'); }
@@ -59,7 +59,7 @@ async function staffMfaGate(el, after) {
   const u = await req('/auth/v1/user'), totp = (u.factors || []).filter(f => f.factor_type === 'totp'), ver = totp.find(f => f.status === 'verified');
   if (ver) return codeForm(ver.id, null);
   for (const f of totp) await req('/auth/v1/factors/' + f.id, 'DELETE').catch(() => { });   // an earlier set-up that was never finished
-  const e = await req('/auth/v1/factors', 'POST', { factor_type: 'totp', friendly_name: 'Robotik Fix staff ' + new Date().toISOString().slice(0, 10), issuer: 'Robotik MyGarage' });
+  const e = await req('/auth/v1/factors', 'POST', { factor_type: 'totp', friendly_name: 'Robotik Fix staff ' + new Date().toISOString().slice(0, 10), issuer: 'MotaMi by Robotik' });
   codeForm(e.id, e.totp);
   function codeForm(fid, t) {
     const qr = t && t.qr_code ? (t.qr_code.startsWith('data:') ? t.qr_code : 'data:image/svg+xml;utf-8,' + encodeURIComponent(t.qr_code)) : '';

@@ -1,5 +1,5 @@
 'use strict';
-/* Robotik MyGarage v3.9 — security layer (loaded first).
+/* MotaMi by Robotik v3.9 — security layer (loaded first).
    01 profiles: each person on a shared phone gets separate storage + attachment database, optional PIN that
       ENCRYPTS that profile's records and files at rest (AES-GCM, PBKDF2-SHA256 310k).
    02 driver links: per-driver secret, expiring invites, HMAC-signed driver updates and owner receipts,

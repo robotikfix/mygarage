@@ -1,4 +1,4 @@
-/* Robotik MyGarage — search (v4.2). One search box finds:
+/* MotaMi by Robotik — search (v4.2). One search box finds:
    • services (all 30 tiles), using everyday Nigerian words as well as the official names
    • quick actions (log fuel, report accident, call Robotik Fix …)
    • your own records (vehicles, plates, papers, services, fuel, drivers, receipts, incidents …)

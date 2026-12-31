@@ -1,5 +1,5 @@
 /* (c) 2026 Robotik Fix Automobile Services Ltd. All rights reserved. Proprietary - see LICENSE. */
-/* Robotik MyGarage v5.6 — fuel snaps and partial fill-ups
+/* MotaMi by Robotik v5.6 — fuel snaps and partial fill-ups
    1. Fuel tank size: filled in from year, make and model (built-in list of vehicles common in Nigeria, or Robotik AI for others).
       Like a suggested expiry date, the owner confirms it once: one wrong tank size would skew every calculation.
    2. Three snaps on a fuel record: the odometer, the fuel gauge (before pumping) and the pump display. The phone's own text

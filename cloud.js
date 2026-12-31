@@ -1,4 +1,4 @@
-/* Robotik MyGarage v4.0 — cloud layer (needs config.js url + key of the SEPARATE MyGarage Supabase project).
+/* MotaMi by Robotik v4.0 — cloud layer (needs config.js url + key of the SEPARATE MotaMi Supabase project).
    Without a cloud configuration every v3.9 feature keeps working offline exactly as before.
    1 automatic encrypted backup · 2 server invites & assignments · 3 Document Registry · 4 owner↔driver sync + offline grant
    6 delivery tracking · 9 bookings, quotations, payments. WhatsApp notifications (5) are sent by the server. */
@@ -170,7 +170,7 @@ const MGC = (() => {
     const r = await rpc('mg_create_invite', { p_vehicle: vid, p_driver_name: d.name, p_phone: /^0[789][01]\d{8}$/.test(intl(d.phone).replace(/^234/, '0')) ? intl(d.phone) : null, p_local_driver: d.id, p_hours: 72, p_offline_hours: hours });
     const t = (Array.isArray(r) ? r[0] : r);
     d.srvInvite = { at: Date.now(), exp: Date.now() + 72 * 3600e3 }; d.invited = true; save();
-    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as driver of ${vname(d.vehicleId)} in Robotik MyGarage. Open this link on your phone (valid 72 hours, works once):\n${APP_URL()}#sjoin=${t.token}`;
+    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as driver of ${vname(d.vehicleId)} in MotaMi by Robotik. Open this link on your phone (valid 72 hours, works once):\n${APP_URL()}#sjoin=${t.token}`;
     window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   }
   async function pullDriverRecords(loud) {
@@ -232,7 +232,7 @@ const MGC = (() => {
     const jwk = offlineKeys()[g.kid]; if (!jwk) throw Error('Offline authorization signed with an unknown key');
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, ub(parts[1]), te.encode(parts[0]))) throw Error('Offline authorization failed its security check');
-    if (g.v !== 2 || g.aud !== AUD) throw Error('Offline authorization is not for MyGarage papers');
+    if (g.v !== 2 || g.aud !== AUD) throw Error('Offline authorization is not for MotaMi papers');
     if (g.sub !== CLOUD.uid) throw Error('Offline authorization belongs to another account');
     if (g.dev !== device()) throw Error('Offline authorization belongs to another phone');
     if (g.exp - g.iat > 48 * 3600 + 60) throw Error('Offline authorization longer than 48 hours refused');
@@ -337,7 +337,7 @@ const MGC = (() => {
   /* ---------- the Cloud service page ---------- */
   const TABS = [['acct', 'Backup & alerts'], ['reg', 'Registry'], ['drv', 'Drivers'], ['del', 'Delivery'], ['book', 'Bookings & pay'], ['care', 'Complaints'], ['priv', 'Privacy']];
   function page(el) {
-    if (!cloudOn()) { el.innerHTML = `<div class="card"><h3 style="margin-top:0">Cloud not set up on this copy</h3><p>Everything works offline on this phone. Automatic cloud backup, the Document Registry, secure driver links, delivery tracking and bookings start when Robotik Fix switches on the MyGarage cloud.</p><a class="btn wa block" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, please connect my MyGarage to the cloud.')}">Ask Robotik Fix</a></div>`; return; }
+    if (!cloudOn()) { el.innerHTML = `<div class="card"><h3 style="margin-top:0">Cloud not set up on this copy</h3><p>Everything works offline on this phone. Automatic cloud backup, the Document Registry, secure driver links, delivery tracking and bookings start when Robotik Fix switches on the MotaMi cloud.</p><a class="btn wa block" target="_blank" rel="noopener" href="${waLink('Hello Robotik Fix, please connect my MotaMi to the cloud.')}">Ask Robotik Fix</a></div>`; return; }
     if (!CLOUD.token) { el.innerHTML = `<div class="card"><p>Sign in first.</p><button class="btn or block" id="si">Sign in</button></div>`; $('#si', el).onclick = () => go('fix', 'account'); return; }
     const t = nav.ctab || 'acct';
     el.innerHTML = `<div class="seg">${TABS.map(([k, l]) => `<button data-ct="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cb" style="margin-top:10px"></div>`;
@@ -434,7 +434,7 @@ const MGC = (() => {
   async function insuranceCard() {
     const [set, partners] = await Promise.all([api('/rest/v1/mg_settings?select=value&key=eq.insurance_sales').catch(() => []), api('/rest/v1/mg_insurance_partners?select=id,name,kind,naicom_licence,adapter&status=eq.approved').catch(() => [])]);
     const live = set && set[0] && set[0].value.enabled;
-    if (!live || !partners.length) return `<div class="card"><h3 style="margin-top:0">🛡 Motor insurance</h3><p class="small">Robotik Fix does not sell insurance or collect premiums. Buying through licensed insurers in MyGarage opens after regulatory clearance. Meanwhile verify any certificate at <a href="https://askniid.org/" target="_blank" rel="noopener">askniid.org</a> or dial *565*11#.</p></div>`;
+    if (!live || !partners.length) return `<div class="card"><h3 style="margin-top:0">🛡 Motor insurance</h3><p class="small">Robotik Fix does not sell insurance or collect premiums. Buying through licensed insurers in MotaMi opens after regulatory clearance. Meanwhile verify any certificate at <a href="https://askniid.org/" target="_blank" rel="noopener">askniid.org</a> or dial *565*11#.</p></div>`;
     return `<div class="card"><h3 style="margin-top:0">🛡 Motor insurance from licensed partners</h3><p class="small muted">You pay the insurer directly on their own secure page. Robotik Fix never receives your premium.</p>
       ${partners.map(p => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)"><span><b>${esc(p.name)}</b><br><span class="small muted">NAICOM ${esc(p.naicom_licence)}</span></span><span><button class="btn sm" data-ins="${p.id}" data-ad="${esc(p.adapter || '')}" data-pr="third_party">Third party</button> <button class="btn ghost sm" data-ins="${p.id}" data-ad="${esc(p.adapter || '')}" data-pr="comprehensive">Comprehensive</button></span></div>`).join('')}</div>`;
   }
@@ -518,11 +518,11 @@ const MGC = (() => {
     history.replaceState(null, '', location.pathname + location.search);
     if (m[1] === 'paid') return setTimeout(() => { toast('Checking your payment. The result shows under Payments once Paystack confirms it.'); nav.ctab = 'book'; go('svc', 'cloud'); }, 400);
     setTimeout(() => {
-      if (!cloudOn()) return toast('This copy of MyGarage is not connected to the cloud');
+      if (!cloudOn()) return toast('This copy of MotaMi is not connected to the cloud');
       const run = () => acceptInvite(m[2]).catch(e => sheet(`<h2>⚠️ Invite not accepted</h2><p>${esc(e.message)}</p><p class="small muted">Ask the owner to send a new invite.</p><button class="btn block" id="ok">OK</button>`, el => $('#ok', el).onclick = closeSheet));
       // 5.7.2: signed in or not, joining is always the person's own choice (records saved later go to the owner who sent the link)
       if (CLOUD.token) return sheet(`<h2>🧑‍✈️ Become a driver?</h2><p>This link connects your phone to another person's vehicle. After you join, the fuel, trips, checks and incident reports you save are sent to that owner.</p><p class="small muted">${S.me && S.me.server ? 'You are already connected to a vehicle. Joining replaces that connection. ' : ''}Join only if you know the owner and expected this invite.</p><button class="btn or block" id="sjy" type="button">Join as driver</button><button class="btn ghost block" id="sjn" type="button" style="margin-top:8px">Not now</button>`, el => { $('#sjn', el).onclick = closeSheet; $('#sjy', el).onclick = () => { closeSheet(); run(); }; });
-      sheet(`<h2>🧑‍✈️ Join as driver</h2><p class="small">Create your MyGarage driver account (or sign in) to accept the invite.</p><form id="jf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><p class="small muted">The vehicle owner will see the trips, checks and fuel records you send. By creating an account you accept the <a href="https://app.robotikfix.com/legal/terms.html" target="_blank" rel="noopener">Terms of use</a>. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p><div class="grid2"><button class="btn ghost" type="button" id="jin">Sign in</button><button class="btn or">Create account</button></div><button type="button" class="btn ghost block" id="fgj" style="margin-top:8px">Forgot password?</button></form>`, el => {
+      sheet(`<h2>🧑‍✈️ Join as driver</h2><p class="small">Create your MotaMi driver account (or sign in) to accept the invite.</p><form id="jf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><p class="small muted">The vehicle owner will see the trips, checks and fuel records you send. By creating an account you accept the <a href="https://app.robotikfix.com/legal/terms.html" target="_blank" rel="noopener">Terms of use</a>. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p><div class="grid2"><button class="btn ghost" type="button" id="jin">Sign in</button><button class="btn or">Create account</button></div><button type="button" class="btn ghost block" id="fgj" style="margin-top:8px">Forgot password?</button></form>`, el => {
         $('#fgj', el).onclick = () => forgotCloud($('#jf', el));
         const go2 = async signup => { const f = $('#jf', el); try { const a = await api('/auth/v1/' + (signup ? 'signup' : 'token?grant_type=password'), 'POST', { email: f.email.value.trim(), password: f.password.value }, false);
           if (!a.access_token) return toast('Check your email to confirm, then open the invite link again'); setSession(a); closeSheet(); run(); } catch (e) { toast(e.message); } };
@@ -535,9 +535,9 @@ const MGC = (() => {
   renderWelcome = function (view) {   // eslint-disable-line no-global-assign
     _welcome(view);
     if (!cloudOn()) return;
-    const box = $('#wopts', view), item = `<button id="wcr" type="button"><span class="rf3d">${ico('lock')}</span><span class="grow">Sign in and restore from the cloud<span>Your encrypted MyGarage cloud backup</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+    const box = $('#wopts', view), item = `<button id="wcr" type="button"><span class="rf3d">${ico('lock')}</span><span class="grow">Sign in and restore from the cloud<span>Your encrypted MotaMi cloud backup</span></span><span class="chev" aria-hidden="true">›</span></button>`;
     box ? box.insertAdjacentHTML('afterbegin', item) : view.insertAdjacentHTML('beforeend', '<div class="menu2">' + item + '</div>');
-    $('#wcr', view).onclick = () => sheet(`<h2>Sign in</h2><p class="small muted">Use the email and password of your MyGarage cloud account.</p><form id="wsf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn or block">Continue</button><button type="button" class="btn ghost block" id="fgw" style="margin-top:8px">Forgot password?</button></form>`, el => {
+    $('#wcr', view).onclick = () => sheet(`<h2>Sign in</h2><p class="small muted">Use the email and password of your MotaMi cloud account.</p><form id="wsf"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label><label class="f">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn or block">Continue</button><button type="button" class="btn ghost block" id="fgw" style="margin-top:8px">Forgot password?</button></form>`, el => {
       $('#fgw', el).onclick = () => forgotCloud($('#wsf', el));
       $('#wsf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         try { const a = await api('/auth/v1/token?grant_type=password', 'POST', { email: f.email.value.trim(), password: f.password.value }, false); setSession(a); closeSheet();

@@ -1,4 +1,4 @@
-/* Robotik MyGarage — Dashboard warning lights (v4.4)
+/* MotaMi by Robotik — Dashboard warning lights (v4.4)
    A random warning light pops up when the app is opened — drivers 3 times a day (morning, afternoon, evening),
    vehicle owners once a day — and closes by itself after 20 seconds,
    with its meaning in English and Nigerian Pidgin and what to do. Never the same sign twice until all have been shown.

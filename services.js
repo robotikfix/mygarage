@@ -1,5 +1,5 @@
 'use strict';
-/* Robotik MyGarage v3.1 — colourful 3D service tiles and the extra services:
+/* MotaMi by Robotik v3.1 — colourful 3D service tiles and the extra services:
    Robotik Fix shop (roadside, parts, tyres, orders, service hub), document wallets
    (vehicle wallet, driver documents, glovebox, compliance), smart tools (SmartScan,
    vehicle intelligence, vehicle passport, women's auto care) and directories (garage finder).
@@ -154,7 +154,7 @@ function renderSvc(view) {
 function vehiclePicker(sel, id) { return `<label class="f">Vehicle<select id="${id || 'vp'}">${vOpts(sel || curV() || S.vehicles[0].id)}</select></label>`; }
 function sendToFix(kind, vid, lines, opts = {}) {
   const v = V(vid), body = lines.filter(Boolean).join('\n');
-  const msg = `Hello Robotik Fix (via MyGarage)\n${kind}\n${body}\nVehicle: ${vehicleLine(v, opts.plate !== false)}${S.profile.name ? '\nName: ' + S.profile.name : ''}${S.profile.phone ? '\nPhone: ' + S.profile.phone : ''}`;
+  const msg = `Hello Robotik Fix (via MotaMi)\n${kind}\n${body}\nVehicle: ${vehicleLine(v, opts.plate !== false)}${S.profile.name ? '\nName: ' + S.profile.name : ''}${S.profile.phone ? '\nPhone: ' + S.profile.phone : ''}`;
   S.requests.unshift({ id: uid(), vehicleId: v ? v.id : '', kind, text: body, date: today(), via: 'WhatsApp' }); save();
   window.open(waLink(msg), '_blank', 'noopener');
 }
@@ -313,7 +313,7 @@ const PORTALS = [['AutoReg', 'https://autoreg.ng/', 'Vehicle licence renewal'], 
 SVC.hub = el => {
   el.innerHTML = `<h3 style="margin-top:4px">Robotik Fix services</h3>${HUB.map((h, i) => `<div class="card row tap" data-hub="${i}"><div class="vimg" style="width:44px;height:44px;font-size:22px">${h[0]}</div><div class="grow"><b>${esc(h[1])}</b><div class="small muted">${esc(h[2])}</div></div><span class="btn or sm">Request</span></div>`).join('')}
   <h3>Renewal & insurance portals</h3><div class="card list">${PORTALS.map(p => `<a class="item" style="color:inherit;text-decoration:none" href="${p[1]}" target="_blank" rel="noopener"><div class="ic">🌐</div><div class="grow"><div class="t">${esc(p[0])}</div><div class="small muted">${esc(p[2])}</div></div><div class="muted">↗</div></a>`).join('')}</div>
-  <p class="small muted">External websites open separately. MyGarage does not pay or renew anything for you — record the new paper under Insurance & Licences when done.</p>`;
+  <p class="small muted">External websites open separately. MotaMi does not pay or renew anything for you — record the new paper under Insurance & Licences when done.</p>`;
   $$('[data-hub]', el).forEach(c => c.onclick = () => {
     const h = HUB[c.dataset.hub];
     sheet(`<h2>${h[0]} ${esc(h[1])}</h2>${vehiclePicker(null, 'hv')}<label class="f">Preferred date<input id="hd" type="date" value="${today()}"></label><label class="f">Notes<textarea id="hn" placeholder="Anything we should know"></textarea></label>${sendButtons()}`, s => {
@@ -596,7 +596,7 @@ SVC.passport = el => {
   $$('[data-pv]', el).forEach(b => b.onclick = () => { el._v = b.dataset.pv; SVC.passport(el); });
   $('#ppr', el).onclick = () => window.print();
   $('#psh', el).onclick = async () => {
-    const text = `Service history — ${[v.year, v.make, v.model].filter(Boolean).join(' ') || v.name}${$('#pp', el).checked && v.plate ? ' (' + v.plate + ')' : ''}\nOdometer: ${km(v.odo)}\n\n` + recs.map(r => `${fdate(r.date)}${r.odo ? ' · ' + km(r.odo) : ''} — ${r.title} (${r.workshop || 'owner record'})`).join('\n') + '\n\nFrom Robotik MyGarage · robotikfix.github.io/mygarage';
+    const text = `Service history — ${[v.year, v.make, v.model].filter(Boolean).join(' ') || v.name}${$('#pp', el).checked && v.plate ? ' (' + v.plate + ')' : ''}\nOdometer: ${km(v.odo)}\n\n` + recs.map(r => `${fdate(r.date)}${r.odo ? ' · ' + km(r.odo) : ''} — ${r.title} (${r.workshop || 'owner record'})`).join('\n') + '\n\nFrom MotaMi by Robotik · robotikfix.github.io/mygarage';
     try { if (navigator.share) await navigator.share({ title: 'Vehicle service history', text }); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { }
   };
 };
@@ -705,13 +705,13 @@ function checkText(c) {
   const v = V(c.vehicleId), p = checkProblems(c), d = c.driverId && D(c.driverId);
   return `Driver's check — ${v ? v.name + ' ' + (v.plate || '') : ''}\n${fdate(c.date)} ${c.time || ''}${d ? ' · ' + d.name : ''}${c.odo ? ' · ' + km(c.odo) : ''}\n` +
     (p.length ? `⚠️ ${p.length} issue(s):\n` + p.map(x => `• ${x.label}: ${x.s === 'missing' ? 'MISSING' : 'needs attention'}${x.n ? ' (' + x.n + ')' : ''}`).join('\n') : '✅ All items OK') +
-    (c.extExpiry ? `\nFire extinguisher expires ${fdate(c.extExpiry)}` : '') + (c.notes ? `\nNotes: ${c.notes}` : '') + '\n— Robotik MyGarage';
+    (c.extExpiry ? `\nFire extinguisher expires ${fdate(c.extExpiry)}` : '') + (c.notes ? `\nNotes: ${c.notes}` : '') + '\n— MotaMi by Robotik';
 }
 function shareCheck(c) {
   const t = checkText(c);
   sheet(`<h2>📤 Send check result</h2><div class="answer small">${esc(t)}</div><div class="grid2" style="margin-top:10px"><button class="btn wa" id="s1">WhatsApp (choose chat)</button><button class="btn or" id="s2">Send to Robotik Fix</button></div><button class="btn ghost block" id="s3" style="margin-top:8px">Close</button>`, el => {
     $('#s1', el).onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
-    $('#s2', el).onclick = () => window.open(waLink('Hello Robotik Fix (via MyGarage)\n' + t), '_blank', 'noopener');
+    $('#s2', el).onclick = () => window.open(waLink('Hello Robotik Fix (via MotaMi)\n' + t), '_blank', 'noopener');
     $('#s3', el).onclick = closeSheet;
   });
 }
@@ -732,8 +732,8 @@ const strip = r => { const o = Object.assign({}, r); for (const k of ['att', 'ph
 const INVITE_HOURS = 72;
 
 function shareApp() {
-  const t = `I'm using Robotik MyGarage to manage my vehicles — fuel, trips, drivers, insurance & licence reminders, safety checks and Robotik Fix one tap away. It's free. Open it and tap "Install": ${APP_URL()}`;
-  if (navigator.share) navigator.share({ title: 'Robotik MyGarage', text: t }).catch(() => { });
+  const t = `I'm using MotaMi by Robotik to manage my vehicles — fuel, trips, drivers, insurance & licence reminders, safety checks and Robotik Fix one tap away. It's free. Open it and tap "Install": ${APP_URL()}`;
+  if (navigator.share) navigator.share({ title: 'MotaMi by Robotik', text: t }).catch(() => { });
   else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
 }
 async function inviteDriver(d) {
@@ -748,7 +748,7 @@ async function inviteDriver(d) {
     const code = SEC.b64e({ t: 'join', v: 2, iid: d.inviteId, exp: d.inviteExp, o: { n: S.profile.name, p: S.profile.phone },
       d: { id: d.id, name: d.name, phone: d.phone || '', licenceExpiry: d.licenceExpiry || '', kv: d.kv, k: d.secret },
       veh: (({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }) => ({ id, name, make, model, year, plate, colour, fuelType, tyreSize, odo, serviceKm, serviceMonths }))(v), docs });
-    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as the driver of our ${[v.make, v.model].filter(Boolean).join(' ') || v.name} (${v.plate || ''}) on Robotik MyGarage.\n\n1. Open this link on YOUR phone within ${INVITE_HOURS} hours (it is personal — don't forward it):\n${APP_URL()}#join=${code}\n2. Tap "Join as driver", then "Install".\n\nDo the Driver's Check every morning and log fuel and trips — the app sends them to me on WhatsApp.`;
+    const msg = `Hello ${d.name.split(' ')[0]}, I've added you as the driver of our ${[v.make, v.model].filter(Boolean).join(' ') || v.name} (${v.plate || ''}) on MotaMi by Robotik.\n\n1. Open this link on YOUR phone within ${INVITE_HOURS} hours (it is personal — don't forward it):\n${APP_URL()}#join=${code}\n2. Tap "Join as driver", then "Install".\n\nDo the Driver's Check every morning and log fuel and trips — the app sends them to me on WhatsApp.`;
     save(); closeSheet();
     window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
     d.invited = today(); save(); render();
@@ -806,7 +806,7 @@ async function sendToOwner() {
   (pack.expenses || []).forEach(e => lines.push(`💳 ${e.category} ${fdate(e.date)}: ${money(e.amount)}`));
   (pack.maint || []).forEach(m => lines.push(`🔧 ${m.title} ${fdate(m.date)}${m.cost ? ': ' + money(m.cost) : ''}`));
   const code = await SEC.signLink(S.me.secret, { t: 'imp', v: 2, from: S.me.driverId, kv: S.me.kv, ts: Date.now(), n: uid().replace(/-/g, ''), vid: S.me.vehicleId, plate: v.plate || '', by: S.profile.name, r: pack });
-  const msg = `MyGarage update from ${S.profile.name || 'your driver'} — ${v.name || ''} ${v.plate || ''}\n${lines.join('\n')}\n\nTap to add to your MyGarage:\n${APP_URL()}#imp=${code}`;
+  const msg = `MotaMi update from ${S.profile.name || 'your driver'} — ${v.name || ''} ${v.plate || ''}\n${lines.join('\n')}\n\nTap to add to your MotaMi:\n${APP_URL()}#imp=${code}`;
   window.open('https://wa.me/' + intl(S.owner.phone) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   for (const [, r] of recs) { r.dstate = 'opened'; r.openedAt = r.openedAt || today(); }
   save(); render(); toast('Tap Send in WhatsApp. Items show “awaiting receipt” until the owner confirms.');
@@ -845,7 +845,7 @@ async function importFromDriver(code) {
 async function sendReceipt(d, ids) {
   if (!d.secret) return toast('Driver access was revoked');
   const code = await SEC.signLink(d.secret, { t: 'ack', v: 2, did: d.id, kv: d.kv, ts: Date.now(), ids: ids.slice(0, 400) });
-  window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(`✅ I've received your MyGarage update (${ids.length} item${ids.length === 1 ? '' : 's'}). Tap to confirm on your phone:\n${APP_URL()}#ack=${code}`), '_blank', 'noopener');
+  window.open((d.phone ? 'https://wa.me/' + intl(d.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(`✅ I've received your MotaMi update (${ids.length} item${ids.length === 1 ? '' : 's'}). Tap to confirm on your phone:\n${APP_URL()}#ack=${code}`), '_blank', 'noopener');
 }
 async function readReceipt(code) {
   try {
@@ -892,10 +892,10 @@ async function sendWallet(d) {
         d.walletVer = (d.walletVer || 0) + 1; const hrs = +$('#wh', el).value;
         const pack = { t: 'wallet', v: 1, ver: d.walletVer, did: d.id, kv: d.kv, plate: v.plate || '', vname: v.name, owner: S.profile.name, iat: Date.now(), exp: Date.now() + hrs * 3600e3, docs };
         const e = await SEC.encJSON(await SEC.walletKey(d.secret, d.id, d.kv), pack);
-        const name = `MyGarage-wallet-${(v.plate || 'car').replace(/\W/g, '')}-v${d.walletVer}.json`;
+        const name = `MotaMi-wallet-${(v.plate || 'car').replace(/\W/g, '')}-v${d.walletVer}.json`;
         const file = new File([JSON.stringify({ fmt: 'mgw1', did: d.id, kv: d.kv, ver: d.walletVer, iv: e.iv, ct: e.ct })], name, { type: 'application/json' });
         d.walletSent = { ver: d.walletVer, exp: pack.exp, date: today() }; save();
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'MyGarage wallet', text: `Wallet for ${v.plate || v.name} — open it in MyGarage → Vehicle Wallet. Valid ${hrs} h.` });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'MotaMi wallet', text: `Wallet for ${v.plate || v.name} — open it in MotaMi → Vehicle Wallet. Valid ${hrs} h.` });
         else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Saved — send this file to the driver on WhatsApp'); }
         closeSheet(); render();
       } catch (x) { if (x.name !== 'AbortError') toast(x.message || 'Could not create the wallet'); $('#wgo', el).disabled = false; $('#wgo', el).textContent = 'Create & share wallet file'; }
@@ -921,7 +921,7 @@ function wireDriverWallet(el) {
   if (f) f.onchange = async () => {
     try {
       const text = await f.files[0].text(), o = JSON.parse(text);
-      if (o.fmt !== 'mgw1') throw Error('This is not a MyGarage wallet file');
+      if (o.fmt !== 'mgw1') throw Error('This is not a MotaMi wallet file');
       if (o.did !== S.me.driverId) throw Error('This wallet was made for a different driver');
       if (o.kv !== S.me.kv) throw Error('This wallet is from an old or revoked link — ask the owner for a new invite');
       const pack = await SEC.decJSON(await SEC.walletKey(S.me.secret, S.me.driverId, S.me.kv), o).catch(() => { throw Error('This wallet failed its security check'); });
@@ -1124,7 +1124,7 @@ function incReport(el, i) {
   $('#isave', el).onclick = () => { i.claimRef = $('#icr', el).value.trim(); i.cost = $('#icost', el).value === '' ? '' : num($('#icost', el).value); i.payout = $('#ipay', el).value === '' ? '' : num($('#ipay', el).value); save(); toast('Saved');
     if (i.cost && !i.costLogged && confirm('Add the repair cost to this vehicle’s maintenance history?')) { i.costLogged = true; save(); openForm('maint', null, { vehicleId: i.vehicleId, kind: 'Body & paint', title: 'Accident repair — ' + i.type, cost: Math.max(0, num(i.cost) - num(i.payout)), notes: `Total ${money(i.cost)}${i.payout ? ', insurer paid ' + money(i.payout) : ''}${i.claimRef ? ', claim ' + i.claimRef : ''}`, workshop: 'Robotik Fix' }); } };
   $('#ifix', el).onclick = () => sendToFix('ACCIDENT — need help', i.vehicleId, [incText(i, false), i.drivable !== 'Yes' ? 'Please arrange towing.' : 'Please give me a repair estimate.']);
-  $('#iins', el).onclick = () => sharePics(i, incText(i, true) + `\n\nReported via Robotik MyGarage${S.profile.name ? ' by ' + S.profile.name : ''}${S.profile.phone ? ', ' + S.profile.phone : ''}.`);
+  $('#iins', el).onclick = () => sharePics(i, incText(i, true) + `\n\nReported via MotaMi by Robotik${S.profile.name ? ' by ' + S.profile.name : ''}${S.profile.phone ? ', ' + S.profile.phone : ''}.`);
   if ($('#iown', el)) $('#iown', el).onclick = sendToOwner;
   if ($('#ipsh', el)) $('#ipsh', el).onclick = () => sharePics(i, `Photos — ${i.type}, ${fdate(i.date)}, ${(V(i.vehicleId) || {}).plate || ''}`);
   $('#ipr', el).onclick = () => window.print();
@@ -1149,7 +1149,7 @@ function renderLock(view) {
   const p = SEC.active(), others = SEC.profiles().filter(x => x.id !== p.id);
   const tries = +(localStorage.getItem('mg3-tries:' + p.id) || 0), waitUntil = +(localStorage.getItem('mg3-wait:' + p.id) || 0);
   view.innerHTML = `<div style="max-width:380px;margin:30px auto;text-align:center"><img src="logo-tile.png" alt="" width="72" height="72" style="width:72px;height:72px;border-radius:20px;background:#fff;border:1px solid var(--line)">
-  <div class="wm big" aria-hidden="true"><b>ROBOTIK</b><span>MyGarage</span></div>
+  <div class="wm big" aria-hidden="true"><b>ROBOTIK</b><span>MotaMi</span></div>
   <h2 style="margin-top:14px">${esc(p.name)}</h2><p class="muted small">This profile is locked and its records are encrypted on this phone.</p>
   <form id="lk" class="card" style="text-align:left"><label class="f">PIN<input id="lpin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" style="font-size:22px;letter-spacing:6px;text-align:center"></label>
   <button class="btn or block" id="lgo">Unlock</button><p id="lmsg" class="small" style="color:var(--red);min-height:1em"></p></form>
@@ -1184,7 +1184,7 @@ function securityCardHTML() {
   return `<div class="card"><h3 style="margin-top:0">🔐 Security & profiles</h3>
   <p class="small">Profile: <b>${esc(p.name)}</b> ${p.lock ? chip('PIN on · encrypted', 'green') : chip('No PIN', 'amber')}${p.cloudUid ? ' ' + chip('Linked to cloud account', 'blue') : ''}</p>
   <div class="grid2">${p.lock ? '<button class="btn" id="spin">Change PIN</button><button class="btn ghost" id="slock">Lock now</button><button class="btn ghost" id="sunpin">Remove PIN</button>' : '<button class="btn or" id="spin">Set a PIN (encrypts this profile)</button>'}<button class="btn ghost" id="sren">Rename profile</button></div>
-  ${p.lock ? `<label class="f" style="margin-top:10px">Lock automatically after<select id="salock">${[1, 2, 5, 15].map(n => `<option value="${n}" ${Number(S.settings.autoLock || 5) === n ? 'selected' : ''}>${n} minute${n > 1 ? 's' : ''} without use</option>`).join('')}</select></label>` : '<p class="small muted" style="margin-top:8px">A PIN is required before MyGarage keeps copies of papers, driver IDs or keys.</p>'}
+  ${p.lock ? `<label class="f" style="margin-top:10px">Lock automatically after<select id="salock">${[1, 2, 5, 15].map(n => `<option value="${n}" ${Number(S.settings.autoLock || 5) === n ? 'selected' : ''}>${n} minute${n > 1 ? 's' : ''} without use</option>`).join('')}</select></label>` : '<p class="small muted" style="margin-top:8px">A PIN is required before MotaMi keeps copies of papers, driver IDs or keys.</p>'}
   <div style="margin-top:10px"><b class="small">Profiles on this phone</b>${ps.map(x => `<div class="row between" style="margin-top:6px"><span>${x.lock ? '🔒' : '👤'} ${esc(x.name)}${x.id === p.id ? ' <span class="small muted">(this one)</span>' : ''}</span>${x.id === p.id ? '' : `<button class="btn ghost sm" data-swp="${x.id}">Switch</button>`}</div>`).join('')}<button class="btn ghost block" id="sadd" style="margin-top:8px">＋ Add profile</button></div></div>
   <div class="card"><h3 style="margin-top:0">💾 Backup</h3><p class="small muted">The full backup is one encrypted file with your records <b>and</b> photos, receipts and PDFs. Keep it somewhere safe (Google Drive, email to yourself). You need the backup password to restore it.${S.settings.lastFullBackup ? ' Last full backup: ' + fdate(S.settings.lastFullBackup) + '.' : ''}</p>
   <div class="grid2"><button class="btn or" id="sfull">🔐 Full backup</button><button class="btn ghost" id="srest">⬆️ Restore</button></div>
@@ -1246,5 +1246,5 @@ function wireSecurityCard(el) {
   $('#squick', el).onclick = () => { download('mygarage-records-' + today() + '.json', JSON.stringify({ format: 'mygarage-v3', saved: new Date().toISOString(), data: coreData() }, null, 1), 'application/json'); S.settings.lastExport = today(); save(); };
   if ($('#slg', el)) $('#slg', el).onclick = () => { try { importLegacy(JSON.parse(localStorage.getItem(LEGACY))); } catch (e) { toast('Could not read earlier records'); } };
   $('#serase', el).onclick = async () => { if (prompt(`Type ERASE to delete the profile "${p.name}", its records, photos and files from this phone`) !== 'ERASE') return; signOut(); await SEC.eraseProfile(p.id); location.reload(); };
-  $('#sall', el).onclick = async () => { if (prompt('Type ERASE ALL to delete every MyGarage profile, record, photo, file and cached app data on this phone') !== 'ERASE ALL') return; signOut(); await SEC.eraseEverything(); location.reload(); };
+  $('#sall', el).onclick = async () => { if (prompt('Type ERASE ALL to delete every MotaMi profile, record, photo, file and cached app data on this phone') !== 'ERASE ALL') return; signOut(); await SEC.eraseEverything(); location.reload(); };
 }

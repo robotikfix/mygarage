@@ -1,4 +1,4 @@
-/* Robotik MyGarage — Robotik AI (v5.4)
+/* MotaMi by Robotik — Robotik AI (v5.4)
    Services → Robotik AI. Ideas adapted from the open-source awesome-llm-apps collection (Apache 2.0), rebuilt for the phone:
      • Ask about my vehicle   — built-in answers from this phone's records (offline, nothing leaves the phone)
      • AI (optional)          — the Robotik AI server (MG_CONFIG.aiServer) or Ollama on the same computer; the owner ticks consent each session
@@ -16,14 +16,14 @@ const MGAI = (() => {
   const AIID = id => 'ailib_' + id;
   const STORE = {
     async all() { const out = []; for (const m of (S.aiLib || [])) { try { const b = await FILES.get(m.att.id); if (b) out.push(Object.assign({}, JSON.parse(await b.text()), { id: m.id, name: m.name, added: m.added })); } catch (e) { } } return out; },
-    async before() { if (!(await requirePin('Manuals are kept encrypted on this phone. MyGarage only stores them in a profile protected by a PIN.'))) throw new Error('A PIN is needed to keep manuals on this phone.'); },
+    async before() { if (!(await requirePin('Manuals are kept encrypted on this phone. MotaMi only stores them in a profile protected by a PIN.'))) throw new Error('A PIN is needed to keep manuals on this phone.'); },
     async put(rec) { const blob = new Blob([JSON.stringify({ chunks: rec.chunks })], { type: 'application/json' }), aid = AIID(rec.id);
       await FILES.put(aid, blob); (S.aiLib = S.aiLib || []).push({ id: rec.id, name: rec.name, added: rec.added, chunks: rec.chunks.length, semantic: rec.chunks.some(c => c.v), att: { id: aid, name: rec.name + '.json', type: 'application/json', size: blob.size } }); save(); },
     async del(id) { const m = (S.aiLib || []).find(x => x.id === id); if (m) { await FILES.del(m.att.id); S.aiLib = S.aiLib.filter(x => x.id !== id); save(); } },
     async clear() { for (const m of (S.aiLib || []).slice()) await FILES.del(m.att.id); S.aiLib = []; save(); }
   };
   RAI.lib.useStore(STORE, { docs: 10, chunks: 1500 });
-  // online AI: the signed-in MyGarage account's access token, refreshed when close to expiry
+  // online AI: the signed-in MotaMi account's access token, refreshed when close to expiry
   RAI.setAuth(async () => { if (!cloudOn() || !CLOUD.token) return null; if (CLOUD.exp && CLOUD.exp - Date.now() < 120000) await refreshSession(); return CLOUD.token || null; });
   // manuals saved by v5.4/v5.5 in the old unencrypted library: moved into the encrypted store once a PIN is set, then the old copy is deleted
   async function migrateLegacy() {
@@ -96,7 +96,7 @@ const MGAI = (() => {
       ${S.vehicles.length > 1 ? `<label class="f">Vehicle<select id="aiv">${vOpts(st.vid)}</select></label>` : ''}
       <label class="f">How to answer<select id="aimode"><option value="rules">Built-in — works offline, nothing leaves this phone</option><option value="ollama">${esc(RAI.remote() ? 'Robotik AI (online)' : 'Local AI on this computer (Ollama)')}</option></select></label>
       <div id="ailocal" hidden class="card" style="background:var(--bg)">
-        <label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" id="aicons" style="width:auto;margin-top:3px"> <span class="small">${RAI.remote() ? 'Send this vehicle\'s records, my question and any photo to the Robotik AI server run by Robotik Fix, for this session. They are used only to answer and are not stored on the server. Do not include sensitive personal details.' : 'Let the local AI on this computer read this vehicle\'s records for this session. It only works when MyGarage is open on the same computer as Ollama; nothing is sent to the internet.'}</span></label>
+        <label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" id="aicons" style="width:auto;margin-top:3px"> <span class="small">${RAI.remote() ? 'Send this vehicle\'s records, my question and any photo to the Robotik AI server run by Robotik Fix, for this session. They are used only to answer and are not stored on the server. Do not include sensitive personal details.' : 'Let the local AI on this computer read this vehicle\'s records for this session. It only works when MotaMi is open on the same computer as Ollama; nothing is sent to the internet.'}</span></label>
         ${RAI.remote() ? '<label class="row" id="aiphcrow" hidden style="align-items:flex-start;gap:8px;margin-top:6px"><input type="checkbox" id="aiphcons" style="width:auto;margin-top:3px"> <span class="small">Send this photo to the Robotik AI server for this question.</span></label>' : ''}
         <div class="row wrap" style="margin-top:8px;gap:8px;align-items:center"><label class="btn ghost sm" style="cursor:pointer">📷 Photo check<input id="aiph" type="file" accept="image/*" capture="environment" hidden></label><img id="aithumb" alt="Photo to check" hidden style="max-height:64px;border-radius:10px"><button class="btn ghost sm" id="ainoph" hidden>Remove photo</button></div>
         ${RAI.remote() ? '' : `<p class="small muted" style="margin:8px 0 0">Set up once on the computer: install Ollama, run <b>ollama pull ${esc(RAI.cfg().chat)}</b> and <b>ollama pull ${esc(RAI.cfg().vision)}</b>, and set OLLAMA_ORIGINS to https://robotikfix.github.io.</p>`}</div>
@@ -150,12 +150,12 @@ const MGAI = (() => {
         try {
           const hits = q('#ailib').checked ? await RAI.lib.search(text, { k: 4, signal: sig }).catch(e => { if (e.name === 'AbortError') throw e; return []; }) : [];
           const L = lightFor(text), ev = evidence(v), man = hits.length ? '\n\nManual passages:\n' + RAI.cite(hits) : '';
-          const sys = 'You are Robotik AI inside MyGarage, a friendly vehicle-care assistant for car owners in Nigeria, by Robotik Fix (Lekki, Lagos, 0803 251 6258). Answer in simple English; if the owner writes in Pidgin, answer in Pidgin. Use ONLY the records given for facts about this vehicle. ' + (hits.length ? 'For technical facts use the manual passages and cite them like [1]. ' : '') + RAI.RULES + ' When a repair is needed, suggest booking Robotik Fix. Keep it short.';
+          const sys = 'You are Robotik AI inside MotaMi, a friendly vehicle-care assistant for car owners in Nigeria, by Robotik Fix (Lekki, Lagos, 0803 251 6258). Answer in simple English; if the owner writes in Pidgin, answer in Pidgin. Use ONLY the records given for facts about this vehicle. ' + (hits.length ? 'For technical facts use the manual passages and cite them like [1]. ' : '') + RAI.RULES + ' When a repair is needed, suggest booking Robotik Fix. Keep it short.';
           stat.textContent = st.photo ? 'Looking at the photo…' : 'Thinking…';
           const ans = await RAI.chat({ signal: sig, maxTokens: 500, onToken: t => { if (out.isConnected) out.textContent = t; }, images: st.photo ? [st.photo.b64] : null, messages: [{ role: 'system', content: st.photo ? RAI.PHOTO + ' Speak to a car owner, not a mechanic. ' + sys : sys },
             { role: 'user', content: 'Vehicle: ' + ev.vehicle + '\n\nRecords:\n' + ev.facts + (L ? '\n\nWarning-light guide:\n' + lightText(L) : '') + man + '\n\nQuestion: ' + text }] });
           if (!out.isConnected) return;
-          show(ans + '\n\n— Sources —\n' + ['Your records for ' + v.name, st.photo ? '📷 Your photo' : '', L ? 'MyGarage warning-light guide' : '', hits.length ? '📚 ' + RAI.sources(hits) : ''].filter(Boolean).join('\n'), RAI.where() + ' (' + (st.photo ? RAI.cfg().vision : RAI.cfg().chat) + ') · check before you act');
+          show(ans + '\n\n— Sources —\n' + ['Your records for ' + v.name, st.photo ? '📷 Your photo' : '', L ? 'MotaMi warning-light guide' : '', hits.length ? '📚 ' + RAI.sources(hits) : ''].filter(Boolean).join('\n'), RAI.where() + ' (' + (st.photo ? RAI.cfg().vision : RAI.cfg().chat) + ') · check before you act');
         } finally { clearTimeout(timer); st.ctl = null; }
       } catch (e) { if (out.isConnected) { const fb = st.photo ? '' : builtIn(text, v); show(fb, (e.name === 'AbortError' ? 'Stopped' : (e.message || String(e))) + (fb ? ' — built-in answer shown.' : '')); } }
       finally { st.busy = false; if (q('#aigo')) q('#aigo').disabled = false; }
@@ -186,7 +186,7 @@ const MGAI = (() => {
     // settings
     q('#aisave').onclick = () => { try { RAI.setCfg({ chat: q('#aicm').value.trim(), vision: q('#aivm').value.trim(), embed: q('#aiem').value.trim() }); q('#aisetst').textContent = 'Saved'; } catch (e) { q('#aisetst').textContent = e.message; } };
     q('#aitest').onclick = async () => { q('#aisetst').textContent = 'Checking…'; const s = await RAI.status(); if (!q('#aisetst')) return;
-      q('#aisetst').textContent = !s.ok ? 'Not reachable: ' + s.error + (RAI.remote() ? '. Check your internet connection.' : '. Open MyGarage on the computer running Ollama.') : 'Connected · text ' + (s.chat ? 'ready' : 'missing') + ' · photo ' + (s.vision ? 'ready' : 'missing') + ' · manuals ' + (s.embed ? 'ready' : 'missing'); };
+      q('#aisetst').textContent = !s.ok ? 'Not reachable: ' + s.error + (RAI.remote() ? '. Check your internet connection.' : '. Open MotaMi on the computer running Ollama.') : 'Connected · text ' + (s.chat ? 'ready' : 'missing') + ' · photo ' + (s.vision ? 'ready' : 'missing') + ' · manuals ' + (s.embed ? 'ready' : 'missing'); };
   }
 
   // ---- wiring (nothing removed) ----

@@ -1,5 +1,5 @@
 'use strict';
-/* v5.5.4: moving MyGarage from its old address (robotikfix.github.io/mygarage) to its new one
+/* v5.5.4: moving MotaMi from its old address (robotikfix.github.io/mygarage) to its new one
    (mygarage.robotikfix.com). Each address keeps its own records in the browser, so the records are handed over
    once, on this phone, from the old page to the new one:
      1. The old page opens the new page in a window it controls.
@@ -25,11 +25,11 @@ const MOVE = (() => {
     if (!has()) return;
     const moved = S.settings && S.settings.movedAt;
     const b = document.createElement('div'); b.id = 'mvbar'; b.className = 'noprint';
-    b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'MyGarage has moved');
+    b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'MotaMi has moved');
     b.style.cssText = 'position:sticky;top:0;z-index:50;background:#1F3864;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px';
     b.innerHTML = moved
-      ? `<span style="flex:1 1 200px">Your records were moved on <b>${esc(moved)}</b>. Use MyGarage at its new address from now on.</span><a class="btn or sm" href="${NEW}/" style="text-decoration:none">Open new MyGarage</a>`
-      : `<span style="flex:1 1 200px"><b>MyGarage has a new home.</b> Move your records to <b>mygarage.robotikfix.com</b> in one tap. Nothing is lost.</span><button class="btn or sm" type="button" id="mvgo">Move my records</button>`;
+      ? `<span style="flex:1 1 200px">Your records were moved on <b>${esc(moved)}</b>. Use MotaMi at its new address from now on.</span><a class="btn or sm" href="${NEW}/" style="text-decoration:none">Open new MotaMi</a>`
+      : `<span style="flex:1 1 200px"><b>MotaMi has a new home.</b> Move your records to <b>mygarage.robotikfix.com</b> in one tap. Nothing is lost.</span><button class="btn or sm" type="button" id="mvgo">Move my records</button>`;
     document.body.prepend(b);
     const g = document.getElementById('mvgo'); if (g) g.onclick = start;
   }
@@ -43,30 +43,30 @@ const MOVE = (() => {
     const w = window.open(NEW + '/?move=1', 'mg-move');
     if (!w) return fallback('Your phone blocked the new window.');
     let sent = false, finished = false;
-    sheet(`<h2>Moving your records</h2><p id="mvm">Opening the new MyGarage…</p><p class="small muted">Keep this page open until it says "Done". Your records go straight from this page to the new one on this phone. Nothing is sent to a server.</p>`, () => {});
+    sheet(`<h2>Moving your records</h2><p id="mvm">Opening the new MotaMi…</p><p class="small muted">Keep this page open until it says "Done". Your records go straight from this page to the new one on this phone. Nothing is sent to a server.</p>`, () => {});
     const m = t => { const e = document.getElementById('mvm'); if (e) e.textContent = t; };
     const onMsg = async e => {
       if (e.origin !== NEW || e.source !== w || !e.data || typeof e.data !== 'object') return;
       if (e.data.type === 'mg-move-ready' && !sent) {
         sent = true; m('Packing your records…');
-        try { const p = await pack(m); m('Sending…'); w.postMessage({ type: 'mg-move-data', v: VERSION, profile: (SEC.active() || {}).name || '', data: p.data, files: p.files }, NEW); m('Waiting for the new MyGarage to save them…'); }
+        try { const p = await pack(m); m('Sending…'); w.postMessage({ type: 'mg-move-data', v: VERSION, profile: (SEC.active() || {}).name || '', data: p.data, files: p.files }, NEW); m('Waiting for the new MotaMi to save them…'); }
         catch (x) { cleanup(); fallback('Packing failed: ' + (x.message || x)); }
       } else if (e.data.type === 'mg-move-done') {
         finished = true; cleanup();
         S.settings.movedAt = today(); save(); closeSheet(); render(); bar();
-        sheet(`<h2>Done ✓</h2><p>${plural(e.data.vehicles || 0, 'vehicle')} and ${plural(e.data.files || 0, 'file')} are now in the new MyGarage.</p><p class="small muted">From now on open <b>mygarage.robotikfix.com</b>. If you installed MyGarage on your home screen, install it again from the new address and remove the old icon. This old copy stays on this phone until you erase it in Settings.</p><a class="btn or block" href="${NEW}/" style="text-decoration:none;text-align:center">Open new MyGarage</a>`, () => {});
+        sheet(`<h2>Done ✓</h2><p>${plural(e.data.vehicles || 0, 'vehicle')} and ${plural(e.data.files || 0, 'file')} are now in the new MotaMi.</p><p class="small muted">From now on open <b>mygarage.robotikfix.com</b>. If you installed MotaMi on your home screen, install it again from the new address and remove the old icon. This old copy stays on this phone until you erase it in Settings.</p><a class="btn or block" href="${NEW}/" style="text-decoration:none;text-align:center">Open new MotaMi</a>`, () => {});
       } else if (e.data.type === 'mg-move-cancelled') { cleanup(); closeSheet(); toast('Move cancelled. Nothing was changed.'); }
-      else if (e.data.type === 'mg-move-failed') { cleanup(); fallback(String(e.data.reason || 'The new MyGarage could not save the records.').slice(0, 200)); }
+      else if (e.data.type === 'mg-move-failed') { cleanup(); fallback(String(e.data.reason || 'The new MotaMi could not save the records.').slice(0, 200)); }
     };
     const cleanup = () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
     window.addEventListener('message', onMsg);
-    const t = setTimeout(() => { if (!sent && !finished) { cleanup(); fallback('The new MyGarage did not answer.'); } }, 45000);
+    const t = setTimeout(() => { if (!sent && !finished) { cleanup(); fallback('The new MotaMi did not answer.'); } }, 45000);
   }
   function fallback(why) {
     closeSheet();
     sheet(`<h2>Move with a backup file</h2><p class="small muted">${esc(why)} Use the backup file instead. It takes two steps:</p>
       <ol style="padding-left:20px;line-height:1.7"><li>Tap <b>Make backup file</b> and choose a backup password.</li><li>Open <b>mygarage.robotikfix.com</b>, tap <b>Restore a backup file</b>, pick the file and type the same password.</li></ol>
-      <div class="grid2"><button class="btn or" type="button" id="mvf">Make backup file</button><a class="btn ghost" href="${NEW}/" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Open new MyGarage</a></div>`, el => { $('#mvf', el).onclick = () => { closeSheet(true); fullBackup(); }; });
+      <div class="grid2"><button class="btn or" type="button" id="mvf">Make backup file</button><a class="btn ghost" href="${NEW}/" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Open new MotaMi</a></div>`, el => { $('#mvf', el).onclick = () => { closeSheet(true); fullBackup(); }; });
   }
 
   /* ---------- new address ---------- */
@@ -81,16 +81,16 @@ const MOVE = (() => {
       got = true;
       try {
         for (let i = 0; i < 100 && (typeof S === 'undefined' || !S || SEC.st.locked); i++) await wait(300);   // let the app start / be unlocked
-        if (SEC.st.locked) throw Error('Unlock MyGarage on the new address first, then try again.');
+        if (SEC.st.locked) throw Error('Unlock MotaMi on the new address first, then try again.');
         const p = e.data;
         if (!p.data || !Array.isArray(p.data.vehicles)) throw Error('No records arrived.');
-        if (has() && !confirm(`The new MyGarage already has ${plural(S.vehicles.length, 'vehicle')}. Replace them with the ${plural(p.data.vehicles.length, 'vehicle')} from the old address?`)) return reply({ type: 'mg-move-cancelled' });
+        if (has() && !confirm(`The new MotaMi already has ${plural(S.vehicles.length, 'vehicle')}. Replace them with the ${plural(p.data.vehicles.length, 'vehicle')} from the old address?`)) return reply({ type: 'mg-move-cancelled' });
         const files = Object.entries(p.files || {}).filter(([id, b]) => SEC.ID_RE.test(id) && b instanceof Blob);
-        if (files.length && !(await requirePin('Your records include copies of papers or IDs. Choose a PIN so the new MyGarage keeps them encrypted.'))) return reply({ type: 'mg-move-cancelled' });
+        if (files.length && !(await requirePin('Your records include copies of papers or IDs. Choose a PIN so the new MotaMi keeps them encrypted.'))) return reply({ type: 'mg-move-cancelled' });
         let n = 0; for (const [id, b] of files) { await FILES.put(id, b); n++; }
         applyData(Object.assign({}, p.data, SEC.cleanData(p.data))); save(); nav.page = 'home'; render();
         reply({ type: 'mg-move-done', vehicles: S.vehicles.length, files: n });
-        toast(`Moved ${plural(S.vehicles.length, 'vehicle')} and ${plural(n, 'file')}. Welcome to the new MyGarage.`);
+        toast(`Moved ${plural(S.vehicles.length, 'vehicle')} and ${plural(n, 'file')}. Welcome to the new MotaMi.`);
       } catch (x) { reply({ type: 'mg-move-failed', reason: x.message || String(x) }); toast(x.message || 'Move failed'); }
     });
     const hi = () => reply({ type: 'mg-move-ready' });

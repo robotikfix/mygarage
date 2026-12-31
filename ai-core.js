@@ -10,7 +10,7 @@
    nomic-embed-text (Apache 2.0) for the manuals library. Each app calls RAI.init({ns}) so its settings and library are its own. */
 (function(){
   'use strict';
-  /* The Robotik AI server (Ollama on the Robotik VPS) is set once per app: window.RAI_SERVER (app/ai-config.js) or MG_CONFIG.aiServer (MyGarage).
+  /* The Robotik AI server (Ollama on the Robotik VPS) is set once per app: window.RAI_SERVER (app/ai-config.js) or MG_CONFIG.aiServer (MotaMi).
      Empty = Ollama on this computer (http://localhost:11434). When set, every user of the app uses that server, after ticking consent. */
   const CONF = String(window.RAI_SERVER || (window.MG_CONFIG && window.MG_CONFIG.aiServer) || '').trim().replace(/\/+$/, '');
   const DEF = {server:CONF || 'http://localhost:11434', chat:'phi4-mini', vision:'qwen2.5vl:7b', embed:'nomic-embed-text'};
@@ -123,7 +123,7 @@
 
   /* ---------- manuals library ----------
      Default store: IndexedDB on this device, one database per app (rai-<ns>-lib).
-     An app can plug in its own store with RAI.lib.useStore({all, put, del, clear}) — MyGarage keeps manuals inside its
+     An app can plug in its own store with RAI.lib.useStore({all, put, del, clear}) — MotaMi keeps manuals inside its
      PIN-encrypted, per-profile file store so they are encrypted, isolated per account and included in backup and erase. */
   function db(){ return new Promise((res, rej) => { const r = indexedDB.open('rai-' + NS + '-lib', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('docs', {keyPath:'id'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('This browser cannot store the library.')); }); }

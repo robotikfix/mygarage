@@ -1,5 +1,5 @@
-/* Robotik MyGarage — automatic vehicle pictures (v5.5)
-   When a vehicle has no photo of its own, MyGarage shows a small picture made from its year, make, model and colour:
+/* MotaMi by Robotik — automatic vehicle pictures (v5.5)
+   When a vehicle has no photo of its own, MotaMi shows a small picture made from its year, make, model and colour:
      1. a real studio render from IMAGIN.studio when Robotik Fix has a customer key (MG_CONFIG.imaginKey) and the phone is online;
      2. otherwise, and offline, a built-in drawing of the right body shape (saloon, hatchback, SUV, pickup, van/bus, coupe)
         painted in the vehicle's colour. Nothing is uploaded; the owner's own photo always comes first.

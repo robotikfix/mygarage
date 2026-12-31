@@ -1,13 +1,13 @@
-/* Robotik MyGarage service worker — v5.7.3
+/* MotaMi by Robotik service worker — v5.7.4
    - Only successful same-origin responses are cached; failures are never stored.
    - Navigations fall back to the cached app shell; other files never get the HTML page as a substitute.
    - New versions install in the background and wait; the app shows "Update ready" and the user chooses when to reload.
    - v4.1 separates three kinds of pages:
-       app (MyGarage)              cache-first, versioned, offline app shell
+       app (MotaMi)              cache-first, versioned, offline app shell
        public (portal, privacy)    network-first, own cache, offline copy
        private (admin, provider)   network-only, never stored on the device, no app-shell substitute
      API calls (other origins) are never touched. */
-const V = '5.7.3';
+const V = '5.7.4';
 const C = 'mygarage-v' + V;
 const CORE = ['./', 'index.html', `security.js?v=${V}`, `services.js?v=${V}`, `datefield.js?v=${V}`, `app.js?v=${V}`, `cloud.js?v=${V}`, `search.js?v=${V}`, `warnlights.js?v=${V}`, `ai-core.js?v=${V}`, `ai.js?v=${V}`, `vpics.js?v=${V}`, `fuelsnap.js?v=${V}`, `move.js?v=${V}`, `support.js?v=${V}`, `config.js?v=${V}`, 'manifest.webmanifest',
   'rf-icon-192.png', 'rf-icon-512.png', 'rf-maskable-512.png', 'logo.png', 'logo-tile.png', 'apple-touch-icon.png', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2'];
@@ -46,4 +46,4 @@ self.addEventListener('fetch', e => {
   })());
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : self.clients.openWindow('./'))); });
-self.addEventListener('push', e => e.waitUntil(self.registration.showNotification('Robotik MyGarage', { body: 'Open MyGarage to check your reminders and workshop updates.', tag: 'mg-update', icon: 'rf-icon-192.png' })));
+self.addEventListener('push', e => e.waitUntil(self.registration.showNotification('MotaMi by Robotik', { body: 'Open MotaMi to check your reminders and workshop updates.', tag: 'mg-update', icon: 'rf-icon-192.png' })));
